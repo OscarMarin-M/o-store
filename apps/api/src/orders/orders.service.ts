@@ -2,13 +2,19 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   ORDER_VIEWS,
   canTransition,
   ORDER_STATUS_LABELS,
+  deliveryCost,
   fieldError,
+  type CheckoutInput,
+  type CheckoutResultDto,
+  type DeliveryType,
   type OrderDto,
   type OrderInput,
   type OrderItemInput,
@@ -18,6 +24,7 @@ import {
   type OrderStatus,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type PublicOrderDto,
   type SellableDto,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type Selectable } from 'kysely';
@@ -27,6 +34,7 @@ import { TenantDbService } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
+import { loadMethods } from '../delivery/delivery.service';
 import type { OrderItemsTable, OrdersTable, TenantDB } from '../database/types';
 import { cents, fromCents, orderTotals } from './order-money';
 
@@ -52,12 +60,29 @@ interface ResolvedItem {
 
 const CONFLICT = 'Otra persona cambió este pedido mientras lo editabas. Recarga para ver los cambios';
 
+/** Quién hizo un cambio: una persona del equipo o, con null, el cliente o el sistema. */
+type Actor = AuthUser | null;
+
+/** Entrega ya resuelta: tipo, forma y zona copiadas, y costo en centavos. */
+interface ResolvedDelivery {
+  deliveryType: DeliveryType;
+  deliveryMethodId: string | null;
+  deliveryMethodName: string | null;
+  deliveryZoneName: string | null;
+  deliveryCostCents: number;
+}
+
+/** Huella del enlace privado: se guarda esto, nunca el enlace. */
+const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+
 /**
  * Pedidos de una tienda. Cada escritura va en una transacción: el stock, el pedido
  * y su historial cambian juntos o no cambian.
  */
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly tenants: TenantDbService,
     private readonly rates: ExchangeRateService,
@@ -205,13 +230,16 @@ export class OrdersService {
       const { items, rate } = await this.resolveItems(db, input.items);
       await this.takeStock(db, items);
       const customerId = await this.customerFor(db, input);
-      const totals = this.totals(items, input);
+      const subtotalCents = sumCents(items);
+      const delivery = await this.resolveDelivery(db, input, subtotalCents, 'admin');
+      const totals = orderTotals(subtotalCents, { discount: input.discount, deliveryCost: delivery.deliveryCostCents / 100 });
       const paid = input.paymentMethod !== null;
 
       const order = await db
         .insertInto('orders')
         .values({
           ...this.orderValues(input),
+          ...deliveryValues(delivery),
           customerId,
           status: paid ? 'paid' : 'pending_payment',
           channel: 'admin',
@@ -257,16 +285,18 @@ export class OrdersService {
         await this.takeStock(db, resolved.items);
         await this.insertItems(db, orderId, resolved.items);
         rate = resolved.rate;
-        subtotalCents = resolved.items.reduce((sum, i) => sum + i.unitCents * i.quantity, 0);
+        subtotalCents = sumCents(resolved.items);
       } else {
         subtotalCents = cents(current.subtotal);
       }
 
-      const totals = orderTotals(subtotalCents, input);
+      const delivery = await this.resolveDelivery(db, input, subtotalCents, 'admin');
+      const totals = orderTotals(subtotalCents, { discount: input.discount, deliveryCost: delivery.deliveryCostCents / 100 });
       await db
         .updateTable('orders')
         .set({
           ...this.orderValues(input),
+          ...deliveryValues(delivery),
           customerId: input.customerId,
           ...totals,
           exchangeRate: rate,
@@ -281,6 +311,106 @@ export class OrdersService {
       });
     });
     return this.load(tenant.db, orderId);
+  }
+
+  /**
+   * Compra desde la tienda pública, con o sin cuenta. Los precios, el envío y el
+   * stock los decide la API, nunca el navegador. Devuelve el enlace privado del
+   * pedido: es la única vez que existe en claro.
+   */
+  async checkout(storeId: string, input: CheckoutInput): Promise<CheckoutResultDto> {
+    const tenant = await this.tenants.forStore(storeId, { public: true });
+    const token = randomBytes(24).toString('base64url');
+    const orderId = await tenant.conn.transaction().execute(async (trx) => {
+      const db = trx.withSchema(tenant.schema);
+      const { items, rate } = await this.resolveItems(db, input.items, 'online');
+      await this.takeStock(db, items);
+      const subtotalCents = sumCents(items);
+      const delivery = await this.resolveDelivery(db, input, subtotalCents, 'online');
+      const totals = orderTotals(subtotalCents, { discount: 0, deliveryCost: delivery.deliveryCostCents / 100 });
+      const contact = {
+        customerId: null,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        customerEmail: input.customerEmail,
+        billingDocument: input.billingDocument,
+        billingName: input.billingName,
+      };
+      const customerId = await this.customerFor(db, contact);
+      const order = await db
+        .insertInto('orders')
+        .values({
+          ...contact,
+          ...deliveryValues(delivery),
+          customerId,
+          deliveryCity: input.deliveryCity,
+          deliveryAddress: delivery.deliveryType === 'delivery' ? input.deliveryAddress : null,
+          customerNote: input.customerNote,
+          notes: null,
+          status: 'pending_payment',
+          channel: 'online',
+          ...totals,
+          exchangeRate: rate,
+          accessTokenHash: tokenHash(token),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await this.insertItems(db, order.id, items);
+      await this.event(db, order.id, null, { type: 'created', toStatus: 'pending_payment', message: 'Pedido hecho en la tienda online' });
+      return order.id;
+    });
+    return { order: await this.publicLoad(tenant.db, { id: orderId }), accessToken: token };
+  }
+
+  /** El pedido tal como lo ve el cliente, con su enlace privado. */
+  async publicOrder(storeId: string, token: string): Promise<PublicOrderDto> {
+    const { db } = await this.tenants.forStore(storeId, { public: true });
+    return this.publicLoad(db, { hash: tokenHash(token) });
+  }
+
+  /**
+   * Cancela los pedidos de la tienda online que no se pagaron a tiempo y devuelve
+   * su stock. Los registrados desde el admin no vencen. Devuelve cuántos canceló.
+   */
+  async expireUnpaid(storeId: string, now = new Date()): Promise<number> {
+    const tenant = await this.tenants.forStore(storeId);
+    const { unpaidOrderHours: hours } = await tenant.db
+      .selectFrom('settings')
+      .select('unpaidOrderHours')
+      .executeTakeFirstOrThrow();
+    if (!hours) return 0;
+    const limit = new Date(now.getTime() - hours * 3_600_000);
+    const due = await tenant.db
+      .selectFrom('orders')
+      .select('id')
+      .where('status', '=', 'pending_payment')
+      .where('channel', '=', 'online')
+      .where('createdAt', '<', limit)
+      .execute();
+    let cancelled = 0;
+    for (const { id } of due) {
+      await tenant.conn.transaction().execute(async (trx) => {
+        const db = trx.withSchema(tenant.schema);
+        const current = await db.selectFrom('orders').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
+        // Pudo pagarse o cancelarse mientras tanto.
+        if (!current || current.status !== 'pending_payment') return;
+        await this.releaseStock(db, await this.itemRows(db, id));
+        await db
+          .updateTable('orders')
+          .set({ status: 'cancelled', version: current.version + 1, updatedAt: new Date() })
+          .where('id', '=', id)
+          .execute();
+        await this.event(db, id, null, {
+          type: 'status',
+          fromStatus: 'pending_payment',
+          toStatus: 'cancelled',
+          message: `Cancelado solo: no se pagó en ${hours} ${hours === 1 ? 'hora' : 'horas'}`,
+        });
+        cancelled++;
+      });
+    }
+    if (cancelled) this.logger.log(`Tienda ${storeId}: ${cancelled} pedidos sin pagar cancelados`);
+    return cancelled;
   }
 
   async setStatus(storeId: string, orderId: string, input: OrderStatusInput, user: AuthUser): Promise<OrderDto> {
@@ -346,6 +476,7 @@ export class OrdersService {
   private async resolveItems(
     db: Db,
     inputs: OrderItemInput[],
+    mode: 'admin' | 'online' = 'admin',
   ): Promise<{ items: ResolvedItem[]; rate: number | null }> {
     const productIds = [...new Set(inputs.map((i) => i.productId))];
     const variantIds = inputs.flatMap((i) => (i.variantId ? [i.variantId] : []));
@@ -380,6 +511,10 @@ export class OrdersService {
       if (!product) throw fail(index, 'Este producto ya no existe; quítalo del pedido');
       if (product.status === 'archived') {
         throw fail(index, `${product.name} está archivado; restáuralo para venderlo`);
+      }
+      // En la tienda solo se vende lo publicado; desde el admin, también borradores.
+      if (mode === 'online' && product.status !== 'active') {
+        throw fail(index, `${product.name} ya no está a la venta; quítalo del carrito`);
       }
       const hasOptions = product.optionNames.length > 0;
       if (hasOptions && !input.variantId) throw fail(index, `Elige la variante de ${product.name}`);
@@ -500,7 +635,10 @@ export class OrdersService {
    * Cliente del pedido: el elegido, uno con el mismo correo o uno nuevo con los
    * datos del pedido, así toda venta queda en Clientes.
    */
-  private async customerFor(db: Db, input: OrderInput): Promise<string> {
+  private async customerFor(
+    db: Db,
+    input: Pick<OrderInput, 'customerId' | 'customerName' | 'customerPhone' | 'customerEmail' | 'billingDocument' | 'billingName'>,
+  ): Promise<string> {
     if (input.customerId) {
       const found = await db.selectFrom('customers').select('id').where('id', '=', input.customerId).executeTakeFirst();
       if (!found) throw new BadRequestException(fieldError('customerId', 'Ese cliente ya no existe; elige otro'));
@@ -529,11 +667,60 @@ export class OrdersService {
     return created.id;
   }
 
-  private totals(items: ResolvedItem[], input: OrderInput) {
-    return orderTotals(
-      items.reduce((sum, i) => sum + i.unitCents * i.quantity, 0),
-      input,
-    );
+  /**
+   * Tipo, forma, zona y costo del envío. Con una forma configurada, el costo sale
+   * de ella (zona y envío gratis); desde el admin se respeta el costo escrito, que
+   * el formulario propone con la misma regla. Sin forma (solo admin), lo escrito.
+   */
+  private async resolveDelivery(
+    db: Db,
+    input: {
+      deliveryMethodId: string | null;
+      deliveryZoneId: string | null;
+      deliveryCity: string | null;
+      deliveryAddress: string | null;
+      deliveryType?: DeliveryType;
+      deliveryCost?: number;
+    },
+    subtotalCents: number,
+    mode: 'admin' | 'online',
+  ): Promise<ResolvedDelivery> {
+    if (!input.deliveryMethodId) {
+      if (mode === 'online') throw new BadRequestException(fieldError('deliveryMethodId', 'Elige cómo recibir tu pedido'));
+      const type = input.deliveryType ?? 'pickup';
+      return {
+        deliveryType: type,
+        deliveryMethodId: null,
+        deliveryMethodName: null,
+        deliveryZoneName: null,
+        deliveryCostCents: type === 'delivery' ? cents(input.deliveryCost ?? 0) : 0,
+      };
+    }
+    const method = (await loadMethods(db, input.deliveryMethodId))[0];
+    if (!method || (mode === 'online' && !method.active)) {
+      throw new BadRequestException(fieldError('deliveryMethodId', 'Esa forma de entrega ya no está disponible; elige otra'));
+    }
+    const zone = method.zones.find((z) => z.id === input.deliveryZoneId) ?? null;
+    if (method.zones.length && !zone) {
+      throw new BadRequestException(fieldError('deliveryZoneId', 'Elige la zona de entrega'));
+    }
+    if (method.type === 'delivery') {
+      if (method.asksCity && !input.deliveryCity) {
+        throw new BadRequestException(fieldError('deliveryCity', 'Escribe la ciudad de destino'));
+      }
+      if (!input.deliveryAddress) {
+        throw new BadRequestException(fieldError('deliveryAddress', 'Escribe la dirección de entrega'));
+      }
+    }
+    const computed = deliveryCost(method, zone?.id ?? null, subtotalCents / 100) ?? 0;
+    const costCents = mode === 'admin' && method.type === 'delivery' ? cents(input.deliveryCost ?? computed) : cents(computed);
+    return {
+      deliveryType: method.type,
+      deliveryMethodId: method.id,
+      deliveryMethodName: method.name,
+      deliveryZoneName: zone?.name ?? null,
+      deliveryCostCents: costCents,
+    };
   }
 
   private orderValues(input: OrderInput | OrderUpdateInput) {
@@ -543,9 +730,8 @@ export class OrdersService {
       customerEmail: input.customerEmail,
       billingDocument: input.billingDocument,
       billingName: input.billingName,
-      deliveryType: input.deliveryType,
       deliveryCity: input.deliveryCity,
-      deliveryAddress: input.deliveryType === 'delivery' ? input.deliveryAddress : null,
+      deliveryAddress: input.deliveryAddress,
       customerNote: input.customerNote,
       notes: input.notes,
     };
@@ -554,7 +740,7 @@ export class OrdersService {
   private async event(
     db: Db,
     orderId: string,
-    user: AuthUser,
+    user: Actor,
     e: { type: 'created' | 'status' | 'updated' | 'note'; fromStatus?: OrderStatus; toStatus?: OrderStatus; message?: string | null },
   ): Promise<void> {
     await db
@@ -565,8 +751,8 @@ export class OrdersService {
         fromStatus: e.fromStatus ?? null,
         toStatus: e.toStatus ?? null,
         message: e.message ?? null,
-        actorId: user.id,
-        actorEmail: user.email,
+        actorId: user?.id ?? null,
+        actorEmail: user?.email ?? null,
       })
       .execute();
   }
@@ -604,6 +790,9 @@ export class OrdersService {
       billingDocument: o.billingDocument,
       billingName: o.billingName,
       deliveryType: o.deliveryType,
+      deliveryMethodId: o.deliveryMethodId,
+      deliveryMethodName: o.deliveryMethodName,
+      deliveryZoneName: o.deliveryZoneName,
       deliveryCity: o.deliveryCity,
       deliveryAddress: o.deliveryAddress,
       deliveryCost: Number(o.deliveryCost),
@@ -644,4 +833,76 @@ export class OrdersService {
       updatedAt: o.updatedAt.toISOString(),
     };
   }
+
+  /** Vista del cliente: sin notas internas, sin datos del equipo. */
+  private async publicLoad(db: Db, by: { id: string } | { hash: string }): Promise<PublicOrderDto> {
+    let query = db.selectFrom('orders').selectAll();
+    query = 'id' in by ? query.where('id', '=', by.id) : query.where('accessTokenHash', '=', by.hash);
+    const o = await query.executeTakeFirst();
+    if (!o) throw new NotFoundException('Pedido no encontrado; revisa el enlace');
+    const [items, events, settings] = await Promise.all([
+      db
+        .selectFrom('orderItems as i')
+        .leftJoin('products as p', 'p.id', 'i.productId')
+        .selectAll('i')
+        .select('p.images')
+        .where('i.orderId', '=', o.id)
+        .orderBy('i.position')
+        .execute(),
+      db
+        .selectFrom('orderEvents')
+        .select(['toStatus', 'createdAt'])
+        .where('orderId', '=', o.id)
+        .where('toStatus', 'is not', null)
+        .orderBy('createdAt')
+        .orderBy('id')
+        .execute(),
+      db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow(),
+    ]);
+    const hours = settings.unpaidOrderHours;
+    const expires =
+      o.status === 'pending_payment' && o.channel === 'online' && hours
+        ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString()
+        : null;
+    return {
+      number: o.number,
+      status: o.status,
+      customerName: o.customerName,
+      deliveryType: o.deliveryType,
+      deliveryMethodName: o.deliveryMethodName,
+      deliveryZoneName: o.deliveryZoneName,
+      deliveryCity: o.deliveryCity,
+      deliveryAddress: o.deliveryAddress,
+      items: items.map((i) => ({
+        name: i.name,
+        variantLabel: i.variantLabel,
+        quantity: i.quantity,
+        unitPrice: Number(i.unitPrice),
+        lineTotal: Number(i.lineTotal),
+        notes: i.notes,
+        coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
+      })),
+      subtotal: Number(o.subtotal),
+      discount: Number(o.discount),
+      deliveryCost: Number(o.deliveryCost),
+      total: Number(o.total),
+      paidAt: o.paidAt ? o.paidAt.toISOString() : null,
+      expiresAt: expires,
+      history: events.map((e) => ({ status: e.toStatus as OrderStatus, at: e.createdAt.toISOString() })),
+      createdAt: o.createdAt.toISOString(),
+    };
+  }
+}
+
+function sumCents(items: ResolvedItem[]): number {
+  return items.reduce((sum, i) => sum + i.unitCents * i.quantity, 0);
+}
+
+function deliveryValues(d: ResolvedDelivery) {
+  return {
+    deliveryType: d.deliveryType,
+    deliveryMethodId: d.deliveryMethodId,
+    deliveryMethodName: d.deliveryMethodName,
+    deliveryZoneName: d.deliveryZoneName,
+  };
 }

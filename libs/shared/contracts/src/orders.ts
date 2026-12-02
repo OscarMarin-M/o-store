@@ -126,6 +126,10 @@ const orderFields = {
   /** Razón social para la factura. */
   billingName: optionalText(160),
   deliveryType: z.enum(DELIVERY_TYPES).default('pickup'),
+  /** Forma de entrega configurada en Entregas; manda sobre deliveryType. */
+  deliveryMethodId: z.uuid().nullable().default(null),
+  /** Obligatoria si la forma tiene zonas. */
+  deliveryZoneId: z.uuid().nullable().default(null),
   deliveryCity: optionalText(80),
   /** Calle, número, zona y referencias. */
   deliveryAddress: optionalText(500),
@@ -280,6 +284,10 @@ export interface OrderDto {
   billingDocument: string | null;
   billingName: string | null;
   deliveryType: DeliveryType;
+  deliveryMethodId: string | null;
+  /** Nombre de la forma y la zona al hacer el pedido. */
+  deliveryMethodName: string | null;
+  deliveryZoneName: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;
   deliveryCost: number;
@@ -297,6 +305,67 @@ export interface OrderDto {
   events: OrderEventDto[];
   createdAt: string;
   updatedAt: string;
+}
+
+// ---- Compra en la tienda pública (cliente invitado o con cuenta) ----
+
+export const checkoutInputSchema = z.strictObject({
+  customerName: z.string().trim().min(1, 'Escribe tu nombre').max(120),
+  /** Obligatorio: la tienda confirma el pedido por WhatsApp o llamada. */
+  customerPhone: z.preprocess(
+    (v) => (typeof v === 'string' ? v : v ?? ''),
+    z.string().trim().regex(/^\+?[0-9][0-9 ()-]{5,19}$/, 'Escribe un teléfono. Ej.: 71234567'),
+  ),
+  customerEmail: emailSchema,
+  billingDocument: documentSchema,
+  billingName: optionalText(160),
+  deliveryMethodId: z.uuid({ error: 'Elige cómo recibir tu pedido' }),
+  deliveryZoneId: z.uuid().nullable().default(null),
+  deliveryCity: optionalText(80),
+  deliveryAddress: optionalText(500),
+  customerNote: optionalText(1000),
+  items: z
+    .array(orderItemInputSchema)
+    .min(1, 'Tu carrito está vacío')
+    .max(50, 'Máximo 50 productos distintos por pedido'),
+});
+export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
+
+/** Lo que el cliente ve de su pedido (sin notas internas ni datos del equipo). */
+export interface PublicOrderDto {
+  number: number;
+  status: OrderStatus;
+  customerName: string;
+  deliveryType: DeliveryType;
+  deliveryMethodName: string | null;
+  deliveryZoneName: string | null;
+  deliveryCity: string | null;
+  deliveryAddress: string | null;
+  items: {
+    name: string;
+    variantLabel: string | null;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    notes: string | null;
+    coverUrl: string | null;
+  }[];
+  subtotal: number;
+  discount: number;
+  deliveryCost: number;
+  total: number;
+  paidAt: string | null;
+  /** Hasta cuándo se guarda sin pagar; null si ya se pagó o la tienda no lo vence. */
+  expiresAt: string | null;
+  /** Cambios de estado, del más antiguo al más reciente. */
+  history: { status: OrderStatus; at: string }[];
+  createdAt: string;
+}
+
+export interface CheckoutResultDto {
+  order: PublicOrderDto;
+  /** Enlace privado del pedido: solo se entrega aquí, la API guarda su huella. */
+  accessToken: string;
 }
 
 /** Lo que se puede vender: un producto sin variantes o una de sus variantes. */

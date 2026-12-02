@@ -203,27 +203,71 @@
 
         <!-- ---- Entrega ---- -->
         <os-form-section heading="Entrega" icon="local_shipping">
-          <fieldset class="os-fieldset">
-            <legend class="visually-hidden">Cómo lo recibe</legend>
-            <div class="os-choices">
-              <label class="os-choice">
-                <input type="radio" name="delivery" [checked]="deliveryType() === 'pickup'" (change)="deliveryType.set('pickup')" />
-                <strong>Recojo en tienda</strong>
-                <small>Pasa a buscarlo; avísale cuando esté listo.</small>
-              </label>
-              <label class="os-choice">
-                <input type="radio" name="delivery" [checked]="deliveryType() === 'delivery'" (change)="deliveryType.set('delivery')" />
-                <strong>Envío</strong>
-                <small>A domicilio en la ciudad o por encomienda a otra.</small>
-              </label>
-            </div>
-          </fieldset>
+          @if (methods().length) {
+            <fieldset class="os-fieldset">
+              <legend class="visually-hidden">Cómo lo recibe</legend>
+              <div class="os-choices">
+                @for (m of methods(); track m.id) {
+                  <label class="os-choice">
+                    <input type="radio" name="method" [checked]="methodId() === m.id" (change)="pickMethod(m)" />
+                    <strong>{{ m.name }}</strong>
+                    <small>{{ methodSummary(m) }}@if (m.freeFrom) {, gratis desde {{ money(m.freeFrom) }}}@if (!m.active) {. Ya no se ofrece en la tienda}</small>
+                  </label>
+                }
+              </div>
+              @if (errors()['deliveryMethodId']; as e) {
+                <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+              }
+            </fieldset>
+            @if (method(); as m) {
+              @if (m.type === 'pickup') {
+                <p class="os-field-message">Se recoge en: {{ m.pickupAddress }}</p>
+              }
+              @if (m.zones.length) {
+                <os-field label="Zona" span="half" [error]="errors()['deliveryZoneId']">
+                  <select osControl (change)="zoneId.set($any($event.target).value || null); deliveryCost.set(''); clearError('deliveryZoneId')">
+                    <option value="" [selected]="!zoneId()">Elige la zona</option>
+                    @for (z of m.zones; track z.id) {
+                      <option [value]="z.id" [selected]="zoneId() === z.id">{{ z.name }} ({{ money(z.price) }})</option>
+                    }
+                  </select>
+                </os-field>
+              }
+            }
+          } @else {
+            <fieldset class="os-fieldset">
+              <legend class="visually-hidden">Cómo lo recibe</legend>
+              <div class="os-choices">
+                <label class="os-choice">
+                  <input type="radio" name="delivery" [checked]="deliveryType() === 'pickup'" (change)="deliveryType.set('pickup')" />
+                  <strong>Recojo en tienda</strong>
+                  <small>Pasa a buscarlo; avísale cuando esté listo.</small>
+                </label>
+                <label class="os-choice">
+                  <input type="radio" name="delivery" [checked]="deliveryType() === 'delivery'" (change)="deliveryType.set('delivery')" />
+                  <strong>Envío</strong>
+                  <small>A domicilio en la ciudad o por encomienda a otra.</small>
+                </label>
+              </div>
+            </fieldset>
+            <p class="os-field-message">
+              Configura tus formas de entrega, con zonas y costos, en
+              <a [routerLink]="['/tienda', store.id, 'entregas']">Entregas</a>.
+            </p>
+          }
           @if (deliveryType() === 'delivery') {
-            <os-field label="Ciudad" span="half" optional hint="Ej.: Cochabamba" [error]="errors()['deliveryCity']">
-              <input osControl maxlength="80" autocomplete="off" [value]="deliveryCity()" (input)="deliveryCity.set($any($event.target).value)" />
+            <os-field label="Ciudad" span="half" [optional]="!method()?.asksCity" hint="Ej.: Cochabamba" [error]="errors()['deliveryCity']">
+              <input osControl maxlength="80" autocomplete="off" [value]="deliveryCity()" (input)="deliveryCity.set($any($event.target).value); clearError('deliveryCity')" />
             </os-field>
-            <os-field label="Costo de envío" span="half" prefix="Bs" optional hint="Lo que paga el cliente por el envío." [error]="errors()['deliveryCost']">
-              <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="deliveryCost()" (input)="deliveryCost.set($any($event.target).value)" />
+            <os-field
+              label="Costo de envío"
+              span="half"
+              prefix="Bs"
+              optional
+              [hint]="suggestedCost() !== null ? 'Vacío: ' + money(suggestedCost()!) + ' según la forma de entrega.' : 'Lo que paga el cliente por el envío.'"
+              [error]="errors()['deliveryCost']"
+            >
+              <input osControl class="num" inputmode="decimal" autocomplete="off" [placeholder]="suggestedCost() !== null ? suggestedCost()!.toFixed(2).replace('.', ',') : '0,00'" [value]="deliveryCost()" (input)="deliveryCost.set($any($event.target).value)" />
             </os-field>
             <os-field label="Dirección" hint="Calle, número, zona y una referencia. Para encomienda: la empresa y el nombre de quien recoge." [error]="errors()['deliveryAddress']">
               <textarea osControl rows="2" maxlength="500" [value]="deliveryAddress()" (input)="deliveryAddress.set($any($event.target).value); clearError('deliveryAddress')"></textarea>

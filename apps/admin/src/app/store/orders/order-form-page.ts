@@ -13,11 +13,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
+  deliveryCost,
   formatOrderNumber,
   issuesToFields,
   orderInputSchema,
   orderUpdateSchema,
   type CustomerDto,
+  type DeliveryMethodDto,
   type DeliveryType,
   type OrderDto,
   type PaymentMethod,
@@ -28,6 +30,7 @@ import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from '../customers/customers-api';
+import { DeliveryApi, priceSummary } from '../delivery/delivery-api';
 import { OrdersApi } from './orders-api';
 
 /** Una línea del pedido en el formulario. */
@@ -56,6 +59,8 @@ const SHOWN = [
   'customerEmail',
   'billingDocument',
   'billingName',
+  'deliveryMethodId',
+  'deliveryZoneId',
   'deliveryCity',
   'deliveryAddress',
   'deliveryCost',
@@ -92,6 +97,7 @@ function debounced<T>(load: (q: string) => Promise<T>, apply: (value: T) => void
 export class OrderFormPage {
   private readonly api = inject(OrdersApi);
   private readonly customersApi = inject(CustomersApi);
+  private readonly deliveryApi = inject(DeliveryApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly stores = inject(StoresService);
@@ -123,6 +129,12 @@ export class OrderFormPage {
   protected readonly productResults = signal<SellableDto[] | null>(null);
 
   // Entrega, pago, factura y notas
+  /** Formas de entrega de la tienda; sin ninguna, se elige recojo o envío a mano. */
+  protected readonly methods = signal<DeliveryMethodDto[]>([]);
+  protected readonly methodId = signal<string | null>(null);
+  protected readonly zoneId = signal<string | null>(null);
+  protected readonly method = computed(() => this.methods().find((m) => m.id === this.methodId()) ?? null);
+  protected readonly methodSummary = (m: DeliveryMethodDto) => priceSummary(m, this.money);
   protected readonly deliveryType = signal<DeliveryType>('pickup');
   protected readonly deliveryCity = signal('');
   protected readonly deliveryAddress = signal('');
@@ -146,9 +158,16 @@ export class OrderFormPage {
     this.lines().reduce((sum, l) => sum + Math.round(l.unitPrice * 100) * (this.quantity(l) || 0), 0) / 100,
   );
   protected readonly discountAmount = computed(() => this.amount(this.discount()) || 0);
-  protected readonly deliveryAmount = computed(() =>
-    this.deliveryType() === 'delivery' ? this.amount(this.deliveryCost()) || 0 : 0,
-  );
+  /** Costo según la forma y la zona (y el envío gratis); null si falta la zona. */
+  protected readonly suggestedCost = computed(() => {
+    const m = this.method();
+    return m ? deliveryCost(m, this.zoneId(), this.subtotal()) : null;
+  });
+  /** Lo escrito; vacío = el sugerido por la forma de entrega. */
+  protected readonly deliveryAmount = computed(() => {
+    if (this.deliveryType() !== 'delivery') return 0;
+    return this.deliveryCost().trim() ? this.amount(this.deliveryCost()) || 0 : (this.suggestedCost() ?? 0);
+  });
   protected readonly total = computed(
     () => Math.round((this.subtotal() - this.discountAmount() + this.deliveryAmount()) * 100) / 100,
   );
@@ -264,6 +283,16 @@ export class OrderFormPage {
     return s.stock === 0 ? 'Agotado' : `Quedan ${s.stock}`;
   }
 
+  // ---- Entrega ----
+
+  protected pickMethod(m: DeliveryMethodDto): void {
+    this.methodId.set(m.id);
+    this.deliveryType.set(m.type);
+    this.zoneId.set(m.zones.length === 1 ? m.zones[0].id : null);
+    this.deliveryCost.set('');
+    this.clearError('deliveryMethodId');
+  }
+
   // ---- Guardar ----
 
   protected async save(): Promise<void> {
@@ -279,9 +308,11 @@ export class OrderFormPage {
       billingDocument: this.billingDocument(),
       billingName: this.billingName(),
       deliveryType: this.deliveryType(),
+      deliveryMethodId: this.methodId(),
+      deliveryZoneId: this.method()?.zones.length ? this.zoneId() : null,
       deliveryCity: this.deliveryType() === 'delivery' ? this.deliveryCity() : '',
       deliveryAddress: this.deliveryType() === 'delivery' ? this.deliveryAddress() : '',
-      deliveryCost: this.deliveryType() === 'delivery' ? this.amount(this.deliveryCost()) : 0,
+      deliveryCost: this.deliveryAmount(),
       discount: this.amount(this.discount()),
       customerNote: this.customerNote(),
       notes: this.notes(),
@@ -299,6 +330,14 @@ export class OrderFormPage {
       : orderInputSchema.safeParse({ ...base, items, paymentMethod: this.alreadyPaid() ? this.paymentMethod() : null });
     if (!parsed.success) {
       this.showErrors(issuesToFields(parsed.error.issues));
+      return;
+    }
+    if (this.methods().length && !this.methodId()) {
+      this.showErrors({ deliveryMethodId: 'Elige cómo lo recibe' });
+      return;
+    }
+    if (this.method()?.zones.length && !this.zoneId()) {
+      this.showErrors({ deliveryZoneId: 'Elige la zona' });
       return;
     }
     if (!order && this.alreadyPaid() && !this.paymentMethod()) {
@@ -366,7 +405,11 @@ export class OrderFormPage {
     this.message.set(null);
     this.errors.set({});
     this.productResults.set(null);
+    const methods = this.deliveryApi.list(storeId).catch(() => [] as DeliveryMethodDto[]);
     if (!orderId) {
+      const list = (await methods).filter((m) => m.active);
+      this.methods.set(list);
+      if (list.length === 1) this.pickMethod(list[0]);
       this.order.set(null);
       this.loadState.set('ready');
       // Desde la ficha de un cliente: ya viene elegido.
@@ -378,7 +421,10 @@ export class OrderFormPage {
     }
     this.loadState.set('loading');
     try {
-      this.fill(await this.api.get(storeId, orderId));
+      const [order, list] = await Promise.all([this.api.get(storeId, orderId), methods]);
+      // Las activas y, aunque ya no lo esté, la que usa el pedido.
+      this.methods.set(list.filter((m) => m.active || m.id === order.deliveryMethodId));
+      this.fill(order);
       this.loadState.set('ready');
     } catch {
       this.loadState.set('error');
@@ -394,6 +440,8 @@ export class OrderFormPage {
     this.billingDocument.set(o.billingDocument ?? '');
     this.billingName.set(o.billingName ?? '');
     this.deliveryType.set(o.deliveryType);
+    this.methodId.set(o.deliveryMethodId);
+    this.zoneId.set(this.method()?.zones.find((z) => z.name === o.deliveryZoneName)?.id ?? null);
     this.deliveryCity.set(o.deliveryCity ?? '');
     this.deliveryAddress.set(o.deliveryAddress ?? '');
     this.deliveryCost.set(o.deliveryCost ? String(o.deliveryCost) : '');

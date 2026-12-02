@@ -63,6 +63,19 @@ import { ProductsApi } from '../products/products-api';
               <input osControl name="prefix" class="os-mono" maxlength="8" spellcheck="false" autocomplete="off" [ngModel]="prefix()" (ngModelChange)="prefix.set($event.toUpperCase())" />
             </os-field>
           </os-form-section>
+
+          <os-form-section heading="Pedidos de la tienda online" icon="timer" description="Un pedido sin pagar aparta su stock. Si no se paga a tiempo, se cancela solo y el stock vuelve.">
+            <label class="os-check">
+              <input type="checkbox" name="expires" [ngModel]="expires()" (ngModelChange)="expires.set($event)" />
+              <strong>Cancelar los pedidos que no se pagan</strong>
+              <small>Los que registras tú desde el admin nunca se cancelan solos.</small>
+            </label>
+            @if (expires()) {
+              <os-field label="Plazo para pagar" span="third" suffix="horas" hint="Ej.: 24. Entre 1 y 720." [error]="hoursError()">
+                <input osControl name="hours" class="num" inputmode="numeric" autocomplete="off" [ngModel]="hours()" (ngModelChange)="hours.set($event)" />
+              </os-field>
+            }
+          </os-form-section>
         </form>
       }
     }
@@ -82,6 +95,9 @@ export class SettingsPage {
   protected readonly currency = signal<Currency>('BOB');
   protected readonly prefix = signal('');
   protected readonly prefixError = signal<string | null>(null);
+  protected readonly expires = signal(true);
+  protected readonly hours = signal('24');
+  protected readonly hoursError = signal<string | null>(null);
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -97,17 +113,25 @@ export class SettingsPage {
   protected async save(): Promise<void> {
     const id = this.stores.active()?.id;
     if (!id) return;
-    const parsed = updateStoreSettingsSchema.safeParse({ currency: this.currency(), productCodePrefix: this.prefix() });
+    const parsed = updateStoreSettingsSchema.safeParse({
+      currency: this.currency(),
+      productCodePrefix: this.prefix(),
+      unpaidOrderHours: this.expires() ? (String(this.hours()).trim() === '' ? NaN : Number(this.hours())) : null,
+    });
     if (!parsed.success) {
-      this.prefixError.set(parsed.error.issues[0]?.message ?? 'Revisa el prefijo.');
+      const issue = (field: string) => parsed.error.issues.find((i) => i.path[0] === field)?.message ?? null;
+      this.prefixError.set(issue('productCodePrefix'));
+      this.hoursError.set(issue('unpaidOrderHours'));
       return;
     }
     this.prefixError.set(null);
+    this.hoursError.set(null);
     this.saving.set(true);
     try {
       const s = await this.api.updateSettings(id, parsed.data);
       this.currency.set(s.currency);
       this.prefix.set(s.productCodePrefix);
+      this.fillHours(s.unpaidOrderHours);
       this.message.set({ kind: 'ok', text: 'Ajustes guardados.' });
     } catch (error) {
       this.message.set({ kind: 'error', text: apiMessage(error, 'No se pudieron guardar los ajustes.') });
@@ -116,12 +140,18 @@ export class SettingsPage {
     }
   }
 
+  private fillHours(hours: number | null): void {
+    this.expires.set(hours !== null);
+    this.hours.set(String(hours ?? 24));
+  }
+
   private async load(storeId: string): Promise<void> {
     this.state.set('loading');
     try {
       const s = await this.api.settings(storeId);
       this.currency.set(s.currency);
       this.prefix.set(s.productCodePrefix);
+      this.fillHours(s.unpaidOrderHours);
       this.state.set('ready');
     } catch {
       this.state.set('error');

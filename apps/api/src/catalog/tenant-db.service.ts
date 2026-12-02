@@ -16,6 +16,11 @@ export interface Tenant {
   conn: Kysely<TenantDB>;
 }
 
+/** Ids de las tiendas, para tareas que recorren todas (vencer pedidos sin pagar). */
+export interface StoreRef {
+  id: string;
+}
+
 /**
  * Da acceso a las tablas de una tienda. Cada consulta va con withSchema, así una
  * petición nunca lee el esquema de otra tienda.
@@ -24,13 +29,14 @@ export interface Tenant {
 export class TenantDbService {
   constructor(private readonly database: DatabaseService) {}
 
-  async forStore(storeId: string): Promise<Tenant> {
+  async forStore(storeId: string, options: { public?: boolean } = {}): Promise<Tenant> {
     const store = await this.database.db
       .selectFrom('platform.stores')
-      .select(['id', 'schemaName', 'dbUrl', 'modules'])
+      .select(['id', 'schemaName', 'dbUrl', 'modules', 'enabled'])
       .where('id', '=', storeId)
       .executeTakeFirst();
-    if (!store) throw new NotFoundException('Tienda no encontrada');
+    // Una tienda deshabilitada no existe para el público.
+    if (!store || (options.public && !store.enabled)) throw new NotFoundException('Tienda no encontrada');
     const conn = this.database.forStore(store) as Kysely<TenantDB>;
     return {
       storeId: store.id,
@@ -39,5 +45,10 @@ export class TenantDbService {
       db: conn.withSchema(store.schemaName),
       conn,
     };
+  }
+
+  /** Tiendas habilitadas, para tareas periódicas. */
+  async enabledStores(): Promise<StoreRef[]> {
+    return this.database.db.selectFrom('platform.stores').select('id').where('enabled', '=', true).execute();
   }
 }

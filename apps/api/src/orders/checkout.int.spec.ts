@@ -1,0 +1,196 @@
+import { NotFoundException } from '@nestjs/common';
+import {
+  checkoutInputSchema,
+  deliveryMethodInputSchema,
+  orderInputSchema,
+  productInputSchema,
+  type ApiErrorBody,
+  type DeliveryMethodDto,
+  type ProductDto,
+} from '@o-stores/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ExchangeRateService } from '../catalog/exchange-rate.service';
+import { ProductsService } from '../catalog/products.service';
+import type { TenantDbService } from '../catalog/tenant-db.service';
+import type { AppConfig } from '../config/app-config';
+import type { SupabaseAdmin } from '../database/database.module';
+import { DeliveryService } from '../delivery/delivery.service';
+import { createTestStore, type TestStore } from '../testing/pglite';
+import { OrdersService } from './orders.service';
+
+/* Compra desde la tienda pública: entregas, invitado, enlace privado y vencimiento. */
+
+const config = { publicAssetUrl: () => null } as unknown as AppConfig;
+const rates = { usdBob: async () => ({ rate: 6.96 }) } as unknown as ExchangeRateService;
+const storeId = 'store-test';
+
+function fieldsOf(error: unknown): Record<string, string> {
+  return ((error as NotFoundException).getResponse() as ApiErrorBody).fields ?? {};
+}
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Se esperaba un error');
+}
+
+describe('compra en la tienda pública (Postgres en memoria)', () => {
+  let store: TestStore;
+  let orders: OrdersService;
+  let products: ProductsService;
+  let delivery: DeliveryService;
+  let polera: ProductDto;
+  let borrador: ProductDto;
+  let envio: DeliveryMethodDto;
+  let recojo: DeliveryMethodDto;
+
+  beforeAll(async () => {
+    store = await createTestStore();
+    const tenants = {
+      ...store.tenants,
+      enabledStores: async () => [{ id: storeId }],
+    } as unknown as TenantDbService;
+    orders = new OrdersService(tenants, rates, config);
+    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    delivery = new DeliveryService(tenants);
+
+    polera = await products.create(storeId, productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 50, status: 'active' }));
+    borrador = await products.create(storeId, productInputSchema.parse({ name: 'Sudadera en prueba', price: 200, stock: 5 }));
+    envio = await delivery.create(
+      storeId,
+      deliveryMethodInputSchema.parse({
+        name: 'Envío en La Paz',
+        type: 'delivery',
+        freeFrom: 300,
+        zones: [
+          { name: 'Zona Sur', price: 15 },
+          { name: 'El Alto', price: 25 },
+        ],
+      }),
+    );
+    recojo = await delivery.create(
+      storeId,
+      deliveryMethodInputSchema.parse({ name: 'Recojo en Sopocachi', type: 'pickup', pickupAddress: 'Av. 20 de Octubre 123, de 10 a 19' }),
+    );
+  }, 60_000);
+
+  afterAll(async () => {
+    await store?.close();
+  });
+
+  const guest = (extra: Record<string, unknown> = {}) =>
+    checkoutInputSchema.parse({
+      customerName: 'Lucía Mamani',
+      customerPhone: '76543210',
+      deliveryMethodId: envio.id,
+      deliveryZoneId: envio.zones[1].id,
+      deliveryAddress: 'Calle 5, Ciudad Satélite',
+      items: [{ productId: polera.id, quantity: 2 }],
+      ...extra,
+    });
+
+  it('edita zonas conservando las que tienen id', async () => {
+    const edited = await delivery.update(
+      storeId,
+      envio.id,
+      deliveryMethodInputSchema.parse({
+        name: 'Envío en La Paz',
+        type: 'delivery',
+        freeFrom: 300,
+        zones: [
+          { id: envio.zones[1].id, name: 'El Alto', price: 25 },
+          { id: envio.zones[0].id, name: 'Zona Sur', price: 15 },
+          { name: 'Centro', price: 10 },
+        ],
+      }),
+    );
+    expect(edited.zones.map((z) => z.name)).toEqual(['El Alto', 'Zona Sur', 'Centro']);
+    expect(edited.zones[0].id).toBe(envio.zones[1].id);
+    envio = edited;
+  });
+
+  it('un invitado compra: el envío sale de la zona y recibe su enlace privado', async () => {
+    const { order, accessToken } = await orders.checkout(storeId, guest({ deliveryZoneId: envio.zones[0].id }));
+    expect(order).toMatchObject({
+      number: 1,
+      status: 'pending_payment',
+      deliveryMethodName: 'Envío en La Paz',
+      deliveryZoneName: 'El Alto',
+      subtotal: 200,
+      deliveryCost: 25,
+      total: 225,
+    });
+    expect(order.expiresAt).not.toBeNull();
+    expect(accessToken.length).toBeGreaterThanOrEqual(32);
+
+    const seen = await orders.publicOrder(storeId, accessToken);
+    expect(seen.number).toBe(1);
+    expect(seen.history.map((h) => h.status)).toEqual(['pending_payment']);
+    await expect(orders.publicOrder(storeId, 'inventado')).rejects.toBeInstanceOf(NotFoundException);
+
+    // El enlace no se guarda: solo su huella.
+    const row = await store.tenant.db.selectFrom('orders').select('accessTokenHash').executeTakeFirstOrThrow();
+    expect(row.accessTokenHash).not.toBe(accessToken);
+    expect(row.accessTokenHash).toHaveLength(64);
+  });
+
+  it('envío gratis desde el monto de la forma; el recojo no cuesta', async () => {
+    const free = await orders.checkout(storeId, guest({ items: [{ productId: polera.id, quantity: 3 }] }));
+    expect(free.order).toMatchObject({ subtotal: 300, deliveryCost: 0, total: 300 });
+
+    const pickup = await orders.checkout(
+      storeId,
+      guest({ deliveryMethodId: recojo.id, deliveryZoneId: null, items: [{ productId: polera.id, quantity: 1 }] }),
+    );
+    expect(pickup.order).toMatchObject({ deliveryType: 'pickup', deliveryCost: 0, deliveryAddress: null });
+  });
+
+  it('pide zona y dirección, y no vende borradores', async () => {
+    const noZone = await rejection(orders.checkout(storeId, guest({ deliveryZoneId: null })));
+    expect(fieldsOf(noZone)).toEqual({ deliveryZoneId: 'Elige la zona de entrega' });
+    const noAddress = await rejection(orders.checkout(storeId, guest({ deliveryAddress: null })));
+    expect(fieldsOf(noAddress)).toEqual({ deliveryAddress: 'Escribe la dirección de entrega' });
+    const draft = await rejection(orders.checkout(storeId, guest({ items: [{ productId: borrador.id, quantity: 1 }] })));
+    expect(fieldsOf(draft)).toEqual({ 'items.0': 'Sudadera en prueba ya no está a la venta; quítalo del carrito' });
+  });
+
+  it('desde el admin se respeta el costo escrito', async () => {
+    const order = await orders.create(
+      storeId,
+      orderInputSchema.parse({
+        customerName: 'Pedro',
+        deliveryType: 'delivery',
+        deliveryMethodId: envio.id,
+        deliveryZoneId: envio.zones[1].id,
+        deliveryAddress: 'Av. Busch',
+        deliveryCost: 5,
+        items: [{ productId: borrador.id, quantity: 1 }],
+      }),
+      { id: '11111111-1111-4111-8111-111111111111', email: 'equipo@tienda.bo' },
+    );
+    expect(order).toMatchObject({ deliveryZoneName: 'Zona Sur', deliveryCost: 5, total: 205 });
+  });
+
+  it('cancela solo los pedidos online sin pagar que vencieron y devuelve su stock', async () => {
+    const before = (await products.get(storeId, polera.id)).stock;
+    // 25 horas después, con el plazo por defecto de 24.
+    const later = new Date(Date.now() + 25 * 3_600_000);
+    const cancelled = await orders.expireUnpaid(storeId, later);
+    expect(cancelled).toBe(3);
+    expect((await products.get(storeId, polera.id)).stock).toBe(before + 6);
+
+    const events = await store.tenant.db
+      .selectFrom('orderEvents')
+      .select(['message', 'actorEmail'])
+      .where('toStatus', '=', 'cancelled')
+      .execute();
+    expect(events[0]).toEqual({ message: 'Cancelado solo: no se pagó en 24 horas', actorEmail: null });
+    // El pedido del admin no vence.
+    const admin = await store.tenant.db.selectFrom('orders').select('status').where('channel', '=', 'admin').executeTakeFirstOrThrow();
+    expect(admin.status).toBe('pending_payment');
+    expect(await orders.expireUnpaid(storeId, later)).toBe(0);
+  });
+});

@@ -221,7 +221,10 @@
             </os-card>
 
             <os-card heading="Entrega" [icon]="o.deliveryType === 'pickup' ? 'storefront' : 'local_shipping'">
-              <p class="strong">{{ deliveryLabels[o.deliveryType] }}</p>
+              <p class="strong">{{ o.deliveryMethodName ?? deliveryLabels[o.deliveryType] }}</p>
+              @if (o.deliveryZoneName) {
+                <p>Zona: {{ o.deliveryZoneName }}</p>
+              }
               @if (o.deliveryType === 'delivery') {
                 @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
                 <p class="address">{{ o.deliveryAddress }}</p>

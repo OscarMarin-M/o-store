@@ -63,6 +63,7 @@ export interface SettingsTable {
   id: Generated<boolean>;
   currency: Generated<'BOB' | 'USD'>;
   productCodePrefix: Generated<string>;
+  unpaidOrderHours: Generated<number | null>;
   updatedAt: Generated<Date>;
 }
 
@@ -136,6 +137,10 @@ export interface OrdersTable {
   billingDocument: string | null;
   billingName: string | null;
   deliveryType: Generated<DeliveryType>;
+  deliveryMethodId: string | null;
+  deliveryMethodName: string | null;
+  deliveryZoneName: string | null;
+  accessTokenHash: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;
   deliveryCost: Generated<Money>;
@@ -182,6 +187,29 @@ export interface OrderEventsTable {
   createdAt: Generated<Date>;
 }
 
+export interface DeliveryMethodsTable {
+  id: Generated<string>;
+  name: string;
+  type: DeliveryType;
+  description: string | null;
+  pickupAddress: string | null;
+  price: Generated<Money>;
+  freeFrom: Money | null;
+  asksCity: Generated<boolean>;
+  active: Generated<boolean>;
+  position: Generated<number>;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface DeliveryZonesTable {
+  id: Generated<string>;
+  methodId: string;
+  name: string;
+  price: Money;
+  position: Generated<number>;
+}
+
 export interface TenantDB {
   settings: SettingsTable;
   categories: CategoriesTable;
@@ -191,4 +219,6 @@ export interface TenantDB {
   orders: OrdersTable;
   orderItems: OrderItemsTable;
   orderEvents: OrderEventsTable;
+  deliveryMethods: DeliveryMethodsTable;
+  deliveryZones: DeliveryZonesTable;
 }
