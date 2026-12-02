@@ -23,3 +23,6 @@ Thumbs.db
 *.log
 
 __screenshots__/
+
+# SQL pendiente para el SQL Editor de Supabase (se genera por sesión)
+db/sql-editor/
