@@ -1,0 +1,81 @@
+// Piezas sueltas de página que repiten varias pantallas del admin.
+
+// Enlace "Volver a …" encima del título de una pantalla de detalle.
+.os-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--os-space-1);
+  margin-bottom: var(--os-space-3);
+  color: var(--os-color-text-muted);
+  font-size: var(--os-text-sm);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--os-color-text);
+  }
+
+  .mat-icon.material-symbols-outlined {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+// Botón solo de icono dentro de una tabla o fila (quitar, borrar). Siempre con
+// aria-label y title.
+.os-icon-button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--os-color-text);
+    background: var(--os-color-surface-raised);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: 1px;
+  }
+
+  .mat-icon.material-symbols-outlined {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+// Subtotal, descuento, envío y total, alineados a la derecha.
+.os-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--os-space-1) var(--os-space-5);
+  margin: 0;
+
+  dt {
+    justify-self: end;
+    color: var(--os-color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .os-total {
+    color: var(--os-color-text);
+    font-size: var(--os-text-lg);
+    font-weight: 600;
+  }
+}

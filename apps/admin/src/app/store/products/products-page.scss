@@ -17,21 +17,6 @@
   color: var(--os-color-text-muted);
 }
 
-.thumb {
-  width: 56px;
-  padding-right: 0;
-
-  img,
-  .no-photo {
-    display: block;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--os-radius-field);
-    object-fit: cover;
-    background: var(--os-color-surface-raised);
-  }
-}
-
 .product {
   min-width: 200px;
 

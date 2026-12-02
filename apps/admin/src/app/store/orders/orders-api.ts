@@ -1,0 +1,82 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type {
+  OrderDto,
+  OrderInput,
+  OrderListDto,
+  OrderListQuery,
+  OrderStatus,
+  OrderStatusInput,
+  OrderUpdateInput,
+  OrderView,
+  SellableDto,
+} from '@o-stores/contracts';
+import { firstValueFrom } from 'rxjs';
+import type { BadgeTone } from '../../ui/badge';
+
+@Injectable({ providedIn: 'root' })
+export class OrdersApi {
+  private readonly http = inject(HttpClient);
+
+  list(storeId: string, query: Partial<OrderListQuery>): Promise<OrderListDto> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== '') params = params.set(key, String(value));
+    }
+    return firstValueFrom(this.http.get<OrderListDto>(this.base(storeId), { params }));
+  }
+
+  get(storeId: string, id: string): Promise<OrderDto> {
+    return firstValueFrom(this.http.get<OrderDto>(`${this.base(storeId)}/${id}`));
+  }
+
+  create(storeId: string, input: OrderInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(this.base(storeId), input));
+  }
+
+  update(storeId: string, id: string, input: OrderUpdateInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.put<OrderDto>(`${this.base(storeId)}/${id}`, input));
+  }
+
+  setStatus(storeId: string, id: string, input: OrderStatusInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/status`, input));
+  }
+
+  addNote(storeId: string, id: string, message: string): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/notes`, { message }));
+  }
+
+  sellable(storeId: string, q: string): Promise<SellableDto[]> {
+    const params = new HttpParams().set('q', q);
+    return firstValueFrom(this.http.get<SellableDto[]>(`${this.base(storeId)}/sellable`, { params }));
+  }
+
+  private base(storeId: string): string {
+    return `/api/stores/${storeId}/orders`;
+  }
+}
+
+/**
+ * Tono de cada estado: warning = falta algo de la tienda (cobrar, preparar,
+ * entregar); ok = terminado bien; neutral = cancelado.
+ */
+export const STATUS_TONES: Record<OrderStatus, BadgeTone> = {
+  pending_payment: 'warning',
+  paid: 'warning',
+  preparing: 'warning',
+  ready_for_pickup: 'store',
+  shipped: 'store',
+  delivered: 'ok',
+  cancelled: 'neutral',
+};
+
+/** Vistas de la lista, en orden de trabajo. */
+export const VIEW_FILTERS: { value: OrderView; label: string }[] = [
+  { value: 'open', label: 'En curso' },
+  { value: 'to_collect', label: 'Por cobrar' },
+  { value: 'to_prepare', label: 'Por preparar' },
+  { value: 'to_deliver', label: 'Por entregar' },
+  { value: 'delivered', label: 'Entregados' },
+  { value: 'cancelled', label: 'Cancelados' },
+  { value: 'all', label: 'Todos' },
+];

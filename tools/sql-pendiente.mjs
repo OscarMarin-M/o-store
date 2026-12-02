@@ -6,7 +6,8 @@
 //
 // Cada migración se aplica con search_path al esquema de la tienda y queda en
 // <esquema>.schema_migrations con la misma clave que usa MigrationRunner, así el
-// ejecutor de la API no la repite. Si es de un módulo, además lo deja activo.
+// ejecutor de la API no la repite. Si ya estaba registrada, se salta (el archivo
+// se puede ejecutar varias veces). Si es de un módulo, además lo deja activo.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,7 @@ if (!items.length) {
 const out = [
   '-- Cambios pendientes para ejecutar de una vez en el SQL Editor de Supabase.',
   '-- Todo va en una transacción: si algo falla, no queda nada a medias.',
+  '-- Cada migración se salta si ya está registrada: se puede ejecutar más de una vez.',
   '-- Generado con tools/sql-pendiente.mjs.',
   '',
   'begin;',
@@ -36,13 +38,25 @@ for (const item of items) {
   const folder = scope === 'base' ? 'tenant/base' : `tenant/modules/${scope}`;
   const key = `${folder}/${name}`;
   const sql = readFileSync(join(root, 'db', 'migrations', folder, name), 'utf8').trim();
+  if (sql.includes('$migracion$')) {
+    console.error(`${key} contiene $migracion$; cambia el delimitador del script`);
+    process.exit(1);
+  }
+  // Solo se aplica si no está registrada: el archivo se puede ejecutar varias veces.
   out.push(
     `-- ==== ${schema}: ${key} ====`,
-    `set local search_path to ${schema};`,
-    '',
+    'do $bloque$',
+    'begin',
+    `  if not exists (select 1 from ${schema}.schema_migrations where name = '${key}') then`,
+    `    perform set_config('search_path', '${schema}', true);`,
+    '    execute $migracion$',
     sql,
-    '',
-    `insert into ${schema}.schema_migrations (name) values ('${key}');`,
+    '    $migracion$;',
+    `    insert into ${schema}.schema_migrations (name) values ('${key}');`,
+    `    raise notice 'Aplicada ${schema}: ${key}';`,
+    '  end if;',
+    'end',
+    '$bloque$;',
   );
   if (scope !== 'base') {
     out.push(
@@ -51,7 +65,7 @@ for (const item of items) {
       `  where schema_name = '${schema}';`,
     );
   }
-  out.push('set local search_path to default;', '');
+  out.push('');
 }
 out.push('commit;', '');
 

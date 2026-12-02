@@ -120,6 +120,7 @@ export class ProductFormPage {
   protected readonly price = signal('');
   protected readonly currency = signal<Currency>('BOB');
   protected readonly stock = signal('0');
+  protected readonly madeToOrder = signal(false);
   protected readonly status = signal<ProductStatus>('draft');
   protected readonly categoryId = signal<string | null>(null);
   protected readonly categories = signal<CategoryDto[]>([]);
@@ -392,6 +393,7 @@ export class ProductFormPage {
     this.price.set('');
     this.currency.set('BOB');
     this.stock.set('0');
+    this.madeToOrder.set(false);
     this.status.set('draft');
     this.categoryId.set(null);
     this.images.set([]);
@@ -412,6 +414,7 @@ export class ProductFormPage {
     this.price.set(String(p.price));
     this.currency.set(p.priceCurrency);
     this.stock.set(String(p.stock));
+    this.madeToOrder.set(p.madeToOrder);
     this.status.set(p.status);
     this.categoryId.set(p.categoryId);
     this.images.set(
@@ -449,7 +452,8 @@ export class ProductFormPage {
       description: this.description().trim() || null,
       price: number(this.price()),
       priceCurrency: this.currency(),
-      stock: variants ? 0 : number(this.stock()),
+      stock: variants || this.madeToOrder() ? 0 : number(this.stock()),
+      madeToOrder: this.madeToOrder(),
       status: this.status(),
       categoryId: this.categoryId(),
       images: this.images()
@@ -462,7 +466,7 @@ export class ProductFormPage {
             return {
               optionValues: row.values,
               price: d.price.trim() === '' ? null : number(d.price),
-              stock: number(d.stock),
+              stock: this.madeToOrder() ? 0 : number(d.stock),
             };
           })
         : [],

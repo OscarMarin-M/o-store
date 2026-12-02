@@ -215,8 +215,10 @@ export const productInputSchema = z
     description: z.string().trim().max(5000).nullable().default(null),
     price: money,
     priceCurrency: z.enum(CURRENCIES).default('BOB'),
-    /** Solo cuenta si el producto no tiene variantes. */
+    /** Solo cuenta si el producto no tiene variantes ni es bajo pedido. */
     stock: stock.default(0),
+    /** Se fabrica al comprar: no lleva stock y nunca se agota. */
+    madeToOrder: z.boolean().default(false),
     status: z.enum(PRODUCT_STATUSES).default('draft'),
     categoryId: z.uuid().nullable().default(null),
     /** Rutas en Storage; la primera es la portada. */
@@ -305,6 +307,7 @@ export interface ProductDto {
   price: number;
   priceCurrency: Currency;
   stock: number;
+  madeToOrder: boolean;
   status: ProductStatus;
   categoryId: string | null;
   images: ProductImageDto[];
@@ -325,6 +328,7 @@ export interface ProductListItemDto {
   priceCurrency: Currency;
   /** Stock del producto o suma de sus variantes. */
   totalStock: number;
+  madeToOrder: boolean;
   variantCount: number;
   categoryId: string | null;
   coverUrl: string | null;
@@ -389,3 +393,5 @@ export * from './colors';
 export * from './lists';
 export * from './errors';
 export * from './modules';
+export * from './customers';
+export * from './orders';

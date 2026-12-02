@@ -222,3 +222,19 @@ th.os-sorted {
   gap: var(--os-space-2);
   margin-left: auto;
 }
+
+// Miniatura de la fila (foto de producto): 40 px, o un hueco si no hay foto.
+.os-cell-media {
+  width: 56px;
+  padding-right: 0;
+
+  img,
+  .no-photo {
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--os-radius-field);
+    object-fit: cover;
+    background: var(--os-color-surface-raised);
+  }
+}

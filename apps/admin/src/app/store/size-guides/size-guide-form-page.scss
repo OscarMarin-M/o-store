@@ -1,23 +1,3 @@
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--os-space-1);
-  margin-bottom: var(--os-space-3);
-  color: var(--os-color-text-muted);
-  font-size: var(--os-text-sm);
-  text-decoration: none;
-
-  &:hover {
-    color: var(--os-color-text);
-  }
-
-  .mat-icon.material-symbols-outlined {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-  }
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -98,38 +78,6 @@
 
   .os-control {
     width: 120px;
-  }
-}
-
-.icon-button {
-  display: grid;
-  place-items: center;
-  padding: 4px;
-  border: 0;
-  border-radius: var(--os-radius-field);
-  background: none;
-  color: var(--os-color-text-muted);
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--os-color-text);
-    background: var(--os-color-surface-raised);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--os-color-focus);
-    outline-offset: 1px;
-  }
-
-  .mat-icon.material-symbols-outlined {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
   }
 }
 

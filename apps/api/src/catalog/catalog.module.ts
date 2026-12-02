@@ -10,6 +10,6 @@ import { TenantDbService } from './tenant-db.service';
   imports: [AuthModule],
   controllers: [CatalogController, CategoriesController, PublicCatalogController],
   providers: [TenantDbService, ProductsService, CategoriesService, ExchangeRateService],
-  exports: [TenantDbService],
+  exports: [TenantDbService, ExchangeRateService],
 })
 export class CatalogModule {}

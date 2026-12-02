@@ -1,0 +1,261 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'pedidos']">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Volver a pedidos
+  </a>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando pedido…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos este pedido</h1>
+      <p class="os-muted">Puede que el enlace esté incompleto o que sea de otra tienda.</p>
+    }
+    @default {
+      @if (order(); as o) {
+        <header class="os-page-header">
+          <div class="title">
+            <h1>Pedido {{ orderNumber(o.number) }}</h1>
+            <os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge>
+          </div>
+          <div class="actions">
+            @if (!isFinal()) {
+              <a mat-button [routerLink]="['/tienda', store.id, 'pedidos', o.id, 'editar']"><mat-icon>edit</mat-icon>Editar</a>
+            }
+            @if (secondary().length) {
+              <button mat-button type="button" [matMenuTriggerFor]="more"><mat-icon>more_horiz</mat-icon>Más cambios</button>
+              <mat-menu #more="matMenu">
+                @for (s of secondary(); track s) {
+                  <button mat-menu-item type="button" [class.danger]="s === 'cancelled'" (click)="act(s)">
+                    <mat-icon>{{ actionIcons[s] }}</mat-icon>{{ actionLabels[s] }}
+                  </button>
+                }
+              </mat-menu>
+            }
+            @if (primary(); as next) {
+              <button mat-flat-button class="os-primary" type="button" [disabled]="busy()" (click)="act(next)">
+                <mat-icon>{{ actionIcons[next] }}</mat-icon>{{ actionLabels[next] }}
+              </button>
+            }
+          </div>
+        </header>
+        <p class="meta os-muted">
+          Registrado el {{ when(o.createdAt) }}{{ o.channel === 'online' ? ' en la tienda online' : ' en el admin' }}.
+        </p>
+
+        <ol class="rail" [class.cancelled]="o.status === 'cancelled'" aria-label="Recorrido del pedido">
+          @for (step of steps(); track step.status; let i = $index) {
+            <li [attr.data-state]="step.state" [attr.aria-current]="step.state === 'current' ? 'step' : null">
+              <span class="dot" aria-hidden="true">
+                @if (step.state === 'done') { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+              </span>
+              <span class="label">{{ step.label }}</span>
+            </li>
+          }
+        </ol>
+
+        @if (o.status === 'cancelled') {
+          <os-notice class="message" kind="warning">Pedido cancelado. El stock de sus productos volvió al catálogo.</os-notice>
+        }
+        @if (message(); as m) {
+          <os-notice class="message" [kind]="m.kind">
+            {{ m.text }}
+            @if (m.reload) {
+              <button mat-button type="button" (click)="reload()"><mat-icon>refresh</mat-icon>Recargar el pedido</button>
+            }
+          </os-notice>
+        }
+
+        @if (panel(); as action) {
+          <section class="os-panel action-panel" [class.danger]="action === 'cancelled'" aria-labelledby="action-title">
+            <h2 id="action-title">{{ actionLabels[action] }}</h2>
+            @switch (action) {
+              @case ('paid') {
+                <fieldset class="os-fieldset">
+                  <legend class="os-field-label">¿Cómo pagó?</legend>
+                  <div class="os-segmented methods">
+                    @for (m of paymentMethods; track m) {
+                      <button type="button" [attr.aria-pressed]="paymentMethod() === m" (click)="paymentMethod.set(m); panelError.set('')">
+                        {{ paymentLabels[m] }}
+                      </button>
+                    }
+                  </div>
+                  @if (panelError(); as e) {
+                    <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                  }
+                </fieldset>
+              }
+              @case ('delivered') {
+                <p class="os-muted">Es el último paso: después el pedido ya no se puede editar ni cancelar.</p>
+              }
+              @case ('cancelled') {
+                <p class="os-muted">
+                  Los productos que descontó vuelven al stock. Un pedido cancelado no se puede reabrir.
+                </p>
+              }
+            }
+            <os-field
+              [label]="action === 'cancelled' ? 'Motivo' : 'Nota'"
+              optional
+              [hint]="action === 'cancelled' ? 'Queda en el historial. Ej.: El cliente ya no lo quiere.' : 'Queda en el historial. Ej.: Pagó con QR desde la cuenta de su hermana.'"
+            >
+              <input osControl maxlength="500" autocomplete="off" [value]="panelNote()" (input)="panelNote.set($any($event.target).value)" />
+            </os-field>
+            <div class="panel-actions">
+              <button mat-button type="button" (click)="panel.set(null)">Volver</button>
+              <button mat-flat-button type="button" [class.os-primary]="action !== 'cancelled'" [class.os-danger]="action === 'cancelled'" [disabled]="busy()" (click)="confirmPanel()">
+                <mat-icon>{{ actionIcons[action] }}</mat-icon>
+                {{ busy() ? 'Guardando…' : actionLabels[action] }}
+              </button>
+            </div>
+          </section>
+        }
+
+        <div class="layout">
+          <div class="main">
+            <os-card heading="Productos" icon="shopping_bag" [flush]="true">
+              <div class="os-table-wrap">
+                <table class="os-table items">
+                  <thead>
+                    <tr>
+                      <th scope="col"><span class="visually-hidden">Foto</span></th>
+                      <th scope="col">Producto</th>
+                      <th scope="col" class="os-num">Precio</th>
+                      <th scope="col" class="os-num">Cant.</th>
+                      <th scope="col" class="os-num">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of o.items; track item.id) {
+                      <tr>
+                        <td class="os-cell-media">
+                          @if (item.coverUrl) {
+                            <img [src]="item.coverUrl" alt="" loading="lazy" />
+                          } @else {
+                            <span class="no-photo" aria-hidden="true"></span>
+                          }
+                        </td>
+                        <td class="os-cell-main">
+                          @if (item.productId) {
+                            <a [routerLink]="['/tienda', store.id, 'productos', item.productId]">{{ item.name }}</a>
+                          } @else {
+                            <strong>{{ item.name }}</strong>
+                          }
+                          <span class="os-muted">
+                            <span class="os-mono">{{ item.code }}</span>@if (item.variantLabel) {, {{ item.variantLabel }}}@if (!item.stockTracked) {, bajo pedido}
+                          </span>
+                          @if (item.notes) {
+                            <span class="line-note">{{ item.notes }}</span>
+                          }
+                        </td>
+                        <td class="os-num" data-label="Precio">
+                          {{ money(item.unitPrice) }}
+                          @if (item.originalCurrency === 'USD') {
+                            <span class="os-muted usd">US$ {{ item.originalPrice }}</span>
+                          }
+                        </td>
+                        <td class="os-num" data-label="Cantidad">{{ item.quantity }}</td>
+                        <td class="os-num" data-label="Total">{{ money(item.lineTotal) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <dl class="os-totals totals">
+                <dt>Subtotal</dt>
+                <dd>{{ money(o.subtotal) }}</dd>
+                @if (o.discount) {
+                  <dt>Descuento</dt>
+                  <dd>−{{ money(o.discount) }}</dd>
+                }
+                <dt>Envío</dt>
+                <dd>{{ o.deliveryCost ? money(o.deliveryCost) : 'Sin costo' }}</dd>
+                <dt class="os-total">Total</dt>
+                <dd class="os-total">{{ money(o.total) }}</dd>
+              </dl>
+              @if (o.exchangeRate) {
+                <p class="rate os-muted">Precios en dólares convertidos a {{ o.exchangeRate }} Bs por dólar, el tipo del día del pedido.</p>
+              }
+            </os-card>
+
+            <os-card heading="Historial" icon="history">
+              <ol class="history">
+                @for (e of o.events; track e.id) {
+                  <li [attr.data-type]="e.type">
+                    <p class="event-title">{{ eventTitle(e) }}</p>
+                    @if (eventMessage(e); as text) {
+                      <p class="event-message">{{ text }}</p>
+                    }
+                    <p class="event-meta os-muted">{{ when(e.createdAt) }}@if (e.actorEmail) {, {{ e.actorEmail }}}</p>
+                  </li>
+                }
+              </ol>
+              <form class="note-form" (submit)="$event.preventDefault(); addNote()">
+                <os-field label="Añadir una nota" hint="Solo la ve tu equipo. Ej.: Recoge su hermano el sábado.">
+                  <textarea osControl rows="2" maxlength="1000" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+                </os-field>
+                <button mat-button type="submit" [disabled]="!note().trim() || savingNote()"><mat-icon>add_comment</mat-icon>Añadir nota</button>
+              </form>
+            </os-card>
+          </div>
+
+          <aside class="side">
+            <os-card heading="Cliente" icon="person">
+              @if (o.customerId && canSeeCustomers()) {
+                <a mat-button osCardAction [routerLink]="['/tienda', store.id, 'clientes', o.customerId]">Ver ficha</a>
+              }
+              <p class="strong">{{ o.customerName }}</p>
+              @if (o.customerPhone) {
+                <p class="os-mono">{{ o.customerPhone }}</p>
+              }
+              @if (o.customerEmail) {
+                <p><a [href]="'mailto:' + o.customerEmail">{{ o.customerEmail }}</a></p>
+              }
+              @if (whatsapp(); as link) {
+                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir por WhatsApp</a>
+              }
+              @if (o.customerNote) {
+                <p class="quote">«{{ o.customerNote }}»</p>
+              }
+            </os-card>
+
+            <os-card heading="Entrega" [icon]="o.deliveryType === 'pickup' ? 'storefront' : 'local_shipping'">
+              <p class="strong">{{ deliveryLabels[o.deliveryType] }}</p>
+              @if (o.deliveryType === 'delivery') {
+                @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
+                <p class="address">{{ o.deliveryAddress }}</p>
+              }
+            </os-card>
+
+            <os-card heading="Pago" icon="payments">
+              @if (o.paidAt) {
+                <p class="strong">{{ o.paymentMethod ? paymentLabels[o.paymentMethod] : 'Pagado' }}</p>
+                <p class="os-muted">Pagado el {{ when(o.paidAt) }}</p>
+              } @else if (o.status === 'cancelled') {
+                <p class="os-muted">No se llegó a pagar.</p>
+              } @else {
+                <p>Aún no se ha pagado.</p>
+              }
+            </os-card>
+
+            <os-card heading="Factura" icon="request_quote">
+              @if (o.billingDocument || o.billingName) {
+                @if (o.billingName) { <p class="strong">{{ o.billingName }}</p> }
+                @if (o.billingDocument) { <p class="os-mono">NIT/CI {{ o.billingDocument }}</p> }
+              } @else {
+                <p class="os-muted">Sin datos de factura.</p>
+              }
+            </os-card>
+
+            @if (o.notes) {
+              <os-card heading="Nota interna" icon="sticky_note_2">
+                <p class="address">{{ o.notes }}</p>
+              </os-card>
+            }
+          </aside>
+        </div>
+      }
+    }
+  }
+}

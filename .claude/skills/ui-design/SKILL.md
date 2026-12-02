@@ -80,11 +80,17 @@ Cuidado con el modo oscuro: "fondo casi negro con un único acento ácido" es un
   - Avisos: `os-notice kind="ok|error|info|warning"`, con icono propio; no párrafos coloreados.
   - Estados: `os-badge tone="neutral|store|ok|warning|danger"` (punto y borde teñidos, texto en color normal); nunca spans con color propio. `warning` = falta una acción de la persona; `store` = identidad (principal). Cada entidad declara `STATUS_LABELS` y `STATUS_TONES` juntos en su archivo de API.
   - Vacíos: `os-empty icon heading` con explicación breve y la acción en `[osEmptyAction]`; nunca un párrafo suelto.
-  - Contenedores: `os-panel` basta. Crear un componente de tarjeta o ficha (título, acciones, contenido) cuando haya un segundo uso real; el primer candidato es el detalle de pedido.
+  - Contenedores: `os-panel` para un bloque simple. Fichas de solo lectura (detalle de pedido, de cliente): `os-card` (`heading`, `icon`, acciones con `osCardAction`, `[flush]="true"` si dentro va una tabla hasta el borde). Para editar, `os-form-section`.
+  - Detalles en dos columnas: a la izquierda lo principal (productos, historial), a la derecha fichas cortas (cliente, entrega, pago); una columna bajo 960 px.
+  - Piezas sueltas de página (`ui/_page.scss`): enlace "Volver a…" `os-back` encima del título; botón solo de icono en filas `os-icon-button` (con `aria-label` y `title`); totales `dl.os-totals` con `os-total` en la última fila. Botón destructivo `os-danger` (rojo), siempre después de explicar qué se pierde.
+  - Miniatura de fila: `td.os-cell-media` con `img` o `span.no-photo` (40 px).
+  - Recorrido por pasos (pedido): lista ordenada con el paso actual teñido con el color de la tienda (nunca relleno con texto encima: con un color de tienda oscuro no se leería).
   - Regla general: una pieza pasa a `ui/` cuando tiene dos usos reales o uno seguro a la vista; no antes.
   - Colores: `os-color-input` (muestra + hex) dentro de un `os-field`.
 - Colores de tienda en el admin (acordado con Oscar 2026-11-17): cada tienda tiene dos colores parecidos, principal y secundario (`colorPrimary`, `colorAccent`), elegidos al crearla; el secundario se propone con `similarShade`. En el admin son `--os-store-color` y `--os-store-color-2` y solo dan identidad (franjas, marcas, pestañas de etiqueta). Reservados para componentes, nunca colores de tienda: ámbar (acción principal y foco), rojo (errores, borrar), verde (confirmaciones). `reservedColorIssue` (`contracts/colors.ts`) bloquea lo que se confunde y avisa de lo parecido; lo aplican el admin y la API.
   - Subida de archivos: clase `os-drop` con `os-drop-icon` (`_drop.scss`).
+  - Campos de módulo (ropa, cartas…): nunca a mano; `os-module-fields` los pinta desde su definición en `contracts/modules`. Elegir varias opciones: botones-casilla `.toggle` (dentro de ese componente).
+  - Búsqueda con resultados debajo (cliente o producto en un pedido): input `type="search"` en `os-field labelHidden` y una lista de botones; cada resultado dice lo que importa para elegir (stock, precio, pedidos previos).
   - Listas largas (`ui/list`): nunca cargar todo ni paginar a mano.
     - Estado con `injectListState({ sorts, sort, dir, firstDir, filters })`. Búsqueda, filtros, orden y página viven en la URL (`buscar`, `pagina`, `por_pagina`, `orden`, `dir` y los filtros propios con nombre en español); los valores por defecto no se escriben.
     - Datos con `listData(request, loader, { state })`: solo cuenta la última respuesta y se conserva la página anterior atenuada mientras carga.

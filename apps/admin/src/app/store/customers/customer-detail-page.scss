@@ -1,0 +1,88 @@
+p {
+  margin: 0;
+}
+
+.os-page-header {
+  margin-bottom: var(--os-space-1);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.meta {
+  margin-bottom: var(--os-space-4);
+}
+
+// Tres cifras de compra, sin adornos: el número manda y la etiqueta lo nombra.
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--os-space-3);
+  max-width: 720px;
+  margin-bottom: var(--os-space-4);
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  padding: var(--os-space-3) var(--os-space-4);
+
+  .value {
+    font-size: var(--os-text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+  gap: var(--os-space-4);
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-4);
+
+  p + p {
+    margin-top: 2px;
+  }
+}
+
+.number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.more {
+  padding: var(--os-space-3) var(--os-space-4);
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.pre {
+  white-space: pre-line;
+}
+
+.whatsapp {
+  margin: var(--os-space-2) 0 0 calc(-1 * var(--os-space-3));
+}

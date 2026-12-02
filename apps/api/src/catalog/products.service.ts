@@ -123,6 +123,7 @@ export class ProductsService {
             'p.priceCurrency',
             'p.images',
             'p.categoryId',
+            'p.madeToOrder',
             'p.updatedAt',
           ])
           .select((eb) => [
@@ -160,6 +161,7 @@ export class ProductsService {
         price: Number(r.price),
         priceCurrency: r.priceCurrency,
         totalStock: Number(r.totalStock),
+        madeToOrder: r.madeToOrder,
         variantCount: Number(r.variantCount ?? 0),
         categoryId: r.categoryId,
         coverUrl: this.config.publicAssetUrl(r.images[0] ?? null),
@@ -256,8 +258,9 @@ export class ProductsService {
       description: input.description,
       price: input.price,
       priceCurrency: input.priceCurrency,
-      // Con variantes, el stock vive en cada variante.
-      stock: input.optionNames.length ? 0 : input.stock,
+      // Con variantes, el stock vive en cada variante; bajo pedido no hay stock.
+      stock: input.optionNames.length || input.madeToOrder ? 0 : input.stock,
+      madeToOrder: input.madeToOrder,
       status: input.status,
       categoryId: input.categoryId,
       images: input.images,
@@ -319,7 +322,7 @@ export class ProductsService {
           code: variantCode(code, v.optionValues),
           optionValues: v.optionValues,
           price: v.price,
-          stock: v.stock,
+          stock: input.madeToOrder ? 0 : v.stock,
           position,
         })
         .onConflict((oc) =>
@@ -398,6 +401,7 @@ export class ProductsService {
       price: Number(row.price),
       priceCurrency: row.priceCurrency,
       stock: row.stock,
+      madeToOrder: row.madeToOrder,
       status: row.status,
       categoryId: row.categoryId,
       images: row.images.map((path) => ({
