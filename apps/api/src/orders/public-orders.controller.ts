@@ -1,9 +1,15 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { checkoutInputSchema, type CheckoutInput } from '@o-stores/contracts';
+import {
+  checkoutInputSchema,
+  designUploadSchema,
+  type CheckoutInput,
+  type DesignUploadInput,
+} from '@o-stores/contracts';
 import { Public } from '../auth/decorators';
 import { TenantDbService } from '../catalog/tenant-db.service';
 import { ZodBody } from '../common/zod-body.pipe';
 import { loadMethods } from '../delivery/delivery.service';
+import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
 
 /**
@@ -16,7 +22,18 @@ export class PublicOrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly tenants: TenantDbService,
+    private readonly designs: DesignFilesService,
   ) {}
+
+  /** URL firmada para subir un diseño antes de comprar (solo tiendas habilitadas). */
+  @Post('design-upload')
+  async designUpload(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(designUploadSchema)) body: DesignUploadInput,
+  ) {
+    await this.tenants.forStore(storeId, { public: true });
+    return this.designs.createUpload(storeId, body.extension);
+  }
 
   /** Formas de entrega activas, con sus zonas y precios. */
   @Get('delivery-methods')

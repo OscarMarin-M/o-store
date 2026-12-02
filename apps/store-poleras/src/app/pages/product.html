@@ -70,6 +70,13 @@
           }
 
           @if (customizable()) {
+            <section class="design" aria-labelledby="design-title">
+              <h2 id="design-title">Tu diseño <span class="sp-muted">(opcional)</span></h2>
+              <p class="sp-muted small">Súbelo ahora o mándalo después por WhatsApp.</p>
+              @for (k of [slotsKey()]; track k) {
+                <sp-design-slots [areas]="printAreas()" (designsChange)="designs.set($event)" (busyChange)="designBusy.set($event)" />
+              }
+            </section>
             <div class="sp-field notes">
               <label for="notes">Indicaciones del diseño <span class="sp-muted">(opcional)</span></label>
               <textarea id="notes" class="sp-input" maxlength="500" rows="2" [value]="notes()" (input)="notes.set($any($event.target).value)"></textarea>
@@ -83,8 +90,10 @@
               <span aria-live="polite">{{ quantity() }}</span>
               <button type="button" (click)="step(1)" [disabled]="quantity() >= max" aria-label="Una más"><sp-icon name="plus" /></button>
             </div>
-            <button type="button" class="sp-button sp-button-buy add" [disabled]="!available() && !pending()" (click)="add()">
-              @if (!available() && !pending()) {
+            <button type="button" class="sp-button sp-button-buy add" [disabled]="(!available() && !pending()) || designBusy()" (click)="add()">
+              @if (designBusy()) {
+                Subiendo tu diseño…
+              } @else if (!available() && !pending()) {
                 Agotado
               } @else if (pending()) {
                 Elige {{ pending()!.toLowerCase() }}

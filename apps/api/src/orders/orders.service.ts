@@ -14,6 +14,7 @@ import {
   fieldError,
   type CheckoutInput,
   type CheckoutResultDto,
+  type DesignFile,
   type DeliveryType,
   type OrderDto,
   type OrderInput,
@@ -34,6 +35,7 @@ import { TenantDbService } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
+import { DesignFilesService } from './design-files.service';
 import { loadMethods } from '../delivery/delivery.service';
 import type { OrderItemsTable, OrdersTable, TenantDB } from '../database/types';
 import { cents, fromCents, orderTotals } from './order-money';
@@ -56,6 +58,7 @@ interface ResolvedItem {
   quantity: number;
   stockTracked: boolean;
   notes: string | null;
+  designs: DesignFile[];
 }
 
 const CONFLICT = 'Otra persona cambió este pedido mientras lo editabas. Recarga para ver los cambios';
@@ -88,6 +91,7 @@ export class OrdersService {
     private readonly tenants: TenantDbService,
     private readonly rates: ExchangeRateService,
     private readonly config: AppConfig,
+    private readonly designs: DesignFilesService,
   ) {}
 
   // ---- Lectura ----
@@ -228,7 +232,7 @@ export class OrdersService {
     const tenant = await this.tenants.forStore(storeId);
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
-      const { items, rate } = await this.resolveItems(db, input.items);
+      const { items, rate } = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
       await this.takeStock(db, items);
       const customerId = await this.customerFor(db, input);
       const subtotalCents = sumCents(items);
@@ -282,7 +286,7 @@ export class OrdersService {
         // Devuelve el stock de las líneas anteriores y toma el de las nuevas.
         await this.releaseStock(db, await this.itemRows(db, orderId));
         await db.deleteFrom('orderItems').where('orderId', '=', orderId).execute();
-        const resolved = await this.resolveItems(db, input.items);
+        const resolved = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
         await this.takeStock(db, resolved.items);
         await this.insertItems(db, orderId, resolved.items);
         rate = resolved.rate;
@@ -324,7 +328,7 @@ export class OrdersService {
     const token = randomBytes(24).toString('base64url');
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
-      const { items, rate } = await this.resolveItems(db, input.items, 'online');
+      const { items, rate } = await this.resolveItems(db, input.items, 'online', tenant.storeId);
       await this.takeStock(db, items);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'online');
@@ -477,7 +481,8 @@ export class OrdersService {
   private async resolveItems(
     db: Db,
     inputs: OrderItemInput[],
-    mode: 'admin' | 'online' = 'admin',
+    mode: 'admin' | 'online',
+    storeId: string,
   ): Promise<{ items: ResolvedItem[]; rate: number | null }> {
     const productIds = [...new Set(inputs.map((i) => i.productId))];
     const variantIds = inputs.flatMap((i) => (i.variantId ? [i.variantId] : []));
@@ -523,6 +528,11 @@ export class OrdersService {
       if (input.variantId && (!hasOptions || !variant || variant.productId !== product.id)) {
         throw fail(index, `Esa variante de ${product.name} ya no existe; elígela otra vez`);
       }
+      // Solo diseños subidos a la carpeta de esta tienda.
+      const prefix = DesignFilesService.prefix(storeId);
+      if (input.designs.some((d) => !d.path.startsWith(prefix) || d.path.includes('..'))) {
+        throw fail(index, 'Algún diseño no pertenece a esta tienda; vuelve a subirlo');
+      }
       const originalPrice = Number(variant?.price ?? product.price);
       const unitCents =
         product.priceCurrency === 'USD'
@@ -541,6 +551,7 @@ export class OrdersService {
         quantity: input.quantity,
         stockTracked: !product.madeToOrder,
         notes: input.notes,
+        designs: input.designs,
       };
     });
     return { items, rate };
@@ -626,6 +637,7 @@ export class OrdersService {
           originalCurrency: item.originalCurrency,
           stockTracked: item.stockTracked,
           notes: item.notes,
+          designs: JSON.stringify(item.designs),
           position,
         })),
       )
@@ -784,6 +796,7 @@ export class OrdersService {
         .orderBy('id')
         .execute(),
     ]);
+    const designs = await Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs))));
     return {
       id: o.id,
       number: o.number,
@@ -812,7 +825,7 @@ export class OrdersService {
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
       customerNote: o.customerNote,
       notes: o.notes,
-      items: items.map((i) => ({
+      items: items.map((i, n) => ({
         id: i.id,
         productId: i.productId,
         variantId: i.variantId,
@@ -826,6 +839,7 @@ export class OrdersService {
         originalCurrency: i.originalCurrency,
         stockTracked: i.stockTracked,
         notes: i.notes,
+        designs: designs[n],
         coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
       })),
       events: events.map((e) => ({
@@ -868,6 +882,7 @@ export class OrdersService {
       db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow(),
     ]);
     const hours = settings.unpaidOrderHours;
+    const designs = await Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs))));
     const expires =
       o.status === 'pending_payment' && o.channel === 'online' && hours
         ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString()
@@ -882,13 +897,14 @@ export class OrdersService {
       deliveryCity: o.deliveryCity,
       deliveryCarrier: o.deliveryCarrier,
       deliveryAddress: o.deliveryAddress,
-      items: items.map((i) => ({
+      items: items.map((i, n) => ({
         name: i.name,
         variantLabel: i.variantLabel,
         quantity: i.quantity,
         unitPrice: Number(i.unitPrice),
         lineTotal: Number(i.lineTotal),
         notes: i.notes,
+        designs: designs[n],
         coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
       })),
       subtotal: Number(o.subtotal),
@@ -901,6 +917,12 @@ export class OrdersService {
       createdAt: o.createdAt.toISOString(),
     };
   }
+}
+
+/** La columna jsonb llega como lista (pg la interpreta); por si acaso, también como texto. */
+function designList(value: DesignFile[] | string): DesignFile[] {
+  const list = typeof value === 'string' ? (JSON.parse(value) as DesignFile[]) : value;
+  return Array.isArray(list) ? list : [];
 }
 
 function sumCents(items: ResolvedItem[]): number {

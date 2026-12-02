@@ -43,6 +43,9 @@ import { SpIcon } from './icon';
                   @if (line.variantLabel) {
                     <span class="sp-muted">{{ line.variantLabel }}</span>
                   }
+                  @if (line.designs?.length) {
+                    <span class="sp-muted note">Con tu diseño: {{ designNames(line.designs!) }}</span>
+                  }
                   @if (line.notes) {
                     <span class="sp-muted note">{{ line.notes }}</span>
                   }
@@ -240,6 +243,7 @@ export class SpCartPanel {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly max = MAX_LINE_QUANTITY;
   protected readonly money = formatBs;
+  protected readonly designNames = (list: { name: string }[]) => list.map((d) => d.name).join(', ');
 
   constructor() {
     effect(() => {

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { resolve } from 'node:path';
 
 export const STORE_ASSETS_BUCKET = 'store-assets';
+/** Bucket privado de los archivos de pedidos (diseños del cliente). */
+export const ORDER_FILES_BUCKET = 'order-files';
 
 function required(name: string): string {
   const value = process.env[name]?.trim();

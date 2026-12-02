@@ -398,5 +398,6 @@ export * from './errors';
 export * from './modules';
 export * from './customers';
 export * from './orders';
+export * from './designs';
 export * from './delivery';
 export * from './storefront';

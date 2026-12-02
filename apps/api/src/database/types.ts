@@ -1,4 +1,5 @@
 import type {
+  DesignFile,
   DeliveryType,
   OrderEventType,
   OrderStatus,
@@ -173,6 +174,8 @@ export interface OrderItemsTable {
   originalCurrency: 'BOB' | 'USD';
   stockTracked: Generated<boolean>;
   notes: string | null;
+  /** jsonb: al escribir va como texto JSON. */
+  designs: Generated<DesignFile[] | string>;
   position: Generated<number>;
 }
 

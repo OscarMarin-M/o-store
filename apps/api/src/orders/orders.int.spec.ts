@@ -21,7 +21,14 @@ import { CustomersService } from '../customers/customers.service';
 import type { SupabaseAdmin } from '../database/database.module';
 import { SizeGuidesService } from '../store-modules/apparel/size-guides.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
+import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
+
+/** Storage falso: devuelve una URL por ruta. */
+const fakeDesigns = {
+  withUrls: async (files: { area: string | null; name: string; path: string }[]) =>
+    files.map((f) => ({ area: f.area, name: f.name, url: `https://firmada/${f.path}`, isImage: !f.path.endsWith('.pdf') })),
+} as unknown as DesignFilesService;
 
 /*
  * Pedidos de punta a punta contra un Postgres real (PGlite) con las migraciones
@@ -64,7 +71,7 @@ describe('pedidos (Postgres en memoria)', () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
     products = new ProductsService(tenants, config, {} as SupabaseAdmin);
-    orders = new OrdersService(tenants, rates, config);
+    orders = new OrdersService(tenants, rates, config, fakeDesigns);
     customers = new CustomersService(tenants);
     guides = new SizeGuidesService(tenants);
 

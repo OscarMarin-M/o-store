@@ -16,7 +16,14 @@ import type { AppConfig } from '../config/app-config';
 import type { SupabaseAdmin } from '../database/database.module';
 import { DeliveryService } from '../delivery/delivery.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
+import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
+
+/** Storage falso: devuelve una URL por ruta. */
+const fakeDesigns = {
+  withUrls: async (files: { area: string | null; name: string; path: string }[]) =>
+    files.map((f) => ({ area: f.area, name: f.name, url: `https://firmada/${f.path}`, isImage: !f.path.endsWith('.pdf') })),
+} as unknown as DesignFilesService;
 
 /* Compra desde la tienda pública: entregas, invitado, enlace privado y vencimiento. */
 
@@ -53,7 +60,7 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
       ...store.tenants,
       enabledStores: async () => [{ id: storeId }],
     } as unknown as TenantDbService;
-    orders = new OrdersService(tenants, rates, config);
+    orders = new OrdersService(tenants, rates, config, fakeDesigns);
     products = new ProductsService(tenants, config, {} as SupabaseAdmin);
     delivery = new DeliveryService(tenants);
 
@@ -169,6 +176,24 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(order).toMatchObject({ deliveryCity: 'Santa Cruz', deliveryCarrier: 'Trans Copacabana', deliveryCost: 10, total: 110 });
   });
 
+  it('guarda los diseños del cliente y rechaza archivos de otra tienda', async () => {
+    const design = { area: 'front', path: `${storeId}/designs/abc.png`, name: 'logo.png' };
+    const { order } = await orders.checkout(
+      storeId,
+      guest({ deliveryMethodId: recojo.id, deliveryZoneId: null, items: [{ productId: polera.id, quantity: 1, designs: [design] }] }),
+    );
+    expect(order.items[0].designs).toEqual([
+      { area: 'front', name: 'logo.png', url: `https://firmada/${storeId}/designs/abc.png`, isImage: true },
+    ]);
+    const foreign = await rejection(
+      orders.checkout(
+        storeId,
+        guest({ items: [{ productId: polera.id, quantity: 1, designs: [{ ...design, path: 'otra-tienda/designs/x.png' }] }] }),
+      ),
+    );
+    expect(fieldsOf(foreign)).toEqual({ 'items.0': 'Algún diseño no pertenece a esta tienda; vuelve a subirlo' });
+  });
+
   it('desde el admin se respeta el costo escrito', async () => {
     const order = await orders.create(
       storeId,
@@ -191,8 +216,8 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     // 25 horas después, con el plazo por defecto de 24.
     const later = new Date(Date.now() + 25 * 3_600_000);
     const cancelled = await orders.expireUnpaid(storeId, later);
-    expect(cancelled).toBe(4);
-    expect((await products.get(storeId, polera.id)).stock).toBe(before + 7);
+    expect(cancelled).toBe(5);
+    expect((await products.get(storeId, polera.id)).stock).toBe(before + 8);
 
     const events = await store.tenant.db
       .selectFrom('orderEvents')

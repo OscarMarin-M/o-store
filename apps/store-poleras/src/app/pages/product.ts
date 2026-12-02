@@ -13,8 +13,9 @@ import {
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import type { PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
+import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
 import { Cart, CatalogApi, MAX_LINE_QUANTITY, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { SpIcon } from '../ui/icon';
 
 /** Muestras de los colores más comunes; un color sin muestra se ve solo con su nombre. */
@@ -39,7 +40,7 @@ const isSize = (name: string) => /^(talla|size)$/i.test(name.trim());
 
 @Component({
   selector: 'sp-product',
-  imports: [RouterLink, SpIcon],
+  imports: [RouterLink, SpIcon, SpDesignSlots],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product.html',
   styleUrl: './product.scss',
@@ -139,6 +140,21 @@ export class ProductPage {
 
   protected readonly customizable = computed(() => this.p()?.modules['apparel']?.['customizable'] === true);
 
+  /** Zonas donde el cliente puede poner su diseño, con su nombre (Frente, Espalda…). */
+  protected readonly printAreas = computed<PrintArea[]>(() => {
+    const values = this.p()?.modules['apparel']?.['printAreas'];
+    const field = APPAREL_MODULE.fields.find((f) => f.key === 'printAreas');
+    const options = field && 'options' in field ? field.options : [];
+    const list = Array.isArray(values) ? values : [];
+    return list.length
+      ? list.map((v) => ({ value: v, label: options.find((o) => o.value === v)?.label ?? v }))
+      : [{ value: null, label: 'Tu diseño' }];
+  });
+  protected readonly designs = signal<DesignFile[]>([]);
+  protected readonly designBusy = signal(false);
+  /** Cambia al añadir al carrito: las zonas vuelven a quedar vacías para otro pedido. */
+  protected readonly slotsKey = signal(0);
+
   private readonly guide = viewChild<ElementRef<HTMLDialogElement>>('guide');
 
   constructor() {
@@ -186,9 +202,15 @@ export class ProductPage {
         priceBob: v?.priceBob ?? p.priceBob,
         coverUrl: p.images[0] ?? null,
         notes: this.notes().trim() || null,
+        designs: this.customizable() ? this.designs() : [],
       },
       this.quantity(),
     );
+    if (this.designs().length) {
+      this.designs.set([]);
+      this.notes.set('');
+      this.slotsKey.update((k) => k + 1);
+    }
     this.cart.open.set(true);
   }
 
