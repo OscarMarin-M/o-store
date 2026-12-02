@@ -32,7 +32,14 @@ Cuidado con el modo oscuro: "fondo casi negro con un único acento ácido" es un
   - Layout: barra lateral con selector de tiendas y menú; contenido en tablas y listas alineadas a la izquierda, no cuadrícula de tarjetas. En móvil, selector arriba y menú desplegable.
   - Elevación por superficies más claras, sin sombras. Radio 4 px en campos, 8 px en paneles. Sin animación decorativa.
 - Tienda TCG: _pendiente_
-- Tienda poleras: _pendiente_
+- Tienda poleras (aprobado 2026-12-02):
+  - Concepto: el taller de estampado. Vocabulario de la prenda y la imprenta, no de plantilla de tienda.
+  - Oscuro: Tinta índigo `#171A2B` (fondo), Telar `#21263B` (paneles), Costura `#363D5A` (bordes), Algodón crudo `#F1EDE4` (texto), Gris jaspe `#A9ABBA` (secundario). El color de la tienda (admin) solo en el botón de comprar y la talla elegida. Claro: mismos tokens invertidos.
+  - Tipografía: Archivo (ancho variable) para todo: condensada en títulos y precios, normal en el resto; cifras tabulares.
+  - Lo memorable, en la ficha: tallas como etiquetas tejidas de cuello (costura punteada; la elegida se "cose" con el color de la tienda) y marcas de registro de imprenta en las esquinas de la foto principal. Todo lo demás, sobrio.
+  - Móvil primero: carrito en panel lateral; compra en una página con tres pasos (Tus datos, Entrega, Revisar), total con envío antes del último; confirmación con número, plazo de pago y WhatsApp de la tienda.
+  - Movimiento: la foto que viaja de la tarjeta a la ficha (View Transitions) y la respuesta al añadir al carrito (< 250 ms). Nada de apariciones por sección.
+  - Descartado en la segunda pasada: negro con verde neón "DTF" (genérico) y tarjetas con forma de etiqueta colgante.
 
 ## Animación en las tiendas
 

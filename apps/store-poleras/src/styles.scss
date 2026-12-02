@@ -1,0 +1,288 @@
+// Tienda de poleras: "el taller de estampado" (plan aprobado en la skill ui-design).
+// Tinta índigo, telar, costura, algodón crudo y gris jaspe; el color de la tienda
+// (--sf-store-color, del admin) solo en comprar y en la talla elegida.
+@use '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  color-scheme: dark;
+
+  --sp-ink: #171a2b; // Tinta índigo: fondo
+  --sp-loom: #21263b; // Telar: paneles y tarjetas
+  --sp-loom-raised: #2a3048;
+  --sp-seam: #363d5a; // Costura: bordes
+  --sp-cotton: #f1ede4; // Algodón crudo: texto
+  --sp-heather: #a9abba; // Gris jaspe: texto secundario
+  --sp-danger: #ff8f80;
+  --sp-ok: #8fd3a8;
+  --sp-focus: #f1ede4;
+
+  // El color de la tienda llega del admin; este es el de respaldo.
+  --sf-store-color: #3f8f84;
+  --sf-store-color-2: #4c9c90;
+  --sf-on-store-color: #ffffff;
+
+  --sp-font: 'Archivo Variable', system-ui, sans-serif;
+  --sp-condensed: 68%; // font-stretch de títulos y precios
+  --sp-text-sm: 0.875rem;
+  --sp-text-base: 1rem;
+  --sp-text-lg: 1.25rem;
+  --sp-text-xl: 1.75rem;
+  --sp-text-2xl: clamp(2.5rem, 9vw, 5.5rem);
+
+  --sp-space-1: 4px;
+  --sp-space-2: 8px;
+  --sp-space-3: 12px;
+  --sp-space-4: 16px;
+  --sp-space-5: 24px;
+  --sp-space-6: 40px;
+  --sp-space-7: 64px;
+
+  --sp-radius: 6px;
+  --sp-radius-lg: 12px;
+  --sp-page: 1200px;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --sp-ink: #f4f1ea;
+  --sp-loom: #ffffff;
+  --sp-loom-raised: #ece8de;
+  --sp-seam: #cfc9bc;
+  --sp-cotton: #171a2b;
+  --sp-heather: #565a6e;
+  --sp-danger: #b3261e;
+  --sp-ok: #2e7d55;
+  --sp-focus: #171a2b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--sp-ink);
+  color: var(--sp-cotton);
+  font-family: var(--sp-font);
+  font-size: var(--sp-text-base);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-stretch: var(--sp-condensed);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sp-focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sp-muted {
+  color: var(--sp-heather);
+}
+
+// Precio: condensado y con cifras alineadas, como en una etiqueta.
+.sp-price {
+  font-stretch: var(--sp-condensed);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-page {
+  width: min(var(--sp-page), 100% - 2 * var(--sp-space-4));
+  margin-inline: auto;
+}
+
+// ---- Botones ----
+
+.sp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-space-2);
+  min-height: 48px;
+  padding: 0 var(--sp-space-5);
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius);
+  background: var(--sp-loom);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--sp-loom-raised);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// Comprar: el único botón con el color de la tienda.
+.sp-button-buy {
+  border-color: var(--sf-store-color);
+  background: var(--sf-store-color);
+  color: var(--sf-on-store-color);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--sf-store-color) 85%, #000);
+  }
+}
+
+.sp-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+// ---- Campos ----
+
+.sp-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-1);
+
+  label {
+    font-size: var(--sp-text-sm);
+    font-weight: 600;
+  }
+
+  .sp-hint {
+    color: var(--sp-heather);
+    font-size: var(--sp-text-sm);
+  }
+
+  .sp-error {
+    color: var(--sp-danger);
+    font-size: var(--sp-text-sm);
+  }
+}
+
+.sp-input {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--sp-space-2) var(--sp-space-3);
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius);
+  background: var(--sp-ink);
+
+  &[aria-invalid='true'] {
+    border-color: var(--sp-danger);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sp-focus);
+    outline-offset: 0;
+    border-color: transparent;
+  }
+}
+
+textarea.sp-input {
+  min-height: 88px;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+// ---- Prueba de impresión: marcas de registro en las esquinas de una foto ----
+// Cuatro escuadras finas, fuera de la imagen, como en un pliego de imprenta.
+.sp-proof {
+  --mark: 18px;
+  --gap: 8px;
+  position: relative;
+  padding: calc(var(--mark) + var(--gap));
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    // Dos escuadras por pseudo-elemento: arriba-izquierda y abajo-derecha…
+    background:
+      linear-gradient(var(--sp-heather), var(--sp-heather)) top left / var(--mark) 1px no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) top left / 1px var(--mark) no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom right / var(--mark) 1px no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom right / 1px var(--mark) no-repeat;
+    opacity: 0.7;
+  }
+
+  // …y arriba-derecha y abajo-izquierda.
+  &::after {
+    background:
+      linear-gradient(var(--sp-heather), var(--sp-heather)) top right / var(--mark) 1px no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) top right / 1px var(--mark) no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom left / var(--mark) 1px no-repeat,
+      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom left / 1px var(--mark) no-repeat;
+  }
+}

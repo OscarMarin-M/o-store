@@ -14,7 +14,8 @@
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "paths": {
-      "@o-stores/contracts": ["./libs/shared/contracts/src/index.ts"]
+      "@o-stores/contracts": ["./libs/shared/contracts/src/index.ts"],
+      "@o-stores/storefront-core": ["./libs/storefront/core/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

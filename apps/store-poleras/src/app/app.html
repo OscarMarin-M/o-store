@@ -1,0 +1,63 @@
+@switch (context.status()) {
+  @case ('ready') {
+    @if (store(); as s) {
+      <a class="skip" href="#contenido">Ir al contenido</a>
+      <header class="top">
+        <div class="sp-page bar">
+          <a class="brand" routerLink="/" [attr.aria-label]="s.name + ', inicio'">
+            @if (s.logoUrl) {
+              <img [src]="s.logoUrl" [alt]="s.name" />
+            } @else {
+              {{ s.name }}
+            }
+          </a>
+          <nav aria-label="Categorías">
+            <a routerLink="/productos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Todo</a>
+            @for (c of menu.value() ?? []; track c.id) {
+              <a [routerLink]="['/categoria', c.slug]" routerLinkActive="active">{{ c.name }}</a>
+            }
+          </nav>
+          <button type="button" class="cart-button" (click)="cart.open.set(true)" [attr.aria-label]="'Carrito, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">
+            <sp-icon name="bag" />
+            @if (cart.count()) {
+              @let n = cart.count();
+              @for (b of [bump()]; track b) {
+                <span class="count">{{ n }}</span>
+              }
+            }
+          </button>
+        </div>
+      </header>
+
+      <main id="contenido">
+        <router-outlet />
+      </main>
+
+      <footer class="foot">
+        <div class="sp-page foot-inner">
+          <p class="foot-name">{{ s.name }}</p>
+          <p class="sp-muted">Pagos con QR. Envíos y recojo según la zona.</p>
+          <button type="button" class="sp-link-button theme" (click)="toggleTheme()">
+            <sp-icon [name]="theme() === 'dark' ? 'sun' : 'moon'" />
+            {{ theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
+          </button>
+          <p class="sp-muted small">© {{ year }} {{ s.name }}</p>
+        </div>
+      </footer>
+
+      <sp-cart-panel />
+    }
+  }
+  @case ('missing') {
+    <main class="sp-page state">
+      <h1>Esta tienda no está disponible</h1>
+      <p class="sp-muted">Puede que la dirección esté mal escrita o que la tienda esté cerrada por ahora.</p>
+    </main>
+  }
+  @case ('error') {
+    <main class="sp-page state">
+      <h1>No pudimos abrir la tienda</h1>
+      <p class="sp-muted">Revisa tu conexión y vuelve a cargar la página.</p>
+    </main>
+  }
+}

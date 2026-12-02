@@ -1,0 +1,198 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Meta, Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import type { PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
+import { Cart, CatalogApi, MAX_LINE_QUANTITY, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { SpIcon } from '../ui/icon';
+
+/** Muestras de los colores más comunes; un color sin muestra se ve solo con su nombre. */
+const SWATCHES: Record<string, string> = {
+  negro: '#151515',
+  blanco: '#f7f7f4',
+  'gris jaspe': '#9b9ea8',
+  gris: '#8a8d96',
+  'azul marino': '#1f2a4d',
+  azul: '#2d5bb8',
+  rojo: '#b3261e',
+  beige: '#d9c6a5',
+  verde: '#2f6b45',
+  'verde militar': '#4b5320',
+  rosado: '#f2a7bb',
+  amarillo: '#f2c94c',
+  morado: '#5b3a8c',
+  celeste: '#8cc8ec',
+};
+
+const isSize = (name: string) => /^(talla|size)$/i.test(name.trim());
+
+@Component({
+  selector: 'sp-product',
+  imports: [RouterLink, SpIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './product.html',
+  styleUrl: './product.scss',
+})
+export class ProductPage {
+  private readonly catalog = inject(CatalogApi);
+  private readonly cart = inject(Cart);
+  private readonly context = inject(StoreContext);
+  private readonly title = inject(Title);
+  private readonly meta = inject(Meta);
+
+  readonly slug = input.required<string>();
+
+  protected readonly money = formatBs;
+  protected readonly max = MAX_LINE_QUANTITY;
+  protected readonly isSize = isSize;
+
+  protected readonly product = resource({ params: () => this.slug(), loader: ({ params }) => this.catalog.product(params) });
+  protected readonly p = computed(() => this.product.value() ?? null);
+
+  /** Foto grande elegida. */
+  protected readonly photo = linkedSignal(() => (this.p() ? 0 : 0));
+  /** Valor elegido por opción (en el orden de optionNames); null = sin elegir. */
+  protected readonly chosen = linkedSignal<(string | null)[]>(() => {
+    const p = this.p();
+    if (!p) return [];
+    // Una opción con un solo valor posible ya viene elegida.
+    return p.optionNames.map((_, i) => {
+      const values = [...new Set(p.variants.map((v) => v.optionValues[i]))];
+      return values.length === 1 ? values[0] : null;
+    });
+  });
+  protected readonly quantity = linkedSignal(() => (this.p() ? 1 : 1));
+  protected readonly notes = linkedSignal(() => (this.p() ? '' : ''));
+  protected readonly added = signal(false);
+  protected readonly missing = signal(false);
+
+  protected readonly variant = computed<PublicVariantDto | null>(() => {
+    const p = this.p();
+    const chosen = this.chosen();
+    if (!p?.optionNames.length || chosen.some((c) => c === null)) return null;
+    return p.variants.find((v) => v.optionValues.every((value, i) => value === chosen[i])) ?? null;
+  });
+
+  /** Opciones con sus valores y si cada uno se puede elegir con lo ya elegido en las demás. */
+  protected readonly options = computed(() => {
+    const p = this.p();
+    if (!p) return [];
+    const chosen = this.chosen();
+    return p.optionNames.map((name, i) => {
+      const values = [...new Set(p.variants.map((v) => v.optionValues[i]))];
+      return {
+        name,
+        index: i,
+        size: isSize(name),
+        values: values.map((value) => ({
+          value,
+          swatch: SWATCHES[value.toLowerCase()] ?? null,
+          available: p.variants.some(
+            (v) => v.available && v.optionValues[i] === value && v.optionValues.every((x, j) => j === i || chosen[j] === null || chosen[j] === x),
+          ),
+        })),
+      };
+    });
+  });
+
+  protected readonly price = computed(() => {
+    const p = this.p();
+    if (!p) return '';
+    const v = this.variant();
+    if (v) return formatBs(v.priceBob);
+    const prices = p.variants.map((x) => x.priceBob);
+    if (prices.length && Math.min(...prices) !== Math.max(...prices)) return `Desde ${formatBs(Math.min(...prices))}`;
+    return formatBs(prices[0] ?? p.priceBob);
+  });
+
+  protected readonly available = computed(() => {
+    const p = this.p();
+    if (!p) return false;
+    return p.optionNames.length ? (this.variant()?.available ?? p.available) : p.available;
+  });
+
+  protected readonly fewLeft = computed(() => (this.p()?.optionNames.length ? (this.variant()?.fewLeft ?? null) : (this.p()?.fewLeft ?? null)));
+
+  /** Primera opción sin elegir, para decirlo en el botón. */
+  protected readonly pending = computed(() => {
+    const p = this.p();
+    const i = this.chosen().findIndex((c) => c === null);
+    return p && i >= 0 ? p.optionNames[i] : null;
+  });
+
+  /** La talla elegida, para resaltarla en la guía. */
+  protected readonly chosenSize = computed(() => {
+    const i = this.p()?.optionNames.findIndex(isSize) ?? -1;
+    return i >= 0 ? this.chosen()[i] : null;
+  });
+
+  protected readonly customizable = computed(() => this.p()?.modules['apparel']?.['customizable'] === true);
+
+  private readonly guide = viewChild<ElementRef<HTMLDialogElement>>('guide');
+
+  constructor() {
+    effect(() => {
+      const p = this.p();
+      const store = this.context.store();
+      if (!p || !store) return;
+      this.title.setTitle(`${p.name} | ${store.name}`);
+      this.meta.updateTag({ name: 'description', content: (p.description ?? `${p.name} en ${store.name}.`).slice(0, 160) });
+    });
+  }
+
+  protected choose(index: number, value: string): void {
+    this.chosen.update((list) => list.map((c, i) => (i === index ? (c === value ? null : value) : c)));
+    this.missing.set(false);
+  }
+
+  protected step(delta: number): void {
+    this.quantity.update((q) => Math.min(this.max, Math.max(1, q + delta)));
+  }
+
+  protected openGuide(): void {
+    this.guide()?.nativeElement.showModal();
+  }
+
+  protected closeGuide(): void {
+    this.guide()?.nativeElement.close();
+  }
+
+  protected add(): void {
+    const p = this.p();
+    if (!p) return;
+    if (this.pending()) {
+      this.missing.set(true);
+      return;
+    }
+    const v = this.variant();
+    this.cart.add(
+      {
+        productId: p.id,
+        variantId: v?.id ?? null,
+        slug: p.slug,
+        name: p.name,
+        variantLabel: v ? v.optionValues.join(' / ') : null,
+        priceBob: v?.priceBob ?? p.priceBob,
+        coverUrl: p.images[0] ?? null,
+        notes: this.notes().trim() || null,
+      },
+      this.quantity(),
+    );
+    this.cart.open.set(true);
+  }
+
+  protected id(p: PublicProductDto): string {
+    return `foto-${p.id}`;
+  }
+}
