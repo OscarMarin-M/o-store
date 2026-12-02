@@ -1,4 +1,10 @@
-import type { Role } from '@o-stores/contracts';
+import type {
+  DeliveryType,
+  OrderEventType,
+  OrderStatus,
+  PaymentMethod,
+  Role,
+} from '@o-stores/contracts';
 import type { Generated } from 'kysely';
 
 // Tipos de las tablas tal como las ve Kysely. Los nombres van en camelCase:
@@ -83,6 +89,7 @@ export interface ProductsTable {
   categoryId: string | null;
   images: Generated<string[]>;
   optionNames: Generated<string[]>;
+  madeToOrder: Generated<boolean>;
   attributes: Generated<Record<string, unknown>>;
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
@@ -100,9 +107,88 @@ export interface ProductVariantsTable {
   updatedAt: Generated<Date>;
 }
 
+export interface CustomersTable {
+  id: Generated<string>;
+  userId: string | null;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  documentNumber: string | null;
+  businessName: string | null;
+  notes: string | null;
+  addresses: Generated<unknown[]>;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+type Money = string | number;
+
+export interface OrdersTable {
+  id: Generated<string>;
+  number: Generated<number>;
+  status: Generated<OrderStatus>;
+  version: Generated<number>;
+  channel: Generated<'admin' | 'online'>;
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  billingDocument: string | null;
+  billingName: string | null;
+  deliveryType: Generated<DeliveryType>;
+  deliveryCity: string | null;
+  deliveryAddress: string | null;
+  deliveryCost: Generated<Money>;
+  subtotal: Money;
+  discount: Generated<Money>;
+  total: Money;
+  exchangeRate: Money | null;
+  paymentMethod: PaymentMethod | null;
+  paidAt: Date | null;
+  customerNote: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface OrderItemsTable {
+  id: Generated<string>;
+  orderId: string;
+  productId: string | null;
+  variantId: string | null;
+  code: string;
+  name: string;
+  variantLabel: string | null;
+  unitPrice: Money;
+  quantity: number;
+  lineTotal: Money;
+  originalPrice: Money;
+  originalCurrency: 'BOB' | 'USD';
+  stockTracked: Generated<boolean>;
+  notes: string | null;
+  position: Generated<number>;
+}
+
+export interface OrderEventsTable {
+  id: Generated<string>;
+  orderId: string;
+  type: OrderEventType;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus | null;
+  message: string | null;
+  actorId: string | null;
+  actorEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
 export interface TenantDB {
   settings: SettingsTable;
   categories: CategoriesTable;
   products: ProductsTable;
   productVariants: ProductVariantsTable;
+  customers: CustomersTable;
+  orders: OrdersTable;
+  orderItems: OrderItemsTable;
+  orderEvents: OrderEventsTable;
 }

@@ -1,5 +1,5 @@
 @if (store(); as store) {
-  <a class="back" [routerLink]="['/tienda', store.id, 'guias-de-tallas']">
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'guias-de-tallas']">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
     Volver a guías de tallas
   </a>
@@ -72,7 +72,7 @@
                         />
                         <button
                           type="button"
-                          class="icon-button"
+                          class="os-icon-button"
                           [disabled]="measures().length === 1"
                           [attr.aria-label]="'Quitar la medida ' + (measure || mi + 1)"
                           title="Quitar medida"
@@ -116,7 +116,7 @@
                     <td class="action-col">
                       <button
                         type="button"
-                        class="icon-button"
+                        class="os-icon-button"
                         [disabled]="rows().length === 1"
                         [attr.aria-label]="'Quitar la talla ' + (row.size || ri + 1)"
                         title="Quitar talla"

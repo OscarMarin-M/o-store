@@ -1,0 +1,287 @@
+p {
+  margin: 0;
+}
+
+.os-page-header {
+  margin-bottom: var(--os-space-1);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+
+  h1 {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.meta {
+  margin-bottom: var(--os-space-4);
+}
+
+.message {
+  margin-bottom: var(--os-space-4);
+}
+
+::ng-deep .mat-mdc-menu-item.danger {
+  color: var(--os-color-danger);
+
+  .mat-icon {
+    color: var(--os-color-danger);
+  }
+}
+
+// ---- Recorrido: los pasos del pedido, el actual con el color de la tienda ----
+
+.rail {
+  display: flex;
+  margin: 0 0 var(--os-space-5);
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: flex;
+    flex: 1 0 96px;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--os-space-1);
+    text-align: center;
+
+    // Tramo que une cada paso con el anterior.
+    &:not(:first-child)::before {
+      position: absolute;
+      top: 13px;
+      right: 50%;
+      left: -50%;
+      height: 2px;
+      background: var(--os-color-line);
+      content: '';
+    }
+
+    &[data-state='done']:not(:first-child)::before,
+    &[data-state='current']:not(:first-child)::before {
+      background: var(--os-store-color);
+    }
+  }
+
+  .dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--os-color-line);
+    border-radius: 50%;
+    background: var(--os-color-bg);
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+
+    .mat-icon.material-symbols-outlined {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+  }
+
+  .label {
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+  }
+
+  [data-state='done'] .dot {
+    border-color: var(--os-store-color);
+    background: color-mix(in srgb, var(--os-store-color) 22%, var(--os-color-bg));
+    color: var(--os-color-text);
+  }
+
+  [data-state='current'] {
+    .dot {
+      // Teñido y no relleno: el número se lee con cualquier color de tienda.
+      border-color: var(--os-store-color);
+      background: color-mix(in srgb, var(--os-store-color) 45%, var(--os-color-bg));
+      color: var(--os-color-text);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--os-store-color) 25%, transparent);
+    }
+
+    .label {
+      color: var(--os-color-text);
+      font-weight: 600;
+    }
+  }
+
+  &.cancelled {
+    opacity: 0.55;
+  }
+}
+
+// ---- Panel de un cambio que pide datos ----
+
+.action-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-3);
+  max-width: 640px;
+  margin-bottom: var(--os-space-5);
+  padding: var(--os-space-4) var(--os-space-5);
+  border-left: 3px solid var(--os-color-accent);
+
+  &.danger {
+    border-left-color: var(--os-color-danger);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--os-text-lg);
+    font-weight: 600;
+  }
+}
+
+.methods {
+  margin-top: var(--os-space-1);
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--os-space-2);
+}
+
+// ---- Dos columnas: lo vendido y su historia; a la derecha, a quién y cómo ----
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+  gap: var(--os-space-4);
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-4);
+  min-width: 0;
+}
+
+.side os-card p + p {
+  margin-top: 2px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.address {
+  white-space: pre-line;
+}
+
+.quote {
+  margin-top: var(--os-space-3);
+  color: var(--os-color-text-muted);
+  font-style: italic;
+}
+
+.whatsapp {
+  margin: var(--os-space-2) 0 0 calc(-1 * var(--os-space-3));
+}
+
+// ---- Productos ----
+
+.items {
+  .os-cell-main {
+    a {
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    > span {
+      display: block;
+    }
+  }
+
+  .usd {
+    display: block;
+    font-size: var(--os-text-sm);
+  }
+}
+
+.line-note {
+  margin-top: 2px;
+  padding-left: var(--os-space-2);
+  border-left: 2px solid var(--os-store-color-2);
+  font-size: var(--os-text-sm);
+}
+
+.rate {
+  padding: 0 var(--os-space-4) var(--os-space-4);
+  font-size: var(--os-text-sm);
+}
+
+// ---- Historial ----
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-3);
+  margin: 0 0 var(--os-space-4);
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-left: var(--os-space-3);
+    border-left: 2px solid var(--os-color-line);
+
+    &[data-type='status'] {
+      border-left-color: var(--os-store-color);
+    }
+
+    &[data-type='note'] {
+      border-left-color: var(--os-store-color-2);
+    }
+  }
+}
+
+.event-title {
+  font-weight: 600;
+}
+
+.event-message {
+  white-space: pre-line;
+}
+
+.event-meta {
+  font-size: var(--os-text-sm);
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--os-space-2);
+
+  os-field {
+    width: 100%;
+  }
+}
+
+.totals {
+  padding: var(--os-space-3) var(--os-space-4) var(--os-space-4);
+  border-top: 1px solid var(--os-color-line);
+}

@@ -1,0 +1,97 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Pedidos</h1>
+    <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'pedidos', 'nuevo']">
+      <mat-icon>add</mat-icon>
+      Registrar pedido
+    </a>
+  </header>
+
+  <div class="os-list-toolbar">
+    <os-field class="search" label="Buscar pedidos" labelHidden icon="search">
+      <input
+        osControl
+        type="search"
+        placeholder="Número, nombre, teléfono o correo"
+        [value]="list.q()"
+        (input)="list.search($any($event.target).value)"
+      />
+    </os-field>
+    <div class="os-segmented" role="group" aria-label="Mostrar pedidos">
+      @for (v of views; track v.value) {
+        <button type="button" [attr.aria-pressed]="list.filters().vista === v.value" (click)="list.setFilter('vista', v.value)">
+          {{ v.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @switch (orders.status()) {
+    @case ('error') {
+      <os-notice kind="error">
+        No se pudieron cargar los pedidos.
+        <button mat-button type="button" (click)="orders.reload()"><mat-icon>refresh</mat-icon>Reintentar</button>
+      </os-notice>
+    }
+    @default {
+      @if (orders.data(); as d) {
+        @if (d.items.length) {
+          <div class="os-panel os-table-wrap" [attr.aria-busy]="orders.status() === 'loading'">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th osSort="number" [list]="list">Pedido</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Entrega</th>
+                  <th osSort="total" [list]="list" class="os-num">Total</th>
+                  <th osSort="createdAt" [list]="list" class="os-num">Registrado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of d.items; track o.id) {
+                  <tr data-link (click)="open(o.id)">
+                    <td class="os-cell-main">
+                      <a class="number" [routerLink]="['/tienda', store.id, 'pedidos', o.id]" (click)="$event.stopPropagation()">{{ orderNumber(o.number) }}</a>
+                      <span class="os-muted">{{ o.itemCount }} {{ o.itemCount === 1 ? 'unidad' : 'unidades' }}</span>
+                    </td>
+                    <td data-label="Cliente">
+                      <span class="customer">{{ o.customerName }}</span>
+                      @if (o.customerPhone) {
+                        <span class="os-muted os-mono">{{ o.customerPhone }}</span>
+                      }
+                    </td>
+                    <td><os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge></td>
+                    <td data-label="Entrega">
+                      {{ deliveryLabels[o.deliveryType] }}@if (o.deliveryCity) {<span class="os-muted">, {{ o.deliveryCity }}</span>}
+                    </td>
+                    <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
+                    <td class="os-num os-muted" data-label="Registrado">{{ when(o.createdAt) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <os-pager [list]="list" [data]="d" noun="pedidos" />
+        } @else if (list.q()) {
+          <os-empty icon="search_off" [heading]="'Ningún pedido coincide con «' + list.q() + '»'">
+            Busca por número (#0012), nombre, teléfono o correo del cliente.
+            <button mat-button osEmptyAction type="button" (click)="list.clearFilters()"><mat-icon>filter_alt_off</mat-icon>Quitar filtros</button>
+          </os-empty>
+        } @else if (list.filters().vista !== 'all') {
+          <os-empty icon="task_alt" [heading]="'No hay pedidos ' + viewLabel()">
+            Cuando haya, aparecerán aquí. Los demás siguen en «Todos».
+            <button mat-button osEmptyAction type="button" (click)="list.setFilter('vista', 'all')"><mat-icon>list</mat-icon>Ver todos</button>
+          </os-empty>
+        } @else {
+          <os-empty icon="receipt_long" heading="Aún no hay pedidos">
+            Registra aquí las ventas por WhatsApp o en persona; los de la tienda online llegarán solos.
+            <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'pedidos', 'nuevo']"><mat-icon>add</mat-icon>Registrar el primero</a>
+          </os-empty>
+        }
+      } @else {
+        <p class="os-muted">Cargando pedidos…</p>
+      }
+    }
+  }
+}

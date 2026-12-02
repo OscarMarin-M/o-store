@@ -2,6 +2,7 @@
 @use './app/ui/form/form';
 @use './app/ui/drop';
 @use './app/ui/list/list';
+@use './app/ui/page';
 
 // Tokens del admin (plan aprobado en la skill ui-design). Oscuro por defecto.
 :root {
@@ -154,6 +155,13 @@ a {
 .os-primary.mat-mdc-button-base {
   --mat-button-filled-container-color: var(--os-color-accent);
   --mat-button-filled-label-text-color: var(--os-color-on-accent);
+  --mat-button-filled-container-shape: var(--os-radius-field);
+}
+
+// Botón que borra o cancela algo, siempre tras explicar qué se pierde.
+.os-danger.mat-mdc-button-base {
+  --mat-button-filled-container-color: var(--os-color-danger);
+  --mat-button-filled-label-text-color: var(--os-color-bg);
   --mat-button-filled-container-shape: var(--os-radius-field);
 }
 

@@ -15,3 +15,17 @@ const day = new Intl.DateTimeFormat('es-BO', {
 export function formatDay(iso: string): string {
   return day.format(new Date(iso));
 }
+
+const dateTime = new Intl.DateTimeFormat('es-BO', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: TIME_ZONE,
+});
+
+/** "2026-11-17T22:10:00Z" -> "17 nov 2026, 18:10" (hora de La Paz) */
+export function formatDateTime(iso: string): string {
+  return dateTime.format(new Date(iso));
+}

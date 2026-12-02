@@ -1,0 +1,94 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import {
+  orderInputSchema,
+  orderListQuerySchema,
+  orderNoteInputSchema,
+  orderStatusInputSchema,
+  orderUpdateSchema,
+  sellableQuerySchema,
+  type OrderInput,
+  type OrderListQuery,
+  type OrderNoteInput,
+  type OrderStatusInput,
+  type OrderUpdateInput,
+} from '@o-stores/contracts';
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser, Roles } from '../auth/decorators';
+import { ZodBody } from '../common/zod-body.pipe';
+import { OrdersService } from './orders.service';
+
+@Controller('stores/:storeId/orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get()
+  @Roles('store_owner', 'store_staff')
+  list(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(orderListQuerySchema)) query: OrderListQuery,
+  ) {
+    return this.orders.list(storeId, query);
+  }
+
+  /** Antes que ':orderId' para que 'sellable' no se tome como id. */
+  @Get('sellable')
+  @Roles('store_owner', 'store_staff')
+  sellable(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(sellableQuerySchema)) query: { q: string },
+  ) {
+    return this.orders.sellable(storeId, query.q);
+  }
+
+  @Post()
+  @Roles('store_owner', 'store_staff')
+  create(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(orderInputSchema)) body: OrderInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.create(storeId, body, user);
+  }
+
+  @Get(':orderId')
+  @Roles('store_owner', 'store_staff')
+  get(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+  ) {
+    return this.orders.get(storeId, orderId);
+  }
+
+  @Put(':orderId')
+  @Roles('store_owner', 'store_staff')
+  update(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(orderUpdateSchema)) body: OrderUpdateInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.update(storeId, orderId, body, user);
+  }
+
+  @Post(':orderId/status')
+  @Roles('store_owner', 'store_staff')
+  setStatus(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(orderStatusInputSchema)) body: OrderStatusInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.setStatus(storeId, orderId, body, user);
+  }
+
+  @Post(':orderId/notes')
+  @Roles('store_owner', 'store_staff')
+  addNote(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(orderNoteInputSchema)) body: OrderNoteInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.addNote(storeId, orderId, body, user);
+  }
+}

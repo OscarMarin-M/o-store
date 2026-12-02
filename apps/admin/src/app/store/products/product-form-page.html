@@ -1,5 +1,5 @@
 @if (store(); as store) {
-  <a class="back" [routerLink]="['/tienda', store.id, 'productos']">
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'productos']">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
     Volver a productos
   </a>
@@ -122,11 +122,17 @@
             <input osControl name="price" inputmode="decimal" class="num" autocomplete="off" placeholder="0,00" [ngModel]="price()" (ngModelChange)="price.set($event)" />
           </os-field>
 
-          @if (!hasVariants()) {
+          @if (!hasVariants() && !madeToOrder()) {
             <os-field label="Stock" span="third" hint="Unidades disponibles. Con 0 se muestra agotado." [error]="errors()['stock']">
               <input osControl name="stock" inputmode="numeric" class="num" autocomplete="off" [ngModel]="stock()" (ngModelChange)="stock.set($event)" />
             </os-field>
           }
+
+          <label class="os-check">
+            <input type="checkbox" name="madeToOrder" [ngModel]="madeToOrder()" (ngModelChange)="madeToOrder.set($event)" />
+            <strong>Bajo pedido</strong>
+            <small>Se fabrica al comprar, como una polera con el diseño del cliente: no lleva stock y nunca se agota.</small>
+          </label>
 
           <label class="os-check">
             <input type="checkbox" name="hasVariants" [ngModel]="hasVariants()" (ngModelChange)="toggleVariants($event)" />
@@ -195,7 +201,9 @@
                         <th scope="col">Variante</th>
                         <th scope="col">Código</th>
                         <th scope="col" class="num">Precio</th>
-                        <th scope="col" class="num">Stock</th>
+                        @if (!madeToOrder()) {
+                          <th scope="col" class="num">Stock</th>
+                        }
                       </tr>
                     </thead>
                     <tbody>
@@ -214,6 +222,7 @@
                               (ngModelChange)="setVariant(row.key, 'price', $event)"
                             />
                           </td>
+                          @if (!madeToOrder()) {
                           <td class="num">
                             <input
                               inputmode="numeric"
@@ -224,6 +233,7 @@
                               (ngModelChange)="setVariant(row.key, 'stock', $event)"
                             />
                           </td>
+                          }
                         </tr>
                       }
                     </tbody>

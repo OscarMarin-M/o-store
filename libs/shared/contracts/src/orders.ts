@@ -1,0 +1,317 @@
+import { z } from 'zod';
+import { documentSchema, emailSchema, optionalText, phoneSchema } from './customers';
+import { listQuerySchema, type Page } from './lists';
+
+// ---- Estados ----
+
+/**
+ * Recorrido de un pedido. Enviado y listo para recoger son alternativas según la
+ * entrega; entregado y cancelado son finales.
+ */
+export const ORDER_STATUSES = [
+  'pending_payment',
+  'paid',
+  'preparing',
+  'ready_for_pickup',
+  'shipped',
+  'delivered',
+  'cancelled',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const DELIVERY_TYPES = ['pickup', 'delivery'] as const;
+export type DeliveryType = (typeof DELIVERY_TYPES)[number];
+
+export const PAYMENT_METHODS = ['qr', 'cash', 'transfer', 'card', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_payment: 'Pendiente de pago',
+  paid: 'Pagado',
+  preparing: 'En preparación',
+  ready_for_pickup: 'Listo para recoger',
+  shipped: 'Enviado',
+  delivered: 'Entregado',
+  cancelled: 'Cancelado',
+};
+
+export const DELIVERY_TYPE_LABELS: Record<DeliveryType, string> = {
+  pickup: 'Recojo en tienda',
+  delivery: 'Envío',
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  qr: 'QR',
+  cash: 'Efectivo',
+  transfer: 'Transferencia',
+  card: 'Tarjeta',
+  other: 'Otro',
+};
+
+/**
+ * A qué estados se puede pasar desde cada uno. Incluye un paso atrás para corregir
+ * un clic equivocado (pagado → pendiente de pago); entregado y cancelado no se reabren.
+ */
+export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  pending_payment: ['paid', 'cancelled'],
+  paid: ['preparing', 'ready_for_pickup', 'shipped', 'delivered', 'pending_payment', 'cancelled'],
+  preparing: ['ready_for_pickup', 'shipped', 'delivered', 'paid', 'cancelled'],
+  ready_for_pickup: ['delivered', 'preparing', 'cancelled'],
+  shipped: ['delivered', 'preparing', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+
+export const FINAL_STATUSES: readonly OrderStatus[] = ['delivered', 'cancelled'];
+
+/** ¿Se puede pasar a `to`? Listo para recoger solo con recojo y enviado solo con envío. */
+export function canTransition(
+  order: { status: OrderStatus; deliveryType: DeliveryType },
+  to: OrderStatus,
+): boolean {
+  if (!ORDER_TRANSITIONS[order.status].includes(to)) return false;
+  if (to === 'ready_for_pickup') return order.deliveryType === 'pickup';
+  if (to === 'shipped') return order.deliveryType === 'delivery';
+  return true;
+}
+
+/** Vistas de la lista de pedidos: qué estados entran en cada una. */
+export const ORDER_VIEWS = {
+  open: ['pending_payment', 'paid', 'preparing', 'ready_for_pickup', 'shipped'],
+  to_collect: ['pending_payment'],
+  to_prepare: ['paid', 'preparing'],
+  to_deliver: ['ready_for_pickup', 'shipped'],
+  delivered: ['delivered'],
+  cancelled: ['cancelled'],
+  all: ORDER_STATUSES,
+} as const satisfies Record<string, readonly OrderStatus[]>;
+export type OrderView = keyof typeof ORDER_VIEWS;
+export const ORDER_VIEW_KEYS = Object.keys(ORDER_VIEWS) as [OrderView, ...OrderView[]];
+
+/** #0042: el número que ven la tienda y el cliente. */
+export function formatOrderNumber(n: number): string {
+  return `#${String(n).padStart(4, '0')}`;
+}
+
+// ---- Entrada ----
+
+const money = z
+  .number({ error: 'Escribe un importe, por ejemplo 20 o 15,50' })
+  .min(0, 'No puede ser negativo')
+  .max(9_999_999.99)
+  .multipleOf(0.01, 'Máximo dos decimales');
+
+export const orderItemInputSchema = z.strictObject({
+  productId: z.uuid(),
+  /** Obligatoria si el producto tiene variantes. */
+  variantId: z.uuid().nullable().default(null),
+  quantity: z
+    .number({ error: 'Escribe la cantidad' })
+    .int('Debe ser un número entero')
+    .min(1, 'Al menos 1')
+    .max(999, 'Máximo 999'),
+  /** Indicaciones de esta línea: diseño, nombre y número en la espalda… */
+  notes: optionalText(500),
+});
+export type OrderItemInput = z.infer<typeof orderItemInputSchema>;
+
+const orderFields = {
+  /** Cliente ya registrado; null al crear = se registra uno nuevo con estos datos. */
+  customerId: z.uuid().nullable().default(null),
+  customerName: z.string().trim().min(1, 'Escribe el nombre del cliente').max(120),
+  customerPhone: phoneSchema,
+  customerEmail: emailSchema,
+  /** NIT o CI para la factura. */
+  billingDocument: documentSchema,
+  /** Razón social para la factura. */
+  billingName: optionalText(160),
+  deliveryType: z.enum(DELIVERY_TYPES).default('pickup'),
+  deliveryCity: optionalText(80),
+  /** Calle, número, zona y referencias. */
+  deliveryAddress: optionalText(500),
+  deliveryCost: money.default(0),
+  /** Descuento en BOB sobre el subtotal. */
+  discount: money.default(0),
+  /** Lo que pidió el cliente; se le puede mostrar. */
+  customerNote: optionalText(1000),
+  /** Nota interna de la tienda. */
+  notes: optionalText(1000),
+};
+
+function checkOrder(
+  o: { deliveryType: DeliveryType; deliveryAddress: string | null; items?: OrderItemInput[] },
+  ctx: z.RefinementCtx,
+): void {
+  if (o.deliveryType === 'delivery' && !o.deliveryAddress) {
+    ctx.addIssue({ code: 'custom', path: ['deliveryAddress'], message: 'Escribe la dirección de envío' });
+  }
+  const seen = new Set<string>();
+  o.items?.forEach((item, i) => {
+    const key = `${item.productId}/${item.variantId ?? ''}`;
+    if (seen.has(key)) {
+      ctx.addIssue({ code: 'custom', path: ['items', i], message: 'Este producto ya está en el pedido; cambia la cantidad' });
+    }
+    seen.add(key);
+  });
+}
+
+export const orderInputSchema = z
+  .strictObject({
+    ...orderFields,
+    items: z.array(orderItemInputSchema).min(1, 'Añade al menos un producto').max(100),
+    /** Si ya pagó (venta en persona), el pedido nace pagado con este método. */
+    paymentMethod: z.enum(PAYMENT_METHODS).nullable().default(null),
+  })
+  .superRefine(checkOrder);
+export type OrderInput = z.infer<typeof orderInputSchema>;
+
+export const orderUpdateSchema = z
+  .strictObject({
+    ...orderFields,
+    /** Solo mientras espera el pago; si no se envía, los productos no cambian. */
+    items: z.array(orderItemInputSchema).min(1, 'Añade al menos un producto').max(100).optional(),
+    /** La versión que se editó: si otra persona guardó antes, la API responde 409. */
+    version: z.number().int().min(1),
+  })
+  .superRefine(checkOrder);
+export type OrderUpdateInput = z.infer<typeof orderUpdateSchema>;
+
+export const orderStatusInputSchema = z
+  .strictObject({
+    status: z.enum(ORDER_STATUSES),
+    version: z.number().int().min(1),
+    /** Obligatorio al pasar a pagado. */
+    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    /** Queda en el historial (el motivo, si se cancela). */
+    note: optionalText(500),
+  })
+  .superRefine((s, ctx) => {
+    if (s.status === 'paid' && !s.paymentMethod) {
+      ctx.addIssue({ code: 'custom', path: ['paymentMethod'], message: 'Elige cómo pagó' });
+    }
+  });
+export type OrderStatusInput = z.infer<typeof orderStatusInputSchema>;
+
+export const orderNoteInputSchema = z.strictObject({
+  message: z.string().trim().min(1, 'Escribe la nota').max(1000),
+});
+export type OrderNoteInput = z.infer<typeof orderNoteInputSchema>;
+
+export const ORDER_SORTS = ['createdAt', 'number', 'total'] as const;
+export type OrderSort = (typeof ORDER_SORTS)[number];
+
+export const orderListQuerySchema = listQuerySchema(ORDER_SORTS, {
+  sort: 'createdAt',
+  dir: 'desc',
+}).extend({
+  view: z.enum(ORDER_VIEW_KEYS).default('open'),
+  customerId: z.uuid().optional(),
+});
+export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
+
+export const sellableQuerySchema = z.object({
+  q: z.string().trim().max(100).default(''),
+});
+
+// ---- Respuestas ----
+
+export interface OrderListItemDto {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  customerName: string;
+  customerPhone: string | null;
+  deliveryType: DeliveryType;
+  deliveryCity: string | null;
+  total: number;
+  /** Unidades, sumando las cantidades. */
+  itemCount: number;
+  createdAt: string;
+}
+
+export type OrderListDto = Page<OrderListItemDto>;
+
+export interface OrderItemDto {
+  id: string;
+  /** null si el producto o la variante ya no existen; el resto se copió al vender. */
+  productId: string | null;
+  variantId: string | null;
+  code: string;
+  name: string;
+  /** "M / Negro"; null sin variante. */
+  variantLabel: string | null;
+  /** Precio unitario cobrado, en BOB. */
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  /** Precio del producto en su moneda al vender (si era USD, el de antes de convertir). */
+  originalPrice: number;
+  originalCurrency: 'BOB' | 'USD';
+  /** Descontó stock (los productos bajo pedido no). */
+  stockTracked: boolean;
+  notes: string | null;
+  coverUrl: string | null;
+}
+
+export const ORDER_EVENT_TYPES = ['created', 'status', 'updated', 'note'] as const;
+export type OrderEventType = (typeof ORDER_EVENT_TYPES)[number];
+
+export interface OrderEventDto {
+  id: string;
+  type: OrderEventType;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus | null;
+  message: string | null;
+  actorEmail: string | null;
+  createdAt: string;
+}
+
+export interface OrderDto {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  /** Sube con cada cambio; se devuelve al editar para detectar ediciones simultáneas. */
+  version: number;
+  channel: 'admin' | 'online';
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  billingDocument: string | null;
+  billingName: string | null;
+  deliveryType: DeliveryType;
+  deliveryCity: string | null;
+  deliveryAddress: string | null;
+  deliveryCost: number;
+  subtotal: number;
+  discount: number;
+  total: number;
+  /** BOB por dólar usado si algún producto estaba en USD. */
+  exchangeRate: number | null;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  customerNote: string | null;
+  notes: string | null;
+  items: OrderItemDto[];
+  /** Historial, del más antiguo al más reciente. */
+  events: OrderEventDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Lo que se puede vender: un producto sin variantes o una de sus variantes. */
+export interface SellableDto {
+  productId: string;
+  variantId: string | null;
+  code: string;
+  name: string;
+  variantLabel: string | null;
+  price: number;
+  currency: 'BOB' | 'USD';
+  /** Precio en BOB al tipo del día. */
+  priceBob: number;
+  /** null = bajo pedido, sin límite. */
+  stock: number | null;
+  status: 'draft' | 'active';
+  coverUrl: string | null;
+}
