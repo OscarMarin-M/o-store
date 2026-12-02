@@ -20,7 +20,7 @@ import {
   type OrderUpdateInput,
   type SellableDto,
 } from '@o-stores/contracts';
-import { sql, type QueryCreator, type Selectable, type Transaction } from 'kysely';
+import { sql, type QueryCreator, type Selectable } from 'kysely';
 import type { AuthUser } from '../auth/auth.types';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService } from '../catalog/tenant-db.service';
