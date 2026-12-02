@@ -93,7 +93,7 @@ h2 {
   }
 }
 
-.designs {
+.lines .designs {
   display: flex;
   gap: var(--sp-space-1);
   margin-top: var(--sp-space-1);
@@ -110,9 +110,12 @@ h2 {
     text-decoration: none;
   }
 
+  // Sin la proporción de las fotos de producto de la lista.
   img {
     width: 100%;
     height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
     object-fit: contain;
   }
 }
