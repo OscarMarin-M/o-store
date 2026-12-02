@@ -131,6 +131,8 @@ const orderFields = {
   /** Obligatoria si la forma tiene zonas. */
   deliveryZoneId: z.uuid().nullable().default(null),
   deliveryCity: optionalText(80),
+  /** Empresa de transporte de la encomienda. */
+  deliveryCarrier: optionalText(80),
   /** Calle, número, zona y referencias. */
   deliveryAddress: optionalText(500),
   deliveryCost: money.default(0),
@@ -289,6 +291,8 @@ export interface OrderDto {
   deliveryMethodName: string | null;
   deliveryZoneName: string | null;
   deliveryCity: string | null;
+  /** Empresa de transporte (encomienda); el flete se paga al recoger. */
+  deliveryCarrier: string | null;
   deliveryAddress: string | null;
   deliveryCost: number;
   subtotal: number;
@@ -322,6 +326,7 @@ export const checkoutInputSchema = z.strictObject({
   deliveryMethodId: z.uuid({ error: 'Elige cómo recibir tu pedido' }),
   deliveryZoneId: z.uuid().nullable().default(null),
   deliveryCity: optionalText(80),
+  deliveryCarrier: optionalText(80),
   deliveryAddress: optionalText(500),
   customerNote: optionalText(1000),
   items: z
@@ -340,6 +345,7 @@ export interface PublicOrderDto {
   deliveryMethodName: string | null;
   deliveryZoneName: string | null;
   deliveryCity: string | null;
+  deliveryCarrier: string | null;
   deliveryAddress: string | null;
   items: {
     name: string;

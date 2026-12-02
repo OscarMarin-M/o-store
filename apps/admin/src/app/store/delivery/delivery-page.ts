@@ -119,6 +119,7 @@ export class DeliveryPage {
       price: m.price,
       freeFrom: m.freeFrom,
       asksCity: m.asksCity,
+      asksCarrier: m.asksCarrier,
       active: m.active,
       zones: m.zones.map((z) => ({ id: z.id, name: z.name, price: z.price })),
     };

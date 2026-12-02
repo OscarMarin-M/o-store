@@ -27,6 +27,8 @@ export const deliveryMethodInputSchema = z
     /** Envío gratis desde este subtotal; null = nunca. */
     freeFrom: money.positive('Debe ser mayor que 0').nullable().default(null),
     asksCity: z.boolean().default(false),
+    /** Encomienda: el cliente elige la empresa de transporte y paga el flete al recoger. */
+    asksCarrier: z.boolean().default(false),
     active: z.boolean().default(true),
     zones: z.array(deliveryZoneInputSchema).max(30, 'Máximo 30 zonas').default([]),
   })
@@ -47,6 +49,19 @@ export const reorderDeliveryMethodsSchema = z.strictObject({
   ids: z.array(z.uuid()).min(1).max(100),
 });
 
+/** Departamentos de Bolivia, para elegir el destino de una encomienda. */
+export const BOLIVIA_DEPARTMENTS = [
+  'La Paz',
+  'Cochabamba',
+  'Santa Cruz',
+  'Oruro',
+  'Potosí',
+  'Chuquisaca',
+  'Tarija',
+  'Beni',
+  'Pando',
+] as const;
+
 export interface DeliveryZoneDto {
   id: string;
   name: string;
@@ -62,6 +77,7 @@ export interface DeliveryMethodDto {
   price: number;
   freeFrom: number | null;
   asksCity: boolean;
+  asksCarrier: boolean;
   active: boolean;
   position: number;
   zones: DeliveryZoneDto[];

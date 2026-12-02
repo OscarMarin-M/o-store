@@ -227,6 +227,9 @@
               }
               @if (o.deliveryType === 'delivery') {
                 @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
+                @if (o.deliveryCarrier) {
+                  <p>Por {{ o.deliveryCarrier }}. Flete por pagar en destino.</p>
+                }
                 <p class="address">{{ o.deliveryAddress }}</p>
               }
             </os-card>

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
+  BOLIVIA_DEPARTMENTS,
   checkoutInputSchema,
   deliveryCost,
   isApiError,
@@ -25,10 +26,11 @@ interface Contact {
   phone: string;
   email: string;
   city: string;
+  carrier: string;
   address: string;
 }
 
-const emptyContact = (): Contact => ({ name: '', phone: '', email: '', city: '', address: '' });
+const emptyContact = (): Contact => ({ name: '', phone: '', email: '', city: '', carrier: '', address: '' });
 
 @Component({
   selector: 'sp-checkout',
@@ -46,6 +48,7 @@ export class CheckoutPage {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly money = formatBs;
+  protected readonly departments = BOLIVIA_DEPARTMENTS;
   protected readonly methods = resource({ loader: () => this.catalog.deliveryMethods() });
 
   protected readonly contact = signal<Contact>(emptyContact());
@@ -91,6 +94,7 @@ export class CheckoutPage {
 
   protected methodPrice(m: DeliveryMethodDto): string {
     if (m.type === 'pickup') return 'Gratis';
+    if (m.asksCarrier) return m.price ? `${formatBs(m.price)} + flete` : 'Flete por pagar';
     const free = m.freeFrom !== null && this.cart.subtotal() >= m.freeFrom;
     if (free) return 'Gratis con tu compra';
     if (m.zones.length) {
@@ -109,7 +113,14 @@ export class CheckoutPage {
 
   protected setContact(field: keyof Contact, value: string): void {
     this.contact.update((c) => ({ ...c, [field]: value }));
-    const key = { name: 'customerName', phone: 'customerPhone', email: 'customerEmail', city: 'deliveryCity', address: 'deliveryAddress' }[field];
+    const key = {
+      name: 'customerName',
+      phone: 'customerPhone',
+      email: 'customerEmail',
+      city: 'deliveryCity',
+      carrier: 'deliveryCarrier',
+      address: 'deliveryAddress',
+    }[field];
     this.clear(key);
   }
 
@@ -137,14 +148,18 @@ export class CheckoutPage {
       deliveryMethodId: this.methodId() ?? undefined,
       deliveryZoneId: m?.zones.length ? this.zoneId() : null,
       deliveryCity: delivery ? c.city : '',
+      deliveryCarrier: delivery && m.asksCarrier ? c.carrier : '',
       deliveryAddress: delivery ? c.address : '',
       customerNote: this.note(),
       items: this.cart.items(),
     });
     const extra: Record<string, string> = {};
     if (m?.zones.length && !this.zoneId()) extra['deliveryZoneId'] = 'Elige tu zona';
-    if (delivery && m.asksCity && !c.city.trim()) extra['deliveryCity'] = 'Escribe la ciudad';
-    if (delivery && !c.address.trim()) extra['deliveryAddress'] = 'Escribe la dirección de entrega';
+    if (delivery && m.asksCity && !c.city.trim()) extra['deliveryCity'] = 'Elige el departamento';
+    if (delivery && m.asksCarrier && !c.carrier.trim()) extra['deliveryCarrier'] = 'Escribe la empresa de transporte';
+    if (delivery && !c.address.trim()) {
+      extra['deliveryAddress'] = m.asksCarrier ? 'Escribe quién recoge la encomienda' : 'Escribe la dirección de entrega';
+    }
     if (!parsed.success || Object.keys(extra).length) {
       this.show({ ...(parsed.success ? {} : issuesToFields(parsed.error.issues, 2)), ...extra });
       return;

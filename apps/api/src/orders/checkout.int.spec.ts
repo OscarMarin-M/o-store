@@ -157,6 +157,18 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(fieldsOf(draft)).toEqual({ 'items.0': 'Sudadera en prueba ya no está a la venta; quítalo del carrito' });
   });
 
+  it('encomienda: pide departamento y empresa, cobra la comisión y guarda la empresa', async () => {
+    const encomienda = await delivery.create(
+      storeId,
+      deliveryMethodInputSchema.parse({ name: 'Encomienda', type: 'delivery', price: 10, asksCity: true, asksCarrier: true }),
+    );
+    const base = { deliveryMethodId: encomienda.id, deliveryZoneId: null, deliveryCity: 'Santa Cruz', deliveryAddress: 'Recoge Ana Pérez, CI 1234567' };
+    const noCarrier = await rejection(orders.checkout(storeId, guest(base)));
+    expect(fieldsOf(noCarrier)).toEqual({ deliveryCarrier: 'Escribe la empresa de transporte que prefieres' });
+    const { order } = await orders.checkout(storeId, guest({ ...base, deliveryCarrier: 'Trans Copacabana', items: [{ productId: polera.id, quantity: 1 }] }));
+    expect(order).toMatchObject({ deliveryCity: 'Santa Cruz', deliveryCarrier: 'Trans Copacabana', deliveryCost: 10, total: 110 });
+  });
+
   it('desde el admin se respeta el costo escrito', async () => {
     const order = await orders.create(
       storeId,
@@ -179,8 +191,8 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     // 25 horas después, con el plazo por defecto de 24.
     const later = new Date(Date.now() + 25 * 3_600_000);
     const cancelled = await orders.expireUnpaid(storeId, later);
-    expect(cancelled).toBe(3);
-    expect((await products.get(storeId, polera.id)).stock).toBe(before + 6);
+    expect(cancelled).toBe(4);
+    expect((await products.get(storeId, polera.id)).stock).toBe(before + 7);
 
     const events = await store.tenant.db
       .selectFrom('orderEvents')

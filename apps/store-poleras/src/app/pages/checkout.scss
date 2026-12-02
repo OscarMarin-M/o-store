@@ -145,6 +145,14 @@
   }
 }
 
+.carrier-note {
+  padding: var(--sp-space-3) var(--sp-space-4);
+  border-left: 3px solid var(--sf-store-color);
+  border-radius: var(--sp-radius);
+  background: var(--sp-ink);
+  font-size: var(--sp-text-sm);
+}
+
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

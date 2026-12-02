@@ -36,6 +36,7 @@ export class DeliveryApi {
 /** "Bs 15", "Bs 10 a Bs 25 según la zona" o "Gratis". */
 export function priceSummary(m: DeliveryMethodDto, money: (n: number) => string): string {
   if (m.type === 'pickup') return 'Gratis';
+  if (m.asksCarrier) return `${m.price ? money(m.price) : 'Sin comisión'} + flete por pagar`;
   if (m.zones.length) {
     const prices = m.zones.map((z) => z.price);
     const min = Math.min(...prices);

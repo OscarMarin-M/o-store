@@ -256,9 +256,25 @@
             </p>
           }
           @if (deliveryType() === 'delivery') {
-            <os-field label="Ciudad" span="half" [optional]="!method()?.asksCity" hint="Ej.: Cochabamba" [error]="errors()['deliveryCity']">
-              <input osControl maxlength="80" autocomplete="off" [value]="deliveryCity()" (input)="deliveryCity.set($any($event.target).value); clearError('deliveryCity')" />
-            </os-field>
+            @if (method()?.asksCity) {
+              <os-field label="Departamento" span="half" [error]="errors()['deliveryCity']">
+                <select osControl (change)="deliveryCity.set($any($event.target).value); clearError('deliveryCity')">
+                  <option value="" [selected]="!deliveryCity()">Elige el departamento</option>
+                  @for (d of departments; track d) {
+                    <option [value]="d" [selected]="deliveryCity() === d">{{ d }}</option>
+                  }
+                </select>
+              </os-field>
+            } @else {
+              <os-field label="Ciudad" span="half" optional hint="Ej.: Cochabamba" [error]="errors()['deliveryCity']">
+                <input osControl maxlength="80" autocomplete="off" [value]="deliveryCity()" (input)="deliveryCity.set($any($event.target).value); clearError('deliveryCity')" />
+              </os-field>
+            }
+            @if (method()?.asksCarrier) {
+              <os-field label="Empresa de transporte" span="half" hint="La que prefiere el cliente. Ej.: Trans Copacabana" [error]="errors()['deliveryCarrier']">
+                <input osControl maxlength="80" autocomplete="off" [value]="deliveryCarrier()" (input)="deliveryCarrier.set($any($event.target).value); clearError('deliveryCarrier')" />
+              </os-field>
+            }
             <os-field
               label="Costo de envío"
               span="half"
@@ -269,7 +285,11 @@
             >
               <input osControl class="num" inputmode="decimal" autocomplete="off" [placeholder]="suggestedCost() !== null ? suggestedCost()!.toFixed(2).replace('.', ',') : '0,00'" [value]="deliveryCost()" (input)="deliveryCost.set($any($event.target).value)" />
             </os-field>
-            <os-field label="Dirección" hint="Calle, número, zona y una referencia. Para encomienda: la empresa y el nombre de quien recoge." [error]="errors()['deliveryAddress']">
+            <os-field
+              [label]="method()?.asksCarrier ? 'Quién recoge' : 'Dirección'"
+              [hint]="method()?.asksCarrier ? 'Nombre, CI y celular de quien recoge en la terminal.' : 'Calle, número, zona y una referencia.'"
+              [error]="errors()['deliveryAddress']"
+            >
               <textarea osControl rows="2" maxlength="500" [value]="deliveryAddress()" (input)="deliveryAddress.set($any($event.target).value); clearError('deliveryAddress')"></textarea>
             </os-field>
           }

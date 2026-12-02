@@ -141,6 +141,7 @@ export interface OrdersTable {
   deliveryMethodName: string | null;
   deliveryZoneName: string | null;
   accessTokenHash: string | null;
+  deliveryCarrier: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;
   deliveryCost: Generated<Money>;
@@ -196,6 +197,7 @@ export interface DeliveryMethodsTable {
   price: Generated<Money>;
   freeFrom: Money | null;
   asksCity: Generated<boolean>;
+  asksCarrier: Generated<boolean>;
   active: Generated<boolean>;
   position: Generated<number>;
   createdAt: Generated<Date>;
