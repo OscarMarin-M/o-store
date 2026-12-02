@@ -25,6 +25,12 @@
       }
     </div>
   </div>
+  @if (list.filters().cliente) {
+    <os-notice class="filter-note" kind="info">
+      Solo los pedidos de un cliente.
+      <button mat-button type="button" (click)="list.setFilter('cliente', '')"><mat-icon>filter_alt_off</mat-icon>Ver los de todos</button>
+    </os-notice>
+  }
 
   @switch (orders.status()) {
     @case ('error') {

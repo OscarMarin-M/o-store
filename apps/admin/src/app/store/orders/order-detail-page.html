@@ -202,7 +202,7 @@
 
           <aside class="side">
             <os-card heading="Cliente" icon="person">
-              @if (o.customerId) {
+              @if (o.customerId && canSeeCustomers()) {
                 <a mat-button osCardAction [routerLink]="['/tienda', store.id, 'clientes', o.customerId]">Ver ficha</a>
               }
               <p class="strong">{{ o.customerName }}</p>

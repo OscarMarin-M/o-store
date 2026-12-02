@@ -26,6 +26,7 @@ import {
   type PaymentMethod,
 } from '@o-stores/contracts';
 import { apiError, apiMessage } from '../../core/api-error';
+import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { formatDateTime } from '../../core/dates';
 import { formatMoney } from '../../core/money';
@@ -68,6 +69,7 @@ export class OrderDetailPage {
   private readonly api = inject(OrdersApi);
   private readonly stores = inject(StoresService);
   private readonly confirm = inject(ConfirmService);
+  private readonly auth = inject(AuthService);
 
   readonly orderId = input.required<string>();
 
@@ -96,6 +98,13 @@ export class OrderDetailPage {
 
   protected readonly note = signal('');
   protected readonly savingNote = signal(false);
+
+  /** La ficha de cliente es de la sección Clientes (dueño o super_admin). */
+  protected readonly canSeeCustomers = computed(() => {
+    const store = this.store();
+    const role = store ? this.auth.roleIn(store.id) : null;
+    return role === 'store_owner' || role === 'super_admin';
+  });
 
   protected readonly isFinal = computed(() => {
     const o = this.order();

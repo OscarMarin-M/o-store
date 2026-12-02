@@ -31,6 +31,9 @@ const productForm: Loader = () =>
 const orderForm: Loader = () =>
   import('./store/orders/order-form-page').then((m) => m.OrderFormPage);
 
+const customerForm: Loader = () =>
+  import('./store/customers/customer-form-page').then((m) => m.CustomerFormPage);
+
 const sizeGuideForm: Loader = () =>
   import('./store/size-guides/size-guide-form-page').then((m) => m.SizeGuideFormPage);
 
@@ -58,6 +61,20 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
         import('./store/orders/order-detail-page').then((m) => m.OrderDetailPage),
     },
     { path: ':orderId/editar', title: 'Editar pedido', loadComponent: orderForm },
+  ],
+  clientes: [
+    {
+      path: '',
+      loadComponent: () => import('./store/customers/customers-page').then((m) => m.CustomersPage),
+    },
+    { path: 'nuevo', title: 'Nuevo cliente', loadComponent: customerForm },
+    {
+      path: ':customerId',
+      title: 'Cliente',
+      loadComponent: () =>
+        import('./store/customers/customer-detail-page').then((m) => m.CustomerDetailPage),
+    },
+    { path: ':customerId/editar', title: 'Editar cliente', loadComponent: customerForm },
   ],
   'guias-de-tallas': [
     {

@@ -39,7 +39,8 @@ export class OrdersPage {
     sort: 'createdAt',
     dir: 'desc',
     firstDir: { createdAt: 'desc', number: 'desc', total: 'desc' },
-    filters: { vista: 'open' as OrderView },
+    // cliente: id de un cliente (desde su ficha); vacío = todos.
+    filters: { vista: 'open' as OrderView, cliente: '' },
   });
 
   protected readonly orders = listData(
@@ -51,6 +52,7 @@ export class OrdersPage {
         query: {
           q: this.list.q() || undefined,
           view: this.list.filters().vista,
+          customerId: this.list.filters().cliente || undefined,
           page: this.list.page(),
           pageSize: this.list.pageSize(),
           sort: this.list.sort(),

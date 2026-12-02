@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -93,6 +93,7 @@ export class OrderFormPage {
   private readonly api = inject(OrdersApi);
   private readonly customersApi = inject(CustomersApi);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly stores = inject(StoresService);
 
   /** Viene de la URL al editar; vacío al registrar uno nuevo. */
@@ -368,6 +369,11 @@ export class OrderFormPage {
     if (!orderId) {
       this.order.set(null);
       this.loadState.set('ready');
+      // Desde la ficha de un cliente: ya viene elegido.
+      const customerId = this.route.snapshot.queryParamMap.get('cliente');
+      if (customerId) {
+        this.customersApi.get(storeId, customerId).then((c) => this.pickCustomer(c), () => undefined);
+      }
       return;
     }
     this.loadState.set('loading');

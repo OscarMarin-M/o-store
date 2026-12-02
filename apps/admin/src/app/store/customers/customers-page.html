@@ -1,0 +1,83 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Clientes</h1>
+    <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'clientes', 'nuevo']">
+      <mat-icon>person_add</mat-icon>
+      Nuevo cliente
+    </a>
+  </header>
+
+  <div class="os-list-toolbar">
+    <os-field class="search" label="Buscar clientes" labelHidden icon="search">
+      <input
+        osControl
+        type="search"
+        placeholder="Nombre, teléfono, correo o NIT"
+        [value]="list.q()"
+        (input)="list.search($any($event.target).value)"
+      />
+    </os-field>
+  </div>
+
+  @switch (customers.status()) {
+    @case ('error') {
+      <os-notice kind="error">
+        No se pudieron cargar los clientes.
+        <button mat-button type="button" (click)="customers.reload()"><mat-icon>refresh</mat-icon>Reintentar</button>
+      </os-notice>
+    }
+    @default {
+      @if (customers.data(); as d) {
+        @if (d.items.length) {
+          <div class="os-panel os-table-wrap" [attr.aria-busy]="customers.status() === 'loading'">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th osSort="name" [list]="list">Cliente</th>
+                  <th scope="col">Teléfono</th>
+                  <th scope="col" class="os-num">Pedidos</th>
+                  <th osSort="totalSpent" [list]="list" class="os-num">Total comprado</th>
+                  <th osSort="lastOrderAt" [list]="list" class="os-num">Último pedido</th>
+                  <th osSort="createdAt" [list]="list" class="os-num">Cliente desde</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of d.items; track c.id) {
+                  <tr data-link (click)="open(c.id)">
+                    <td class="os-cell-main">
+                      <a class="name" [routerLink]="['/tienda', store.id, 'clientes', c.id]" (click)="$event.stopPropagation()">{{ c.name }}</a>
+                      @if (c.email) {
+                        <span class="os-muted">{{ c.email }}</span>
+                      }
+                      @if (c.hasAccount) {
+                        <os-badge tone="store">Tiene cuenta</os-badge>
+                      }
+                    </td>
+                    <td class="os-mono" data-label="Teléfono">{{ c.phone ?? '' }}</td>
+                    <td class="os-num" data-label="Pedidos">{{ c.orderCount }}</td>
+                    <td class="os-num" data-label="Total">{{ c.orderCount ? money(c.totalSpent) : '' }}</td>
+                    <td class="os-num os-muted" data-label="Último pedido">{{ c.lastOrderAt ? day(c.lastOrderAt) : 'Sin pedidos' }}</td>
+                    <td class="os-num os-muted" data-label="Desde">{{ day(c.createdAt) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <os-pager [list]="list" [data]="d" noun="clientes" />
+        } @else if (list.q()) {
+          <os-empty icon="search_off" [heading]="'Ningún cliente coincide con «' + list.q() + '»'">
+            Busca por nombre, teléfono, correo o NIT.
+            <button mat-button osEmptyAction type="button" (click)="list.clearFilters()"><mat-icon>filter_alt_off</mat-icon>Quitar la búsqueda</button>
+          </os-empty>
+        } @else {
+          <os-empty icon="group" heading="Aún no hay clientes">
+            Se añaden solos al registrar un pedido, o puedes crearlos aquí.
+            <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'clientes', 'nuevo']"><mat-icon>person_add</mat-icon>Crear el primero</a>
+          </os-empty>
+        }
+      } @else {
+        <p class="os-muted">Cargando clientes…</p>
+      }
+    }
+  }
+}

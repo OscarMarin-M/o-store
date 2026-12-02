@@ -1,0 +1,19 @@
+.search {
+  width: min(360px, 100%);
+}
+
+.name {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.os-cell-main {
+  > span,
+  > a {
+    display: block;
+  }
+
+  os-badge {
+    margin-top: var(--os-space-1);
+  }
+}

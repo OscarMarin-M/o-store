@@ -1,0 +1,121 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'clientes']">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Volver a clientes
+  </a>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando cliente…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos este cliente</h1>
+      <p class="os-muted">Puede que el enlace esté incompleto o que sea de otra tienda.</p>
+    }
+    @default {
+      @if (customer(); as c) {
+        <header class="os-page-header">
+          <div class="title">
+            <h1>{{ c.name }}</h1>
+            @if (c.hasAccount) {
+              <os-badge tone="store">Tiene cuenta</os-badge>
+            }
+          </div>
+          <div class="actions">
+            <a mat-button [routerLink]="['/tienda', store.id, 'clientes', c.id, 'editar']"><mat-icon>edit</mat-icon>Editar</a>
+            <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'pedidos', 'nuevo']" [queryParams]="{ cliente: c.id }">
+              <mat-icon>add</mat-icon>Registrar pedido
+            </a>
+          </div>
+        </header>
+        <p class="meta os-muted">Cliente desde el {{ day(c.createdAt) }}.</p>
+
+        <div class="figures" role="list" aria-label="Resumen de compras">
+          <div class="os-panel figure" role="listitem">
+            <span class="value">{{ c.orderCount }}</span>
+            <span class="os-muted">{{ c.orderCount === 1 ? 'pedido' : 'pedidos' }}</span>
+          </div>
+          <div class="os-panel figure" role="listitem">
+            <span class="value">{{ money(c.totalSpent) }}</span>
+            <span class="os-muted">comprado en total</span>
+          </div>
+          <div class="os-panel figure" role="listitem">
+            <span class="value">{{ c.lastOrderAt ? day(c.lastOrderAt) : 'Ninguno' }}</span>
+            <span class="os-muted">último pedido</span>
+          </div>
+        </div>
+
+        <div class="layout">
+          <os-card heading="Pedidos" icon="receipt_long" [flush]="true">
+            @if (orders().length) {
+              <div class="os-table-wrap">
+                <table class="os-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Pedido</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" class="os-num">Total</th>
+                      <th scope="col" class="os-num">Registrado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (o of orders(); track o.id) {
+                      <tr>
+                        <td class="os-cell-main">
+                          <a class="number" [routerLink]="['/tienda', store.id, 'pedidos', o.id]">{{ orderNumber(o.number) }}</a>
+                        </td>
+                        <td><os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge></td>
+                        <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
+                        <td class="os-num os-muted" data-label="Registrado">{{ when(o.createdAt) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (orderTotal() > orders().length) {
+                <p class="more os-muted">
+                  Se muestran los {{ orders().length }} más recientes de {{ orderTotal() }}.
+                  <a [routerLink]="['/tienda', store.id, 'pedidos']" [queryParams]="{ cliente: c.id, vista: 'all' }">Ver todos en Pedidos</a>
+                </p>
+              }
+            } @else {
+              <p class="more os-muted">Aún no tiene pedidos.</p>
+            }
+          </os-card>
+
+          <aside class="side">
+            <os-card heading="Contacto" icon="contact_phone">
+              @if (c.phone) {
+                <p class="os-mono">{{ c.phone }}</p>
+              }
+              @if (c.email) {
+                <p><a [href]="'mailto:' + c.email">{{ c.email }}</a></p>
+              }
+              @if (!c.phone && !c.email) {
+                <p class="os-muted">Sin teléfono ni correo.</p>
+              }
+              @if (whatsapp(); as link) {
+                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir por WhatsApp</a>
+              }
+            </os-card>
+
+            <os-card heading="Factura" icon="request_quote">
+              @if (c.documentNumber || c.businessName) {
+                @if (c.businessName) { <p class="strong">{{ c.businessName }}</p> }
+                @if (c.documentNumber) { <p class="os-mono">NIT/CI {{ c.documentNumber }}</p> }
+              } @else {
+                <p class="os-muted">Sin datos de factura.</p>
+              }
+            </os-card>
+
+            @if (c.notes) {
+              <os-card heading="Nota interna" icon="sticky_note_2">
+                <p class="pre">{{ c.notes }}</p>
+              </os-card>
+            }
+          </aside>
+        </div>
+      }
+    }
+  }
+}
