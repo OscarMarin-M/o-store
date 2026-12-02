@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { reservedColorIssue } from './colors';
 import { listQuerySchema, type Page } from './lists';
+import { STORE_MODULES, productModulesSchema, type ProductModules } from './modules';
 
 // ---- Roles ----
 
@@ -10,12 +11,6 @@ export type Role = (typeof ROLES)[number];
 /** Roles que se asignan dentro de una tienda (super_admin es de plataforma). */
 export const STORE_ROLES = ['store_owner', 'store_staff'] as const;
 export type StoreRole = (typeof STORE_ROLES)[number];
-
-// ---- Módulos ----
-
-/** Debe coincidir con las carpetas de db/migrations/tenant/modules. */
-export const STORE_MODULES = ['tcg', 'apparel'] as const;
-export type StoreModule = (typeof STORE_MODULES)[number];
 
 // ---- Esquemas de entrada (validan en la API y en los formularios) ----
 
@@ -228,6 +223,8 @@ export const productInputSchema = z
     images: z.array(z.string().max(300)).max(12).default([]),
     optionNames: z.array(z.string().trim().min(1).max(30)).max(3).default([]),
     variants: z.array(variantInputSchema).max(100).default([]),
+    /** Datos propios de los módulos de la tienda (ver modules/). */
+    modules: productModulesSchema,
   })
   .superRefine((p, ctx) => {
     const names = p.optionNames.map((n) => n.toLowerCase());
@@ -313,6 +310,8 @@ export interface ProductDto {
   images: ProductImageDto[];
   optionNames: string[];
   variants: ProductVariantDto[];
+  /** Un objeto por módulo activo de la tienda, con todos sus campos. */
+  modules: ProductModules;
   createdAt: string;
   updatedAt: string;
 }
@@ -389,3 +388,4 @@ export * from './codes';
 export * from './colors';
 export * from './lists';
 export * from './errors';
+export * from './modules';

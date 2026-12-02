@@ -19,7 +19,11 @@ import type { BadgeTone } from '../../ui/badge';
 export class ProductsApi {
   private readonly http = inject(HttpClient);
 
-  list(storeId: string, query: Partial<ProductListQuery>): Promise<ProductListDto> {
+  /** `query` puede llevar también filtros de módulo: { 'apparel.fit': 'unisex' }. */
+  list(
+    storeId: string,
+    query: Partial<ProductListQuery> & Record<string, string | number | undefined>,
+  ): Promise<ProductListDto> {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== '') params = params.set(key, String(value));

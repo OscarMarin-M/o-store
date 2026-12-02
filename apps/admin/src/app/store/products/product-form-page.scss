@@ -135,6 +135,30 @@ p {
   }
 }
 
+// Valores habituales de la opción (según el módulo de la tienda), a un clic.
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-1);
+  margin-top: var(--os-space-1);
+}
+
+.suggestion {
+  padding: 1px var(--os-space-2);
+  border: 1px dashed var(--os-color-line);
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    border-style: solid;
+    background: var(--os-color-surface-raised);
+  }
+}
+
 .variants-block {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { CatalogModule } from '../catalog/catalog.module';
+import { SizeGuidesController } from './apparel/size-guides.controller';
+import { SizeGuidesService } from './apparel/size-guides.service';
+
+/**
+ * Rutas propias de los módulos de tienda (lo que no cabe en los campos genéricos
+ * de producto). Los campos de producto de cada módulo no necesitan nada aquí:
+ * los resuelve module-data.ts a partir de su definición.
+ */
+@Module({
+  imports: [AuthModule, CatalogModule],
+  controllers: [SizeGuidesController],
+  providers: [SizeGuidesService],
+})
+export class StoreModulesModule {}

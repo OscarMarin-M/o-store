@@ -28,6 +28,9 @@ const SECTION_PAGES: Record<string, Loader> = {
 const productForm: Loader = () =>
   import('./store/products/product-form-page').then((m) => m.ProductFormPage);
 
+const sizeGuideForm: Loader = () =>
+  import('./store/size-guides/size-guide-form-page').then((m) => m.SizeGuideFormPage);
+
 /** Secciones con varias pantallas dentro (lista y detalle). */
 const SECTION_CHILDREN: Record<string, Route[]> = {
   productos: [
@@ -38,6 +41,15 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
     },
     { path: 'nuevo', title: 'Nuevo producto', loadComponent: productForm },
     { path: ':productId', title: 'Producto', loadComponent: productForm },
+  ],
+  'guias-de-tallas': [
+    {
+      path: '',
+      loadComponent: () =>
+        import('./store/size-guides/size-guides-page').then((m) => m.SizeGuidesPage),
+    },
+    { path: 'nueva', title: 'Nueva guía de tallas', loadComponent: sizeGuideForm },
+    { path: ':guideId', title: 'Guía de tallas', loadComponent: sizeGuideForm },
   ],
 };
 

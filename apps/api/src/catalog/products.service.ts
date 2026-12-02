@@ -8,7 +8,9 @@ import {
 } from '@nestjs/common';
 import { fieldError } from '@o-stores/contracts';
 import type {
+  ModuleFilterValues,
   ProductDto,
+  ProductModules,
   ProductImageUploadDto,
   ProductInput,
   ProductListDto,
@@ -25,6 +27,13 @@ import { AppConfig, STORE_ASSETS_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
 import type { ProductVariantsTable, ProductsTable, TenantDB } from '../database/types';
 import { productCode, productSlug, variantCode } from '@o-stores/contracts';
+import {
+  checkModules,
+  loadModuleData,
+  moduleFieldOfConstraint,
+  moduleFilterConditions,
+  saveModuleData,
+} from '../store-modules/module-data';
 import { TenantDbService, type Tenant } from './tenant-db.service';
 
 type ProductRow = Selectable<ProductsTable>;
@@ -62,8 +71,12 @@ export class ProductsService {
 
   // ---- Productos ----
 
-  async list(storeId: string, query: ProductListQuery): Promise<ProductListDto> {
-    const { db, schema } = await this.tenants.forStore(storeId);
+  async list(
+    storeId: string,
+    query: ProductListQuery,
+    filters: ModuleFilterValues = {},
+  ): Promise<ProductListDto> {
+    const { db, schema, modules } = await this.tenants.forStore(storeId);
     let base = db.selectFrom('products as p');
     if (query.status) {
       base = base.where('p.status', '=', query.status);
@@ -92,6 +105,9 @@ export class ProductsService {
           eb('p.categoryId', 'in', eb.selectFrom('categories').select('id').where('parentId', '=', id)),
         ]),
       );
+    }
+    for (const condition of moduleFilterConditions(schema, modules, filters, 'p.id')) {
+      base = base.where(condition);
     }
 
     return paginate(
@@ -154,12 +170,13 @@ export class ProductsService {
 
   async get(storeId: string, productId: string): Promise<ProductDto> {
     const tenant = await this.tenants.forStore(storeId);
-    return this.load(tenant.db, productId);
+    return this.load(tenant, productId);
   }
 
   async create(storeId: string, input: ProductInput): Promise<ProductDto> {
     const tenant = await this.tenants.forStore(storeId);
     this.checkImages(storeId, input.images);
+    checkModules(tenant.modules, input.modules);
     const id = await this.write(tenant, input, async (trx) => {
       const code = input.code ?? (await this.nextCode(trx, tenant.schema));
       const row = await trx
@@ -173,14 +190,16 @@ export class ProductsService {
         .returning(['id', 'code'])
         .executeTakeFirstOrThrow();
       await this.syncVariants(trx, tenant.schema, row.id, row.code, input);
+      await saveModuleData(trx.withSchema(tenant.schema), row.id, input.modules);
       return row.id;
     });
-    return this.load(tenant.db, id);
+    return this.load(tenant, id);
   }
 
   async update(storeId: string, productId: string, input: ProductInput): Promise<ProductDto> {
     const tenant = await this.tenants.forStore(storeId);
     this.checkImages(storeId, input.images);
+    checkModules(tenant.modules, input.modules);
     await this.write(tenant, input, async (trx) => {
       const current = await trx
         .withSchema(tenant.schema)
@@ -198,21 +217,22 @@ export class ProductsService {
         .where('id', '=', productId)
         .execute();
       await this.syncVariants(trx, tenant.schema, productId, code, input);
+      await saveModuleData(trx.withSchema(tenant.schema), productId, input.modules);
       return productId;
     });
-    return this.load(tenant.db, productId);
+    return this.load(tenant, productId);
   }
 
   /** Archivar en vez de borrar: los pedidos antiguos siguen sabiendo qué se vendió. */
   async setStatus(storeId: string, productId: string, status: ProductStatus): Promise<ProductDto> {
-    const { db } = await this.tenants.forStore(storeId);
-    const result = await db
+    const tenant = await this.tenants.forStore(storeId);
+    const result = await tenant.db
       .updateTable('products')
       .set({ status, updatedAt: new Date() })
       .where('id', '=', productId)
       .executeTakeFirst();
     if (result.numUpdatedRows === 0n) throw new NotFoundException('Producto no encontrado');
-    return this.load(db, productId);
+    return this.load(tenant, productId);
   }
 
   /** URL firmada para subir una foto de producto directo a Storage. */
@@ -333,7 +353,13 @@ export class ProductsService {
         );
       }
       if (isForeignKeyViolation(error)) {
-        throw new BadRequestException(fieldError('categoryId', 'La categoría elegida ya no existe; elige otra'));
+        const constraint = (error as { constraint?: string }).constraint ?? '';
+        const moduleField = moduleFieldOfConstraint(constraint);
+        throw new BadRequestException(
+          moduleField
+            ? fieldError(moduleField, 'Lo elegido ya no existe; elige otra opción')
+            : fieldError('categoryId', 'La categoría elegida ya no existe; elige otra'),
+        );
       }
       throw error;
     }
@@ -346,7 +372,7 @@ export class ProductsService {
     }
   }
 
-  private async load(db: Tenant['db'], productId: string): Promise<ProductDto> {
+  private async load({ db, modules }: Tenant, productId: string): Promise<ProductDto> {
     const row = await db
       .selectFrom('products')
       .selectAll()
@@ -359,10 +385,10 @@ export class ProductsService {
       .where('productId', '=', productId)
       .orderBy('position')
       .execute();
-    return this.toDto(row, variants);
+    return this.toDto(row, variants, await loadModuleData(db, modules, productId));
   }
 
-  private toDto(row: ProductRow, variants: VariantRow[]): ProductDto {
+  private toDto(row: ProductRow, variants: VariantRow[], modules: ProductModules): ProductDto {
     return {
       id: row.id,
       code: row.code,
@@ -386,6 +412,7 @@ export class ProductsService {
         price: v.price === null ? null : Number(v.price),
         stock: v.stock,
       })),
+      modules,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

@@ -7,8 +7,10 @@ import {
 } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
 import {
+  MODULES,
   STORE_MODULES,
   DEFAULT_STORE_PRIMARY,
+  isStoreModule,
   createStoreSchema,
   reservedColorIssue,
   similarShade,
@@ -20,16 +22,6 @@ import { apiFields, apiMessage, formErrors } from '../core/api-error';
 import { ConfirmService } from '../core/confirm.service';
 import { StoresService } from '../core/stores.service';
 import { OS_UI } from '../ui/ui';
-
-const MODULE_LABELS: Record<StoreModule, string> = {
-  tcg: 'Cartas TCG',
-  apparel: 'Poleras personalizadas',
-};
-
-const MODULE_HINTS: Record<StoreModule, string> = {
-  tcg: 'Datos de carta: edición, rareza, estado e idioma.',
-  apparel: 'Tallas, colores y diseños que sube el cliente.',
-};
 
 /** Campos del formulario de creación que muestran su propio error. */
 const CREATE_FIELDS = ['name', 'slug', 'colorPrimary', 'colorAccent'] as const;
@@ -45,13 +37,18 @@ export class PlatformStores {
   protected readonly stores = inject(StoresService);
   private readonly confirm = inject(ConfirmService);
   protected readonly modules = STORE_MODULES;
-  protected readonly moduleLabels = MODULE_LABELS;
-  protected readonly moduleHints = MODULE_HINTS;
+  protected readonly moduleDefs = MODULES;
 
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
   protected readonly errors = signal<Partial<Record<(typeof CREATE_FIELDS)[number] | 'form', string>>>({});
   protected readonly toggling = signal<string | null>(null);
+
+  /** Tienda cuyas funciones extra se están cambiando, y la selección en curso. */
+  protected readonly editingModules = signal<string | null>(null);
+  protected readonly moduleDraft = signal<Set<StoreModule>>(new Set());
+  protected readonly savingModules = signal(false);
+  protected readonly modulesError = signal<string | null>(null);
 
   protected name = '';
   protected slug = '';
@@ -84,7 +81,49 @@ export class PlatformStores {
   }
 
   protected moduleLabel(module: string): string {
-    return MODULE_LABELS[module as StoreModule] ?? module;
+    return isStoreModule(module) ? MODULES[module].label : module;
+  }
+
+  protected editModules(store: StoreDto): void {
+    this.moduleDraft.set(new Set(store.modules.filter(isStoreModule)));
+    this.modulesError.set(null);
+    this.editingModules.set(store.id);
+  }
+
+  protected toggleDraft(module: StoreModule, checked: boolean): void {
+    this.moduleDraft.update((set) => {
+      const next = new Set(set);
+      if (checked) next.add(module);
+      else next.delete(module);
+      return next;
+    });
+  }
+
+  protected async saveModules(store: StoreDto): Promise<void> {
+    const modules = STORE_MODULES.filter((m) => this.moduleDraft().has(m));
+    const removed = store.modules.filter((m) => isStoreModule(m) && !modules.includes(m));
+    if (
+      removed.length &&
+      !(await this.confirm.ask({
+        title: `¿Desactivar ${removed.map((m) => this.moduleLabel(m)).join(' y ')} en ${store.name}?`,
+        message:
+          'Sus campos y secciones dejarán de verse en el admin y en la tienda. Los datos no se borran: vuelven al activarlo otra vez.',
+        confirmLabel: 'Desactivar',
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
+    this.savingModules.set(true);
+    this.modulesError.set(null);
+    try {
+      await this.stores.setModules(store.id, modules);
+      this.editingModules.set(null);
+    } catch (error) {
+      this.modulesError.set(apiMessage(error, 'No se pudieron cambiar las funciones extra. Inténtalo de nuevo.'));
+    } finally {
+      this.savingModules.set(false);
+    }
   }
 
   protected onNameChange(): void {

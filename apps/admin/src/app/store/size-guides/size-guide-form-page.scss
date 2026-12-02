@@ -1,0 +1,140 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--os-space-1);
+  margin-bottom: var(--os-space-3);
+  color: var(--os-color-text-muted);
+  font-size: var(--os-text-sm);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--os-color-text);
+  }
+
+  .mat-icon.material-symbols-outlined {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.message {
+  margin-bottom: var(--os-space-4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-4);
+  max-width: 860px;
+}
+
+.uses {
+  align-self: end;
+  grid-column: span 2;
+  margin: 0 0 10px;
+  font-size: var(--os-text-sm);
+}
+
+// ---- Tabla de medidas: una fila por talla, una columna por medida ----
+
+.matrix-wrap {
+  overflow-x: auto;
+}
+
+.matrix {
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--os-space-1);
+    border-bottom: 1px solid var(--os-color-line);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    font-size: var(--os-text-sm);
+    font-weight: 600;
+    color: var(--os-color-text-muted);
+  }
+
+  .os-control {
+    min-height: 32px;
+    padding: 4px var(--os-space-2);
+  }
+
+  // La talla es la cabecera de su fila: se lee primero.
+  .size-col {
+    min-width: 84px;
+
+    .os-control {
+      width: 76px;
+      font-weight: 600;
+    }
+  }
+
+  .num {
+    width: 96px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .action-col {
+    width: 40px;
+  }
+}
+
+.measure-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+
+  .os-control {
+    width: 120px;
+  }
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--os-color-text);
+    background: var(--os-color-surface-raised);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: 1px;
+  }
+
+  .mat-icon.material-symbols-outlined {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.matrix-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}

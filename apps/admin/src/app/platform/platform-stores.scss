@@ -46,3 +46,26 @@
   border-radius: 2px;
   background: linear-gradient(135deg, var(--mark) 50%, var(--mark-2, var(--mark)) 50%);
 }
+
+.modules-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-2);
+}
+
+// Fila que se abre bajo la tienda para cambiar sus funciones extra.
+.modules-row > td {
+  padding: var(--os-space-4);
+  background: var(--os-color-surface-raised);
+
+  os-notice {
+    margin-top: var(--os-space-3);
+  }
+}
+
+.modules-actions {
+  margin-top: var(--os-space-3);
+  padding: 0;
+  border: 0;
+}

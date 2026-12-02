@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { isStoreModule, type StoreModule } from '@o-stores/contracts';
 import type { Kysely, QueryCreator } from 'kysely';
 import { DatabaseService } from '../database/database.service';
 import type { TenantDB } from '../database/types';
@@ -7,6 +8,8 @@ export interface Tenant {
   storeId: string;
   /** Nombre del esquema, p. ej. tenant_tcg. */
   schema: string;
+  /** Módulos activos (sus tablas existen en el esquema). */
+  modules: StoreModule[];
   /** Consultas ya dirigidas al esquema de la tienda. */
   db: QueryCreator<TenantDB>;
   /** Conexión, para abrir transacciones (dentro, usar trx.withSchema(schema)). */
@@ -24,7 +27,7 @@ export class TenantDbService {
   async forStore(storeId: string): Promise<Tenant> {
     const store = await this.database.db
       .selectFrom('platform.stores')
-      .select(['id', 'schemaName', 'dbUrl'])
+      .select(['id', 'schemaName', 'dbUrl', 'modules'])
       .where('id', '=', storeId)
       .executeTakeFirst();
     if (!store) throw new NotFoundException('Tienda no encontrada');
@@ -32,6 +35,7 @@ export class TenantDbService {
     return {
       storeId: store.id,
       schema: store.schemaName,
+      modules: store.modules.filter(isStoreModule),
       db: conn.withSchema(store.schemaName),
       conn,
     };

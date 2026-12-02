@@ -9,7 +9,14 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
-import { PRODUCT_SORTS, type CategoryDto, type ProductStatus } from '@o-stores/contracts';
+import {
+  MODULE_FILTERS,
+  PRODUCT_SORTS,
+  filterOptions,
+  type CategoryDto,
+  type ModuleFilter,
+  type ProductStatus,
+} from '@o-stores/contracts';
 import { CategoriesApi, categoryPath, categoryTree } from '../categories/categories-api';
 import { formatDay } from '../../core/dates';
 import { formatMoney } from '../../core/money';
@@ -18,6 +25,11 @@ import { OS_UI, injectListState, listData } from '../../ui/ui';
 import { ProductsApi, STATUS_LABELS, STATUS_TONES } from './products-api';
 
 type Filter = 'current' | ProductStatus;
+
+/** Filtros de todos los módulos con su nombre en la URL (corte, tecnica…), vacíos por defecto. */
+const MODULE_FILTER_DEFAULTS: Record<string, string> = Object.fromEntries(
+  MODULE_FILTERS.map((f) => [f.param, '']),
+);
 
 @Component({
   selector: 'os-products-page',
@@ -52,14 +64,33 @@ export class ProductsPage {
     // Lo modificado hace poco y lo que tiene más stock, primero.
     firstDir: { updatedAt: 'desc', stock: 'desc' },
     // estado: 'current' = todo menos archivados. categoria: '' = todas, 'none' = sin categoría.
-    filters: { estado: 'current' as Filter, categoria: '' },
+    // Los de módulo (corte, tecnica…) solo se usan si la tienda tiene el módulo.
+    filters: { ...MODULE_FILTER_DEFAULTS, estado: 'current', categoria: '' } as Record<string, string> & {
+      estado: Filter;
+      categoria: string;
+    },
   });
+
+  /** Filtros de los módulos activos de la tienda. */
+  protected readonly moduleFilters = computed(() => {
+    const modules = this.store()?.modules ?? [];
+    return MODULE_FILTERS.filter((f) => modules.includes(f.module));
+  });
+  protected readonly filterOptions = (f: ModuleFilter) => filterOptions(f.field);
+  protected readonly filterLabel = (f: ModuleFilter) => f.field.filterLabel ?? f.field.label;
 
   protected readonly products = listData(
     () => {
       const id = this.store()?.id;
       if (!id) return undefined;
-      const { estado, categoria } = this.list.filters();
+      const filters = this.list.filters();
+      const { estado, categoria } = filters;
+      // Clave de la API (apparel.fit) ← parámetro de la URL (corte).
+      const moduleQuery = Object.fromEntries(
+        this.moduleFilters()
+          .filter((f) => filters[f.param])
+          .map((f) => [f.key, filters[f.param]]),
+      );
       return {
         storeId: id,
         query: {
@@ -70,6 +101,7 @@ export class ProductsPage {
           pageSize: this.list.pageSize(),
           sort: this.list.sort(),
           dir: this.list.dir(),
+          ...moduleQuery,
         },
       };
     },

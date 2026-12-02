@@ -13,7 +13,9 @@ import {
 } from '@nestjs/common';
 import {
   categoryInputSchema,
+  moduleFiltersSchema,
   reorderCategoriesSchema,
+  type ModuleFilterValues,
   type CategoryInput,
   type ReorderCategoriesInput,
   productImageUploadSchema,
@@ -57,8 +59,10 @@ export class CatalogController {
   list(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Query(new ZodBody(productListQuerySchema)) query: ProductListQuery,
+    // Filtros de los módulos (apparel.fit=unisex…), del mismo query string.
+    @Query(new ZodBody(moduleFiltersSchema)) filters: ModuleFilterValues,
   ) {
-    return this.products.list(storeId, query);
+    return this.products.list(storeId, query, filters);
   }
 
   @Post('products')

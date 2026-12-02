@@ -1,0 +1,60 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Guías de tallas</h1>
+    <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'guias-de-tallas', 'nueva']">
+      <mat-icon>add</mat-icon>
+      Nueva guía
+    </a>
+  </header>
+  <p class="os-muted intro">
+    Las medidas de cada talla, en centímetros. Asigna una guía a cada prenda en su ficha de producto y la tienda la
+    muestra junto al selector de talla.
+  </p>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando guías…</p>
+    }
+    @case ('error') {
+      <os-notice kind="error">
+        {{ error() }}
+        <button mat-button type="button" (click)="load(store.id)"><mat-icon>refresh</mat-icon>Reintentar</button>
+      </os-notice>
+    }
+    @default {
+      @if (guides().length) {
+        <div class="os-panel os-table-wrap">
+          <table class="os-table">
+            <thead>
+              <tr>
+                <th scope="col">Guía</th>
+                <th scope="col">Tallas</th>
+                <th scope="col">Medidas</th>
+                <th scope="col" class="os-num">Productos</th>
+                <th scope="col" class="os-num">Modificada</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (g of guides(); track g.id) {
+                <tr data-link (click)="open(g.id)">
+                  <td class="os-cell-main">
+                    <a class="name" [routerLink]="['/tienda', store.id, 'guias-de-tallas', g.id]" (click)="$event.stopPropagation()">{{ g.name }}</a>
+                  </td>
+                  <td data-label="Tallas">{{ sizes(g) }}</td>
+                  <td class="os-muted" data-label="Medidas">{{ g.measures.join(', ') }}</td>
+                  <td class="os-num" data-label="Productos">{{ g.productCount }}</td>
+                  <td class="os-num os-muted" data-label="Modificada">{{ day(g.updatedAt) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <os-empty icon="straighten" heading="Aún no hay guías de tallas">
+          Con una guía, quien compra sabe qué talla elegir y hay menos cambios. Empieza con una para tus poleras.
+          <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'guias-de-tallas', 'nueva']"><mat-icon>add</mat-icon>Crear la primera</a>
+        </os-empty>
+      }
+    }
+  }
+}

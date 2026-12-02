@@ -13,6 +13,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import {
   CURRENCIES,
+  activeModules,
+  emptyModuleData,
   productInputSchema,
   variantCode,
   type CategoryDto,
@@ -20,6 +22,7 @@ import {
   type ExchangeRateDto,
   type ProductDto,
   type ProductStatus,
+  type StoreModule,
   issuesToFields,
 } from '@o-stores/contracts';
 import { apiFields, apiMessage, formErrors } from '../../core/api-error';
@@ -28,6 +31,14 @@ import { CURRENCY_LABELS, convert, formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { CategoriesApi, categoryTree } from '../categories/categories-api';
+import { ModuleReferences } from './module-references';
+import {
+  OsModuleFields,
+  moduleDraft,
+  moduleInput,
+  type ModuleDraft,
+  type ReferenceOptions,
+} from './module-fields';
 import { ProductImages, type ImageItem, type RequestUpload } from './product-images';
 import { ProductsApi, STATUS_LABELS } from './products-api';
 
@@ -57,9 +68,25 @@ function combinations(lists: string[][]): string[][] {
 /** Campos del formulario que muestran su propio error; el resto va al aviso general. */
 const PRODUCT_FIELDS = ['name', 'code', 'price', 'stock', 'optionNames', 'variants'] as const;
 
+/** Nombres de opción que se proponen si ningún módulo sugiere otros. */
+const GENERIC_OPTIONS = ['Talla', 'Color', 'Material'];
+
+/**
+ * Claves de error como las muestra el formulario: 'variants.0.price' → 'variants',
+ * 'modules.apparel.printMethods.0' → 'modules.apparel.printMethods'.
+ */
+function formKeys(fields: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, message] of Object.entries(fields)) {
+    const parts = key.split('.');
+    out[(parts[0] === 'modules' ? parts.slice(0, 3) : parts.slice(0, 1)).join('.')] ??= message;
+  }
+  return out;
+}
+
 @Component({
   selector: 'os-product-form-page',
-  imports: [FormsModule, MatButtonModule, RouterLink, ProductImages, OS_UI],
+  imports: [FormsModule, MatButtonModule, RouterLink, ProductImages, OsModuleFields, OS_UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-form-page.html',
   styleUrl: './product-form-page.scss',
@@ -70,6 +97,7 @@ export class ProductFormPage {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly stores = inject(StoresService);
+  private readonly moduleReferences = inject(ModuleReferences);
 
   /** Viene de la URL; vacío en "Nuevo producto". */
   readonly productId = input<string>();
@@ -100,6 +128,24 @@ export class ProductFormPage {
   protected readonly hasVariants = signal(false);
   protected readonly options = signal<OptionDraft[]>([]);
   protected readonly variantData = signal<Record<string, VariantDraft>>({});
+
+  // Módulos de la tienda (ropa, cartas…): una sección por módulo activo.
+  protected readonly modules = computed(() => activeModules(this.store()?.modules ?? []));
+  protected readonly moduleDrafts = signal<Partial<Record<StoreModule, ModuleDraft>>>({});
+  protected readonly references = signal<Record<string, ReferenceOptions>>({});
+  /** Errores de cada módulo por clave de campo. */
+  protected readonly moduleErrors = computed(() => {
+    const out: Partial<Record<StoreModule, Record<string, string>>> = {};
+    for (const [key, message] of Object.entries(this.errors())) {
+      const [first, module, field] = key.split('.');
+      if (first === 'modules' && field) {
+        (out[module as StoreModule] ??= {})[field] = message;
+      }
+    }
+    return out;
+  });
+  /** Opciones de variante habituales según los módulos (Talla, Estado…). */
+  protected readonly optionPresets = computed(() => this.modules().flatMap((m) => m.optionPresets));
 
   protected readonly errors = signal<Record<string, string>>({});
   protected readonly saving = signal(false);
@@ -159,7 +205,8 @@ export class ProductFormPage {
 
   protected addOption(): void {
     if (this.options().length >= 3) return;
-    const suggestions = ['Talla', 'Color', 'Material'];
+    const presets = this.optionPresets().map((p) => p.name);
+    const suggestions = presets.length ? presets : GENERIC_OPTIONS;
     const used = new Set(this.options().map((o) => o.name.toLowerCase()));
     const name = suggestions.find((s) => !used.has(s.toLowerCase())) ?? '';
     this.options.update((list) => [...list, { name, values: [], pending: '' }]);
@@ -204,6 +251,31 @@ export class ProductFormPage {
     }
   }
 
+  /** Valores habituales de una opción que aún no se han añadido (de los módulos). */
+  protected suggestedValues(option: OptionDraft): string[] {
+    const name = option.name.trim().toLowerCase();
+    const preset = this.optionPresets().find((p) => p.name.toLowerCase() === name);
+    if (!preset) return [];
+    const used = new Set(option.values.map((v) => v.toLowerCase()));
+    return preset.values.filter((v) => !used.has(v.toLowerCase()));
+  }
+
+  protected addSuggested(index: number, value: string): void {
+    this.addValue(index, value);
+  }
+
+  protected draftOf(module: string): ModuleDraft | undefined {
+    return this.moduleDrafts()[module as StoreModule];
+  }
+
+  protected errorsOf(module: string): Record<string, string> {
+    return this.moduleErrors()[module as StoreModule] ?? {};
+  }
+
+  protected setModuleDraft(module: string, draft: ModuleDraft): void {
+    this.moduleDrafts.update((all) => ({ ...all, [module]: draft }));
+  }
+
   protected removeValue(index: number, valueIndex: number): void {
     const option = this.options()[index];
     this.patchOption(index, { values: option.values.filter((_, i) => i !== valueIndex) });
@@ -227,7 +299,7 @@ export class ProductFormPage {
     const input = this.buildInput();
     const parsed = productInputSchema.safeParse(input);
     if (!parsed.success) {
-      this.showErrors(issuesToFields(parsed.error.issues, 1));
+      this.showErrors(formKeys(issuesToFields(parsed.error.issues)));
       return;
     }
     if (this.tooManyVariants()) {
@@ -248,7 +320,7 @@ export class ProductFormPage {
         await this.router.navigate(['/tienda', store.id, 'productos', saved.id], { replaceUrl: true });
       }
     } catch (error) {
-      const fields = apiFields(error, 1);
+      const fields = formKeys(apiFields(error));
       if (Object.keys(fields).length) this.showErrors(fields);
       else this.message.set({ kind: 'error', text: apiMessage(error, 'No se pudo guardar el producto. Inténtalo de nuevo.') });
     } finally {
@@ -258,7 +330,8 @@ export class ProductFormPage {
 
   /** Marca cada error junto a su campo; los de campos sin hueco propio van al aviso general. */
   private showErrors(fields: Record<string, string>): void {
-    const { form, ...shown } = formErrors(fields, PRODUCT_FIELDS);
+    const moduleFields = this.modules().flatMap((m) => m.fields.map((f) => `modules.${m.id}.${f.key}`));
+    const { form, ...shown } = formErrors(fields, [...PRODUCT_FIELDS, ...moduleFields]);
     this.errors.set(shown);
     const marked = Object.keys(shown).length > 0;
     const text = form ? (marked ? `${form}. Revisa también los campos marcados.` : `${form}.`) : 'Revisa los campos marcados.';
@@ -298,6 +371,7 @@ export class ProductFormPage {
     this.api.settings(storeId).then((s) => this.prefix.set(s.productCodePrefix), () => undefined);
     this.api.exchangeRate().then((r) => this.rate.set(r), () => undefined);
     this.categoriesApi.list(storeId).then((c) => this.categories.set(c), () => this.categories.set([]));
+    void this.moduleReferences.load(storeId, this.modules()).then((r) => this.references.set(r));
     if (!productId) {
       this.reset();
       return;
@@ -324,6 +398,9 @@ export class ProductFormPage {
     this.hasVariants.set(false);
     this.options.set([]);
     this.variantData.set({});
+    this.moduleDrafts.set(
+      Object.fromEntries(this.modules().map((m) => [m.id, moduleDraft(m, emptyModuleData(m))])),
+    );
     this.errors.set({});
   }
 
@@ -356,6 +433,11 @@ export class ProductFormPage {
         ]),
       ),
     );
+    this.moduleDrafts.set(
+      Object.fromEntries(
+        this.modules().map((m) => [m.id, moduleDraft(m, p.modules[m.id as StoreModule])]),
+      ),
+    );
   }
 
   private buildInput() {
@@ -384,6 +466,12 @@ export class ProductFormPage {
             };
           })
         : [],
+      modules: Object.fromEntries(
+        this.modules().map((m) => [
+          m.id,
+          moduleInput(m, this.moduleDrafts()[m.id as StoreModule] ?? moduleDraft(m, emptyModuleData(m))),
+        ]),
+      ),
     };
   }
 

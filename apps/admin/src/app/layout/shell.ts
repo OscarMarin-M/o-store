@@ -42,7 +42,9 @@ export class Shell {
     if (!store) return [];
     const role = this.auth.roleIn(store.id);
     return STORE_SECTIONS.filter(
-      (s) => role === 'super_admin' || (role !== null && s.roles.includes(role)),
+      (s) =>
+        (!s.module || store.modules.includes(s.module)) &&
+        (role === 'super_admin' || (role !== null && s.roles.includes(role))),
     );
   });
 
