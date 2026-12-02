@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import {
+  APPAREL_MODULE,
   DELIVERY_TYPE_LABELS,
   FINAL_STATUSES,
   ORDER_STATUS_LABELS,
@@ -84,6 +85,11 @@ export class OrderDetailPage {
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
   protected readonly when = formatDateTime;
   protected readonly orderNumber = formatOrderNumber;
+  /** front → Frente (zonas de estampado del módulo de ropa). */
+  protected readonly areaLabel = (area: string) => {
+    const field = APPAREL_MODULE.fields.find((f) => f.key === 'printAreas');
+    return (field && 'options' in field ? field.options.find((o) => o.value === area)?.label : null) ?? area;
+  };
 
   protected readonly order = signal<OrderDto | null>(null);
   protected readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');

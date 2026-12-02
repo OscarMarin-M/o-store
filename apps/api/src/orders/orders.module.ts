@@ -5,6 +5,7 @@ import { CustomersController } from '../customers/customers.controller';
 import { CustomersService } from '../customers/customers.service';
 import { DeliveryController } from '../delivery/delivery.controller';
 import { DeliveryService } from '../delivery/delivery.service';
+import { DesignFilesService } from './design-files.service';
 import { OrdersExpiryJob } from './orders-expiry.job';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
@@ -14,6 +15,6 @@ import { PublicOrdersController } from './public-orders.controller';
 @Module({
   imports: [AuthModule, CatalogModule],
   controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController],
-  providers: [OrdersService, CustomersService, DeliveryService, OrdersExpiryJob],
+  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob],
 })
 export class OrdersModule {}

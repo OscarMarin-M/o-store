@@ -222,6 +222,38 @@ p {
   }
 }
 
+// Diseños del cliente: miniatura y zona; el enlace abre el archivo (URL temporal).
+.designs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+  margin-top: var(--os-space-2);
+
+  a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    text-decoration: none;
+  }
+
+  img,
+  .mat-icon.material-symbols-outlined {
+    width: 56px;
+    height: 56px;
+    padding: 4px;
+    border: 1px dashed var(--os-color-line);
+    border-radius: var(--os-radius-field);
+    object-fit: contain;
+    background: var(--os-color-bg);
+    font-size: 32px;
+    line-height: 48px;
+    text-align: center;
+  }
+}
+
 .line-note {
   margin-top: 2px;
   padding-left: var(--os-space-2);

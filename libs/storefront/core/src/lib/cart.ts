@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { OrderItemInput } from '@o-stores/contracts';
+import type { DesignFile, OrderItemInput } from '@o-stores/contracts';
 import { StoreContext } from './store-context';
 
 export interface CartLine {
@@ -16,6 +16,8 @@ export interface CartLine {
   coverUrl: string | null;
   quantity: number;
   notes: string | null;
+  /** Diseños subidos para esta línea (productos personalizables). */
+  designs?: DesignFile[];
 }
 
 export const MAX_LINE_QUANTITY = 20;
@@ -31,6 +33,7 @@ export class Cart {
   private readonly context = inject(StoreContext);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private loadedFor: string | null = null;
+  private unique = 0;
 
   readonly lines = signal<CartLine[]>([]);
   /** El panel lateral del carrito. */
@@ -66,7 +69,10 @@ export class Cart {
   }
 
   add(line: Omit<CartLine, 'key' | 'quantity'>, quantity = 1): void {
-    const key = lineKey(line.productId, line.variantId);
+    // Con diseño propio, cada pedido es distinto aunque sea la misma prenda: línea aparte.
+    const key = line.designs?.length
+      ? `${lineKey(line.productId, line.variantId)}/${Date.now().toString(36)}-${++this.unique}`
+      : lineKey(line.productId, line.variantId);
     this.lines.update((lines) => {
       const existing = lines.find((l) => l.key === key);
       if (existing) {
@@ -101,6 +107,7 @@ export class Cart {
       variantId: l.variantId,
       quantity: l.quantity,
       notes: l.notes,
+      designs: l.designs ?? [],
     }));
   }
 

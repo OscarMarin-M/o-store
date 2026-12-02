@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { documentSchema, emailSchema, optionalText, phoneSchema } from './customers';
+import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
 
 // ---- Estados ----
@@ -101,6 +102,33 @@ const money = z
   .max(9_999_999.99)
   .multipleOf(0.01, 'Máximo dos decimales');
 
+// ---- Diseños del cliente (productos personalizables) ----
+
+export const designUploadSchema = z.strictObject({
+  extension: z.enum(Object.keys(DESIGN_TYPES) as [DesignExtension, ...DesignExtension[]], {
+    error: 'Sube una imagen PNG, JPG o WEBP, o un PDF',
+  }),
+});
+export type DesignUploadInput = z.infer<typeof designUploadSchema>;
+
+export const designFileSchema = z.strictObject({
+  /** Zona de estampado (front, back…) o null si el producto no las define. */
+  area: z.string().trim().max(30).nullable().default(null),
+  path: z.string().max(200),
+  /** Nombre original, para reconocerlo. */
+  name: z.string().trim().min(1).max(120),
+});
+export type DesignFile = z.infer<typeof designFileSchema>;
+
+/** Un diseño en una respuesta: con URL firmada temporal para verlo o descargarlo. */
+export interface DesignFileDto {
+  area: string | null;
+  name: string;
+  url: string | null;
+  /** Para mostrar miniatura (imágenes) o un icono (PDF). */
+  isImage: boolean;
+}
+
 export const orderItemInputSchema = z.strictObject({
   productId: z.uuid(),
   /** Obligatoria si el producto tiene variantes. */
@@ -112,6 +140,8 @@ export const orderItemInputSchema = z.strictObject({
     .max(999, 'Máximo 999'),
   /** Indicaciones de esta línea: diseño, nombre y número en la espalda… */
   notes: optionalText(500),
+  /** Archivos de diseño subidos por el cliente. */
+  designs: z.array(designFileSchema).max(DESIGN_MAX_FILES, `Máximo ${DESIGN_MAX_FILES} diseños por producto`).default([]),
 });
 export type OrderItemInput = z.infer<typeof orderItemInputSchema>;
 
@@ -256,6 +286,7 @@ export interface OrderItemDto {
   /** Descontó stock (los productos bajo pedido no). */
   stockTracked: boolean;
   notes: string | null;
+  designs: DesignFileDto[];
   coverUrl: string | null;
 }
 
@@ -354,6 +385,7 @@ export interface PublicOrderDto {
     unitPrice: number;
     lineTotal: number;
     notes: string | null;
+    designs: DesignFileDto[];
     coverUrl: string | null;
   }[];
   subtotal: number;

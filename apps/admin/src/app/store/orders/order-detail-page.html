@@ -148,6 +148,16 @@
                           @if (item.notes) {
                             <span class="line-note">{{ item.notes }}</span>
                           }
+                          @if (item.designs.length) {
+                            <span class="designs">
+                              @for (d of item.designs; track $index) {
+                                <a [href]="d.url" target="_blank" rel="noopener" [attr.title]="'Descargar ' + d.name" [attr.aria-label]="'Diseño ' + (d.area ? areaLabel(d.area) + ': ' : '') + d.name + ', abrir'">
+                                  @if (d.isImage && d.url) { <img [src]="d.url" alt="" /> } @else { <mat-icon aria-hidden="true">picture_as_pdf</mat-icon> }
+                                  <span>{{ d.area ? areaLabel(d.area) : 'Diseño' }}</span>
+                                </a>
+                              }
+                            </span>
+                          }
                         </td>
                         <td class="os-num" data-label="Precio">
                           {{ money(item.unitPrice) }}

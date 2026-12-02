@@ -40,6 +40,15 @@
                 <span class="l-name">
                   {{ item.name }}@if (item.variantLabel) {<span class="sp-muted">, {{ item.variantLabel }}</span>}
                   @if (item.notes) { <span class="sp-muted l-note">{{ item.notes }}</span> }
+                  @if (item.designs.length) {
+                    <span class="designs">
+                      @for (d of item.designs; track $index) {
+                        <a [href]="d.url" target="_blank" rel="noopener" [attr.aria-label]="'Ver tu diseño ' + d.name">
+                          @if (d.isImage && d.url) { <img [src]="d.url" alt="" /> } @else { PDF }
+                        </a>
+                      }
+                    </span>
+                  }
                 </span>
                 <span class="sp-muted">× {{ item.quantity }}</span>
                 <span class="sp-price">{{ money(item.lineTotal) }}</span>

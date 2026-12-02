@@ -127,6 +127,11 @@
   }
 }
 
+.l-design {
+  display: block;
+  font-size: var(--sp-text-sm);
+}
+
 .l-error {
   grid-column: 2 / -1;
 }

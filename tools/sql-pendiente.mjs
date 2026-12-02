@@ -1,7 +1,7 @@
 // Junta migraciones de tienda en db/sql-editor/pendiente.sql para ejecutarlas de
 // una vez en el SQL Editor de Supabase (alternativa a `npx nx run api:migrate`).
 //
-//   node tools/sql-pendiente.mjs <esquema>:<base|módulo>:<archivo> ...
+//   node tools/sql-pendiente.mjs <esquema>:<base|módulo>:<archivo> ... platform:<archivo> ...
 //   node tools/sql-pendiente.mjs tenant_poleras:apparel:0001_apparel.sql tenant_tcg:base:0004_orders.sql
 //
 // Cada migración se aplica con search_path al esquema de la tienda y queda en
@@ -30,6 +30,29 @@ const out = [
 ];
 
 for (const item of items) {
+  // Migración de platform: platform:<archivo>, registrada en platform.schema_migrations.
+  if (item.startsWith('platform:')) {
+    const name = item.slice('platform:'.length);
+    const key = `platform/${name}`;
+    const sql = readFileSync(join(root, 'db', 'migrations', 'platform', name), 'utf8').trim();
+    out.push(
+      `-- ==== platform: ${key} ====`,
+      'do $bloque$',
+      'begin',
+      `  if not exists (select 1 from platform.schema_migrations where name = '${key}') then`,
+      "    perform set_config('search_path', 'platform', true);",
+      '    execute $migracion$',
+      sql,
+      '    $migracion$;',
+      `    insert into platform.schema_migrations (name) values ('${key}');`,
+      `    raise notice 'Aplicada ${key}';`,
+      '  end if;',
+      'end',
+      '$bloque$;',
+      '',
+    );
+    continue;
+  }
   const [schema, scope, name] = item.split(':');
   if (!/^tenant_[a-z0-9_]+$/.test(schema ?? '') || !scope || !name) {
     console.error(`No entiendo «${item}»; usa <esquema>:<base|módulo>:<archivo>`);

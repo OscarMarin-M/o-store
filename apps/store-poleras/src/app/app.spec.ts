@@ -63,7 +63,15 @@ describe('carrito', () => {
 
   it('las líneas salen como las pide la API', () => {
     cart.add(line('a', 'M', 100), 2);
-    expect(cart.items()).toEqual([{ productId: 'a', variantId: 'M', quantity: 2, notes: null }]);
+    expect(cart.items()).toEqual([{ productId: 'a', variantId: 'M', quantity: 2, notes: null, designs: [] }]);
+  });
+
+  it('una prenda con diseño propio va en su propia línea', () => {
+    const design = { area: 'front', path: 'tienda-1/designs/a.png', name: 'logo.png' };
+    cart.add({ ...line('a', 'M', 150), designs: [design] });
+    cart.add({ ...line('a', 'M', 150), designs: [{ ...design, path: 'tienda-1/designs/b.png' }] });
+    expect(cart.lines()).toHaveLength(2);
+    expect(cart.items()[0].designs).toEqual([design]);
   });
 });
 
