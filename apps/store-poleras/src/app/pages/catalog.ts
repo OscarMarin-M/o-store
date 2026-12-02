@@ -131,8 +131,14 @@ const SORTS: { value: StorefrontSort; label: string }[] = [
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(220px, 44vw), 1fr));
-      gap: var(--sp-space-5) var(--sp-space-4);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-space-5) var(--sp-space-3);
+    }
+    @media (min-width: 640px) {
+      .grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: var(--sp-space-5) var(--sp-space-4);
+      }
     }
     .more {
       display: flex;

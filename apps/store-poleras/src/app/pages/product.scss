@@ -256,6 +256,25 @@ h1 {
   font-weight: 600;
 }
 
+// Recordatorio breve: cómo se recibe y cómo se paga.
+.assure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-2);
+  margin: var(--sp-space-2) 0 0;
+  padding: var(--sp-space-3) 0 0;
+  border-top: 1px dashed var(--sp-seam);
+  list-style: none;
+  color: var(--sp-heather);
+  font-size: var(--sp-text-sm);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-space-2);
+  }
+}
+
 // ---- Detalles ----
 
 .details {

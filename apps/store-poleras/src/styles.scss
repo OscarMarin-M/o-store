@@ -239,6 +239,39 @@ textarea.sp-input {
   resize: vertical;
 }
 
+// ---- Transiciones entre páginas (View Transitions del router) ----
+// La página nueva entra como la pasada de una racleta de serigrafía: de
+// izquierda a derecha; la anterior se aparta apenas. La foto de un producto
+// viaja de su tarjeta a la ficha (view-transition-name foto-<id>).
+::view-transition-old(root) {
+  animation: 200ms ease-in both page-out;
+}
+
+::view-transition-new(root) {
+  animation: 460ms cubic-bezier(0.65, 0, 0.35, 1) both squeegee;
+}
+
+::view-transition-group(*) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes squeegee {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource } from '
 import { RouterLink } from '@angular/router';
 import { CatalogApi, formatBs } from '@o-stores/storefront-core';
 import { SpProductCard } from '../ui/product-card';
+import { SpValueBand } from '../ui/value-band';
 
 @Component({
   selector: 'sp-home',
-  imports: [RouterLink, SpProductCard],
+  imports: [RouterLink, SpProductCard, SpValueBand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let latest = news.value()?.items ?? [];
@@ -31,6 +32,10 @@ import { SpProductCard } from '../ui/product-card';
       }
     </section>
 
+    <section class="sp-page values" aria-label="Por qué comprar aquí">
+      <sp-value-band />
+    </section>
+
     @if (latest.length) {
       <section class="sp-page news" aria-labelledby="news-title">
         <div class="head">
@@ -46,6 +51,16 @@ import { SpProductCard } from '../ui/product-card';
     } @else if (news.status() === 'resolved') {
       <p class="sp-page sp-muted">Pronto habrá diseños nuevos por aquí.</p>
     }
+
+    <section class="sp-page how" aria-labelledby="how-title">
+      <h2 id="how-title">Cómo comprar</h2>
+      <ol>
+        <li><span class="n">1</span><strong>Elige diseño y talla.</strong> La guía de medidas está en cada prenda.</li>
+        <li><span class="n">2</span><strong>Haz tu pedido.</strong> Sin crear cuenta: solo tu nombre y tu celular.</li>
+        <li><span class="n">3</span><strong>Paga con QR.</strong> Te escribimos por WhatsApp para confirmar y te enviamos el QR.</li>
+        <li><span class="n">4</span><strong>Recíbelo.</strong> Recógelo en La Paz o en la terminal de tu ciudad.</li>
+      </ol>
+    </section>
   `,
   styles: `
     .hero {
@@ -83,6 +98,8 @@ import { SpProductCard } from '../ui/product-card';
     }
     .feature {
       display: block;
+      width: min(100%, 560px);
+      justify-self: center;
       text-decoration: none;
       // El único momento de entrada: la prenda se asienta al cargar.
       animation: settle 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -106,6 +123,9 @@ import { SpProductCard } from '../ui/product-card';
       margin-top: var(--sp-space-2);
       font-size: var(--sp-text-lg);
     }
+    .values {
+      margin-bottom: var(--sp-space-7);
+    }
     .news .head {
       display: flex;
       align-items: baseline;
@@ -117,8 +137,56 @@ import { SpProductCard } from '../ui/product-card';
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(220px, 44vw), 1fr));
-      gap: var(--sp-space-5) var(--sp-space-4);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-space-5) var(--sp-space-3);
+    }
+    @media (min-width: 640px) {
+      .grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: var(--sp-space-5) var(--sp-space-4);
+      }
+    }
+    @media (max-width: 760px) {
+      .feature {
+        width: min(100%, 320px);
+      }
+    }
+    .how {
+      margin-top: var(--sp-space-7);
+    }
+    .how h2 {
+      margin-bottom: var(--sp-space-4);
+    }
+    .how ol {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--sp-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: none;
+    }
+    .how li {
+      color: var(--sp-heather);
+      line-height: 1.5;
+    }
+    .how strong {
+      display: block;
+      color: var(--sp-cotton);
+      font-size: var(--sp-text-lg);
+      font-stretch: var(--sp-condensed);
+    }
+    .how .n {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      margin-bottom: var(--sp-space-2);
+      border: 1px solid var(--sf-store-color);
+      border-radius: 3px;
+      color: var(--sp-cotton);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
   `,
 })

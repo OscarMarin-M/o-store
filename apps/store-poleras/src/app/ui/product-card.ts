@@ -47,6 +47,12 @@ import { formatBs } from '@o-stores/storefront-core';
       width: 100%;
       height: 100%;
       object-fit: cover;
+      transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @media (hover: hover) {
+      .card:hover img {
+        transform: scale(1.04);
+      }
     }
     .hover {
       position: absolute;

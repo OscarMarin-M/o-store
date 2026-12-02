@@ -9,9 +9,15 @@ import {
   withComponentInputBinding,
   withInMemoryScrolling,
   withViewTransitions,
+  type ActivatedRouteSnapshot,
 } from '@angular/router';
 import { provideStorefront } from '@o-stores/storefront-core';
 import { appRoutes } from './app.routes';
+
+function deepest(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+  while (route.firstChild) route = route.firstChild;
+  return route;
+}
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -22,7 +28,16 @@ export const appConfig: ApplicationConfig = {
       appRoutes,
       withComponentInputBinding(),
       // La foto viaja de la tarjeta a la ficha (view-transition-name en ambas).
-      withViewTransitions(),
+      // Filtrar u ordenar (misma página, otros parámetros) no hace transición.
+      withViewTransitions({
+        onViewTransitionCreated: ({ transition, from, to }) => {
+          const a = deepest(from);
+          const b = deepest(to);
+          if (a.routeConfig === b.routeConfig && JSON.stringify(a.params) === JSON.stringify(b.params)) {
+            transition.skipTransition();
+          }
+        },
+      }),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
     // En desarrollo, http://localhost:4300 muestra la tienda poleras (su subdominio).
