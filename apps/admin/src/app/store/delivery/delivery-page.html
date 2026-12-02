@@ -1,0 +1,100 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Entregas</h1>
+    @if (canEdit()) {
+      <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'entregas', 'nueva']">
+        <mat-icon>add</mat-icon>
+        Nueva forma de entrega
+      </a>
+    }
+  </header>
+
+  @if (toDeliver(); as count) {
+    <a class="os-panel pending" [routerLink]="['/tienda', store.id, 'pedidos']" [queryParams]="{ vista: 'to_deliver' }">
+      <mat-icon aria-hidden="true">local_shipping</mat-icon>
+      <span><strong>{{ count }} {{ count === 1 ? 'pedido listo' : 'pedidos listos' }}</strong> para recoger o en camino, sin entregar.</span>
+      <span class="go">Ver pedidos</span>
+    </a>
+  }
+
+  @if (message(); as m) {
+    <os-notice class="message" kind="error">{{ m }}</os-notice>
+  }
+
+  <h2 class="section-title">Formas de entrega</h2>
+  <p class="os-muted intro">
+    Lo que eligen tus clientes al comprar, en este orden. El costo de envío se calcula con la zona y el envío gratis
+    que pongas aquí.
+  </p>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando formas de entrega…</p>
+    }
+    @case ('error') {
+      <button mat-button type="button" (click)="load(store.id)"><mat-icon>refresh</mat-icon>Reintentar</button>
+    }
+    @default {
+      @if (methods().length) {
+        <div class="os-panel os-table-wrap">
+          <table class="os-table">
+            <thead>
+              <tr>
+                <th scope="col">Forma</th>
+                <th scope="col">Costo</th>
+                <th scope="col">Envío gratis</th>
+                <th scope="col">Visible</th>
+                @if (canEdit()) {
+                  <th scope="col"><span class="visually-hidden">Orden</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of methods(); track m.id; let i = $index, first = $first, last = $last) {
+                <tr [class.inactive]="!m.active">
+                  <td class="os-cell-main">
+                    @if (canEdit()) {
+                      <a class="name" [routerLink]="['/tienda', store.id, 'entregas', m.id]">{{ m.name }}</a>
+                    } @else {
+                      <strong>{{ m.name }}</strong>
+                    }
+                    <span class="os-muted">
+                      {{ m.type === 'pickup' ? 'Recojo: ' + m.pickupAddress : m.asksCity ? 'Envío, pide la ciudad' : 'Envío' }}
+                    </span>
+                  </td>
+                  <td data-label="Costo">{{ summary(m) }}</td>
+                  <td data-label="Gratis desde">{{ m.freeFrom ? 'Desde ' + money(m.freeFrom) : m.type === 'pickup' ? '' : 'No' }}</td>
+                  <td data-label="Visible">
+                    <mat-slide-toggle
+                      [checked]="m.active"
+                      [disabled]="!canEdit() || busy()"
+                      (change)="setActive(m, $event.checked)"
+                      [aria-label]="'Mostrar ' + m.name + ' en la tienda'"
+                    />
+                  </td>
+                  @if (canEdit()) {
+                    <td class="order">
+                      <button type="button" class="os-icon-button" [disabled]="first || busy()" (click)="move(i, -1)" [attr.aria-label]="'Subir ' + m.name" title="Subir">
+                        <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                      </button>
+                      <button type="button" class="os-icon-button" [disabled]="last || busy()" (click)="move(i, 1)" [attr.aria-label]="'Bajar ' + m.name" title="Bajar">
+                        <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <os-empty icon="local_shipping" heading="Aún no hay formas de entrega">
+          Sin ellas, la tienda online no puede recibir pedidos. Empieza por el recojo en tu local y un envío en tu ciudad.
+          @if (canEdit()) {
+            <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'entregas', 'nueva']"><mat-icon>add</mat-icon>Crear la primera</a>
+          }
+        </os-empty>
+      }
+    }
+  }
+}

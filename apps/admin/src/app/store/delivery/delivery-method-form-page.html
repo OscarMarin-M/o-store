@@ -1,0 +1,130 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'entregas']">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Volver a entregas
+  </a>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos esta forma de entrega</h1>
+      <p class="os-muted">Puede que se haya borrado.</p>
+    }
+    @default {
+      <header class="os-page-header">
+        <h1>{{ method() ? method()!.name : 'Nueva forma de entrega' }}</h1>
+        <div class="actions">
+          @if (method()) {
+            <button mat-button type="button" (click)="remove()"><mat-icon>delete</mat-icon>Borrar</button>
+          }
+          <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+            <mat-icon>check</mat-icon>
+            {{ saving() ? 'Guardando…' : method() ? 'Guardar cambios' : 'Crear forma de entrega' }}
+          </button>
+        </div>
+      </header>
+
+      @if (message(); as m) {
+        <os-notice class="message" kind="error">{{ m }}</os-notice>
+      }
+
+      <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+        <os-form-section heading="Cómo se entrega" icon="local_shipping">
+          <fieldset class="os-fieldset">
+            <legend class="visually-hidden">Tipo</legend>
+            <div class="os-choices">
+              <label class="os-choice">
+                <input type="radio" name="type" [checked]="type() === 'delivery'" (change)="setType('delivery')" />
+                <strong>Envío</strong>
+                <small>Lo llevas tú, un mensajero o una encomienda.</small>
+              </label>
+              <label class="os-choice">
+                <input type="radio" name="type" [checked]="type() === 'pickup'" (change)="setType('pickup')" />
+                <strong>Recojo</strong>
+                <small>El cliente pasa a buscarlo. Sin costo.</small>
+              </label>
+            </div>
+          </fieldset>
+          <os-field label="Nombre" hint="Lo que ve el cliente. Ej.: Envío en La Paz o Encomienda a todo el país" [error]="errors()['name']">
+            <input osControl maxlength="80" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+          </os-field>
+          <os-field label="Plazo o condiciones" optional hint="Ej.: Entrega en 24 a 48 horas hábiles" [error]="errors()['description']">
+            <input osControl maxlength="300" autocomplete="off" [value]="description()" (input)="description.set($any($event.target).value)" />
+          </os-field>
+          @if (type() === 'pickup') {
+            <os-field label="Dónde y cuándo se recoge" hint="Ej.: Av. 20 de Octubre 123, Sopocachi. Lunes a sábado de 10:00 a 19:00" [error]="errors()['pickupAddress']">
+              <textarea osControl rows="2" maxlength="300" [value]="pickupAddress()" (input)="pickupAddress.set($any($event.target).value)"></textarea>
+            </os-field>
+          } @else {
+            <label class="os-check">
+              <input type="checkbox" [checked]="asksCity()" (change)="asksCity.set($any($event.target).checked)" />
+              <strong>Pedir la ciudad de destino</strong>
+              <small>Para envíos por encomienda a otros departamentos.</small>
+            </label>
+          }
+          <label class="os-check">
+            <input type="checkbox" [checked]="active()" (change)="active.set($any($event.target).checked)" />
+            <strong>Visible en la tienda</strong>
+            <small>Desactívala para pausarla sin borrarla.</small>
+          </label>
+        </os-form-section>
+
+        @if (type() === 'delivery') {
+          <os-form-section heading="Costo" icon="payments" description="Lo que paga el cliente por el envío, en bolivianos.">
+            <label class="os-check">
+              <input type="checkbox" [checked]="useZones()" (change)="toggleZones($any($event.target).checked)" />
+              <strong>Precio por zona</strong>
+              <small>Por ejemplo, más caro hasta El Alto que dentro de la Zona Sur. El cliente elige su zona.</small>
+            </label>
+            @if (!useZones()) {
+              <os-field label="Costo de envío" span="third" prefix="Bs" hint="0 = envío gratis" [error]="errors()['price']">
+                <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="price()" (input)="price.set($any($event.target).value)" />
+              </os-field>
+            } @else {
+              <div class="zones">
+                @for (zone of zones(); track $index; let i = $index) {
+                  <div class="zone" [class.invalid]="!!errors()['zones.' + i]">
+                    <input
+                      class="os-control"
+                      maxlength="60"
+                      autocomplete="off"
+                      placeholder="Ej.: Zona Sur"
+                      [attr.aria-label]="'Nombre de la zona ' + (i + 1)"
+                      [value]="zone.name"
+                      (input)="setZone(i, { name: $any($event.target).value })"
+                    />
+                    <span class="affix" aria-hidden="true">Bs</span>
+                    <input
+                      class="os-control num"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      placeholder="0,00"
+                      [attr.aria-label]="'Costo de envío a ' + (zone.name || 'la zona ' + (i + 1))"
+                      [value]="zone.price"
+                      (input)="setZone(i, { price: $any($event.target).value })"
+                    />
+                    <button type="button" class="os-icon-button" (click)="removeZone(i)" [attr.aria-label]="'Quitar ' + (zone.name || 'la zona ' + (i + 1))" title="Quitar zona">
+                      <mat-icon aria-hidden="true">delete</mat-icon>
+                    </button>
+                    @if (errors()['zones.' + i]; as e) {
+                      <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                    }
+                  </div>
+                }
+                @if (errors()['zones']; as e) {
+                  <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                }
+                <button mat-button type="button" class="add-zone" (click)="addZone()"><mat-icon>add</mat-icon>Añadir zona</button>
+              </div>
+            }
+            <os-field label="Envío gratis desde" span="third" prefix="Bs" optional hint="Si el subtotal llega a este monto. Ej.: 300" [error]="errors()['freeFrom']">
+              <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="freeFrom()" (input)="freeFrom.set($any($event.target).value)" />
+            </os-field>
+          </os-form-section>
+        }
+      </form>
+    }
+  }
+}

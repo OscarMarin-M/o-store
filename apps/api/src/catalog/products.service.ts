@@ -53,7 +53,7 @@ export class ProductsService {
     const { db } = await this.tenants.forStore(storeId);
     const row = await db
       .selectFrom('settings')
-      .select(['currency', 'productCodePrefix'])
+      .select(['currency', 'productCodePrefix', 'unpaidOrderHours'])
       .executeTakeFirstOrThrow();
     return row;
   }

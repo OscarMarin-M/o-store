@@ -271,6 +271,8 @@ export type ProductImageUploadInput = z.infer<typeof productImageUploadSchema>;
 
 export const updateStoreSettingsSchema = z.strictObject({
   currency: z.enum(CURRENCIES).optional(),
+  /** Horas que espera un pedido online sin pagar antes de cancelarse; null = no vence. */
+  unpaidOrderHours: z.number().int('Un número entero de horas').min(1, 'Al menos 1 hora').max(720, 'Máximo 720 horas (30 días)').nullable().optional(),
   productCodePrefix: z
     .string()
     .trim()
@@ -283,6 +285,7 @@ export type UpdateStoreSettingsInput = z.infer<typeof updateStoreSettingsSchema>
 export interface StoreSettingsDto {
   currency: Currency;
   productCodePrefix: string;
+  unpaidOrderHours: number | null;
 }
 
 export interface ProductVariantDto {
@@ -395,3 +398,4 @@ export * from './errors';
 export * from './modules';
 export * from './customers';
 export * from './orders';
+export * from './delivery';

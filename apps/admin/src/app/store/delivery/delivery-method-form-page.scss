@@ -1,0 +1,49 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.message {
+  margin-bottom: var(--os-space-4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-4);
+  max-width: 760px;
+}
+
+// Zonas: nombre y precio por fila, como una lista de precios.
+.zones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-2);
+  max-width: 520px;
+}
+
+.zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 110px auto;
+  align-items: center;
+  gap: var(--os-space-2);
+
+  .os-field-message {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  &.invalid .os-control {
+    border-color: var(--os-color-danger);
+  }
+}
+
+.affix {
+  color: var(--os-color-text-muted);
+  font-size: var(--os-text-sm);
+}
+
+.add-zone {
+  align-self: flex-start;
+}
