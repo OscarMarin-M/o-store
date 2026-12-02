@@ -68,6 +68,8 @@ Roles: `super_admin`, `store_owner`, `store_staff` (en `platform.memberships`) y
 - Oscar ejecuta él mismo en el SQL Editor los cambios de estructura (de `platform` y de las tiendas), todos juntos en un solo archivo: `db/sql-editor/pendiente.sql` (ignorado por git). Las migraciones de tienda se generan con `tools/sql-pendiente.mjs` (aplica con `search_path` y registra en `<esquema>.schema_migrations`); las de `platform` se añaden a mano con su registro en `platform.schema_migrations`. Ojo: una migración nueva de un módulo que la tienda ya tiene activo no se aplica sola; sin aplicarla, la API da "relation does not exist".
 - `PORT` en `.env` es el puerto de la API (3000, al que apunta el proxy del admin), no el de Postgres.
 - Secretos en `.env` (ignorado por git). Nunca escribir claves en archivos versionados.
+- Revisar interfaz sin navegador integrado: `playwright-core` (en el scratchpad, sin descargar navegadores) con el Edge del sistema (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`); capturas a 390 px y 1366 px, y comprobar desborde horizontal y errores de consola. En Git Bash, `MSYS_NO_PATHCONV=1` para pasar rutas que empiezan por `/`.
+- `curl` debe llevar `--limit-rate` (un hook lo exige: conexión compartida).
 
 ## Estado
 

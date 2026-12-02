@@ -27,7 +27,7 @@
             <h2>Qué pasa ahora</h2>
             <p>La tienda te escribirá por WhatsApp para confirmar tu pedido y enviarte el QR de pago.</p>
             @if (o.expiresAt) {
-              <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}. Si no se paga hasta entonces, el pedido se cancela solo.</p>
+              <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}; si no se paga hasta entonces, el pedido se cancela solo.</p>
             }
           </section>
         }
@@ -66,7 +66,7 @@
           @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
           @if (o.deliveryCarrier) { <p>Por {{ o.deliveryCarrier }}. El flete se paga al recoger.</p> }
           @if (o.deliveryAddress) { <p class="pre">{{ o.deliveryAddress }}</p> }
-          <p class="sp-muted small">Pedido hecho el {{ when(o.createdAt) }}.</p>
+          <p class="sp-muted small">Pedido hecho el {{ when(o.createdAt) }}</p>
         </section>
 
         <div class="keep">
