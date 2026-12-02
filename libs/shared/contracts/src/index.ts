@@ -399,3 +399,4 @@ export * from './modules';
 export * from './customers';
 export * from './orders';
 export * from './delivery';
+export * from './storefront';
