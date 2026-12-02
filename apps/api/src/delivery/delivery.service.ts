@@ -89,6 +89,7 @@ function values(input: DeliveryMethodInput) {
     price: pickup ? 0 : input.price,
     freeFrom: pickup ? null : input.freeFrom,
     asksCity: pickup ? false : input.asksCity,
+    asksCarrier: pickup ? false : input.asksCarrier,
     active: input.active,
   };
 }
@@ -154,6 +155,7 @@ export async function loadMethods(db: Db, id?: string, onlyActive = false): Prom
     price: Number(m.price),
     freeFrom: m.freeFrom === null ? null : Number(m.freeFrom),
     asksCity: m.asksCity,
+    asksCarrier: m.asksCarrier,
     active: m.active,
     position: m.position,
     zones: zones

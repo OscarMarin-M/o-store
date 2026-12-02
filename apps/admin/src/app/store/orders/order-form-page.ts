@@ -13,6 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
+  BOLIVIA_DEPARTMENTS,
   deliveryCost,
   formatOrderNumber,
   issuesToFields,
@@ -62,6 +63,7 @@ const SHOWN = [
   'deliveryMethodId',
   'deliveryZoneId',
   'deliveryCity',
+  'deliveryCarrier',
   'deliveryAddress',
   'deliveryCost',
   'discount',
@@ -137,6 +139,8 @@ export class OrderFormPage {
   protected readonly methodSummary = (m: DeliveryMethodDto) => priceSummary(m, this.money);
   protected readonly deliveryType = signal<DeliveryType>('pickup');
   protected readonly deliveryCity = signal('');
+  protected readonly deliveryCarrier = signal('');
+  protected readonly departments = BOLIVIA_DEPARTMENTS;
   protected readonly deliveryAddress = signal('');
   protected readonly deliveryCost = signal('');
   protected readonly discount = signal('');
@@ -311,6 +315,7 @@ export class OrderFormPage {
       deliveryMethodId: this.methodId(),
       deliveryZoneId: this.method()?.zones.length ? this.zoneId() : null,
       deliveryCity: this.deliveryType() === 'delivery' ? this.deliveryCity() : '',
+      deliveryCarrier: this.method()?.asksCarrier ? this.deliveryCarrier() : '',
       deliveryAddress: this.deliveryType() === 'delivery' ? this.deliveryAddress() : '',
       deliveryCost: this.deliveryAmount(),
       discount: this.amount(this.discount()),
@@ -443,6 +448,7 @@ export class OrderFormPage {
     this.methodId.set(o.deliveryMethodId);
     this.zoneId.set(this.method()?.zones.find((z) => z.name === o.deliveryZoneName)?.id ?? null);
     this.deliveryCity.set(o.deliveryCity ?? '');
+    this.deliveryCarrier.set(o.deliveryCarrier ?? '');
     this.deliveryAddress.set(o.deliveryAddress ?? '');
     this.deliveryCost.set(o.deliveryCost ? String(o.deliveryCost) : '');
     this.discount.set(o.discount ? String(o.discount) : '');

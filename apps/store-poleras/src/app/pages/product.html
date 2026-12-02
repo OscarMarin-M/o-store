@@ -1,0 +1,171 @@
+@switch (product.status()) {
+  @case ('error') {
+    <div class="sp-page missing">
+      <h1>Este producto ya no está</h1>
+      <p class="sp-muted">Puede que se haya agotado del todo o que el enlace esté incompleto.</p>
+      <a class="sp-button" routerLink="/productos">Ver el catálogo</a>
+    </div>
+  }
+  @default {
+    @if (p(); as p) {
+      <article class="sp-page product">
+        <div class="gallery">
+          <div class="main sp-proof">
+            @if (p.images.length) {
+              <img [src]="p.images[photo()]" [alt]="p.name" [style.view-transition-name]="photo() === 0 ? id(p) : null" fetchpriority="high" />
+            } @else {
+              <div class="no-photo" aria-hidden="true">{{ p.name.charAt(0) }}</div>
+            }
+          </div>
+          @if (p.images.length > 1) {
+            <div class="thumbs" role="group" aria-label="Fotos">
+              @for (img of p.images; track img; let i = $index) {
+                <button type="button" [attr.aria-pressed]="photo() === i" [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + p.images.length" (click)="photo.set(i)">
+                  <img [src]="img" alt="" loading="lazy" />
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="info">
+          @if (p.category; as c) {
+            <a class="crumb" [routerLink]="['/categoria', c.slug]">{{ c.parent ? c.parent.name + ' / ' : '' }}{{ c.name }}</a>
+          }
+          <h1>{{ p.name }}</h1>
+          <p class="price sp-price">{{ price() }}</p>
+          @if (p.currency === 'USD') {
+            <p class="sp-muted small">Precio en bolivianos al tipo de cambio del día.</p>
+          }
+
+          @for (opt of options(); track opt.name) {
+            <fieldset class="option">
+              <legend>
+                {{ opt.name }}@if (chosen()[opt.index]; as v) {<span class="sp-muted">: {{ v }}</span>}
+              </legend>
+              <div class="values" [class.sizes]="opt.size">
+                @for (val of opt.values; track val.value) {
+                  <button
+                    type="button"
+                    [class.label]="opt.size"
+                    [class.chip]="!opt.size"
+                    [attr.aria-pressed]="chosen()[opt.index] === val.value"
+                    [class.out]="!val.available"
+                    [attr.aria-label]="val.value + (val.available ? '' : ', agotado')"
+                    (click)="choose(opt.index, val.value)"
+                  >
+                    @if (val.swatch) {
+                      <span class="swatch" [style.background]="val.swatch" aria-hidden="true"></span>
+                    }
+                    {{ val.value }}
+                  </button>
+                }
+              </div>
+              @if (opt.size && p.sizeGuide) {
+                <button type="button" class="sp-link-button guide-link" (click)="openGuide()">
+                  <sp-icon name="ruler" /> ¿Qué talla soy? Ver medidas
+                </button>
+              }
+            </fieldset>
+          }
+
+          @if (customizable()) {
+            <div class="sp-field notes">
+              <label for="notes">Indicaciones del diseño <span class="sp-muted">(opcional)</span></label>
+              <textarea id="notes" class="sp-input" maxlength="500" rows="2" [value]="notes()" (input)="notes.set($any($event.target).value)"></textarea>
+              <span class="sp-hint">Ej.: nombre y número en la espalda. La tienda te confirma el diseño por WhatsApp.</span>
+            </div>
+          }
+
+          <div class="buy">
+            <div class="stepper" role="group" aria-label="Cantidad">
+              <button type="button" (click)="step(-1)" [disabled]="quantity() <= 1" aria-label="Una menos"><sp-icon name="minus" /></button>
+              <span aria-live="polite">{{ quantity() }}</span>
+              <button type="button" (click)="step(1)" [disabled]="quantity() >= max" aria-label="Una más"><sp-icon name="plus" /></button>
+            </div>
+            <button type="button" class="sp-button sp-button-buy add" [disabled]="!available() && !pending()" (click)="add()">
+              @if (!available() && !pending()) {
+                Agotado
+              } @else if (pending()) {
+                Elige {{ pending()!.toLowerCase() }}
+              } @else {
+                <sp-icon name="bag" /> Añadir al carrito
+              }
+            </button>
+          </div>
+          @if (missing() && pending()) {
+            <p class="warn" role="alert">Elige {{ pending()!.toLowerCase() }} para añadirlo.</p>
+          }
+          @if (fewLeft(); as n) {
+            <p class="few">{{ n === 1 ? 'Queda la última' : 'Quedan ' + n }}.</p>
+          }
+          @if (p.madeToOrder) {
+            <p class="sp-muted small">Se hace a pedido: lo estampamos cuando confirmas tu compra.</p>
+          }
+
+          <ul class="assure">
+            <li><sp-icon name="parcel" />Recojo en La Paz o encomienda a tu departamento.</li>
+            <li><sp-icon name="qr" />Pagas con QR cuando confirmamos tu pedido por WhatsApp.</li>
+          </ul>
+
+          @if (p.details.length) {
+            <dl class="details">
+              @for (d of p.details; track d.key) {
+                <div>
+                  <dt>{{ d.label }}</dt>
+                  <dd>{{ d.text }}</dd>
+                </div>
+              }
+            </dl>
+          }
+          @if (p.description) {
+            <p class="description">{{ p.description }}</p>
+          }
+          <p class="code sp-muted">Código {{ p.code }}</p>
+        </div>
+      </article>
+
+      @if (p.sizeGuide; as g) {
+        <!-- Clic en el fondo: atajo de ratón; con teclado se cierra con Escape (dialog nativo). -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <dialog #guide class="guide" aria-labelledby="guide-title" (click)="$event.target === guide && closeGuide()">
+          <div class="guide-inner">
+            <header>
+              <h2 id="guide-title">Medidas: {{ g.name }}</h2>
+              <button type="button" class="close" (click)="closeGuide()" aria-label="Cerrar las medidas"><sp-icon name="close" /></button>
+            </header>
+            <div class="table-wrap">
+              <table>
+                <caption class="visually-hidden">Medidas en centímetros por talla</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Talla</th>
+                    @for (m of g.measures; track m) {
+                      <th scope="col">{{ m }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of g.rows; track row.size) {
+                    <tr [class.current]="chosenSize() === row.size" [attr.aria-current]="chosenSize() === row.size ? 'true' : null">
+                      <th scope="row">{{ row.size }}</th>
+                      @for (v of row.values; track $index) {
+                        <td>{{ v === null ? '—' : v }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="sp-muted small">En centímetros, con la prenda extendida.</p>
+            @if (g.note) {
+              <p class="guide-note">{{ g.note }}</p>
+            }
+          </div>
+        </dialog>
+      }
+    } @else {
+      <p class="sp-page sp-muted loading">Cargando…</p>
+    }
+  }
+}

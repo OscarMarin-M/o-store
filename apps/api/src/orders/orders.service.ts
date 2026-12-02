@@ -69,6 +69,7 @@ interface ResolvedDelivery {
   deliveryMethodId: string | null;
   deliveryMethodName: string | null;
   deliveryZoneName: string | null;
+  deliveryCarrier: string | null;
   deliveryCostCents: number;
 }
 
@@ -678,6 +679,7 @@ export class OrdersService {
       deliveryMethodId: string | null;
       deliveryZoneId: string | null;
       deliveryCity: string | null;
+      deliveryCarrier?: string | null;
       deliveryAddress: string | null;
       deliveryType?: DeliveryType;
       deliveryCost?: number;
@@ -693,6 +695,7 @@ export class OrdersService {
         deliveryMethodId: null,
         deliveryMethodName: null,
         deliveryZoneName: null,
+        deliveryCarrier: type === 'delivery' ? (input.deliveryCarrier ?? null) : null,
         deliveryCostCents: type === 'delivery' ? cents(input.deliveryCost ?? 0) : 0,
       };
     }
@@ -706,7 +709,10 @@ export class OrdersService {
     }
     if (method.type === 'delivery') {
       if (method.asksCity && !input.deliveryCity) {
-        throw new BadRequestException(fieldError('deliveryCity', 'Escribe la ciudad de destino'));
+        throw new BadRequestException(fieldError('deliveryCity', 'Elige el departamento de destino'));
+      }
+      if (method.asksCarrier && !input.deliveryCarrier) {
+        throw new BadRequestException(fieldError('deliveryCarrier', 'Escribe la empresa de transporte que prefieres'));
       }
       if (!input.deliveryAddress) {
         throw new BadRequestException(fieldError('deliveryAddress', 'Escribe la dirección de entrega'));
@@ -719,6 +725,7 @@ export class OrdersService {
       deliveryMethodId: method.id,
       deliveryMethodName: method.name,
       deliveryZoneName: zone?.name ?? null,
+      deliveryCarrier: method.type === 'delivery' && method.asksCarrier ? (input.deliveryCarrier ?? null) : null,
       deliveryCostCents: costCents,
     };
   }
@@ -794,6 +801,7 @@ export class OrdersService {
       deliveryMethodName: o.deliveryMethodName,
       deliveryZoneName: o.deliveryZoneName,
       deliveryCity: o.deliveryCity,
+      deliveryCarrier: o.deliveryCarrier,
       deliveryAddress: o.deliveryAddress,
       deliveryCost: Number(o.deliveryCost),
       subtotal: Number(o.subtotal),
@@ -872,6 +880,7 @@ export class OrdersService {
       deliveryMethodName: o.deliveryMethodName,
       deliveryZoneName: o.deliveryZoneName,
       deliveryCity: o.deliveryCity,
+      deliveryCarrier: o.deliveryCarrier,
       deliveryAddress: o.deliveryAddress,
       items: items.map((i) => ({
         name: i.name,
@@ -904,5 +913,6 @@ function deliveryValues(d: ResolvedDelivery) {
     deliveryMethodId: d.deliveryMethodId,
     deliveryMethodName: d.deliveryMethodName,
     deliveryZoneName: d.deliveryZoneName,
+    deliveryCarrier: d.deliveryCarrier,
   };
 }

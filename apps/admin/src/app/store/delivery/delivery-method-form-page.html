@@ -59,9 +59,14 @@
             </os-field>
           } @else {
             <label class="os-check">
-              <input type="checkbox" [checked]="asksCity()" (change)="asksCity.set($any($event.target).checked)" />
-              <strong>Pedir la ciudad de destino</strong>
-              <small>Para envíos por encomienda a otros departamentos.</small>
+              <input type="checkbox" [checked]="asksCarrier()" (change)="toggleCarrier($any($event.target).checked)" />
+              <strong>Encomienda por empresa de transporte</strong>
+              <small>El cliente elige la empresa (Trans Copacabana, Bolívar…) y paga el flete al recoger en destino: por pagar. Tú cobras solo la comisión de envío.</small>
+            </label>
+            <label class="os-check">
+              <input type="checkbox" [checked]="asksCity()" [disabled]="asksCarrier()" (change)="asksCity.set($any($event.target).checked)" />
+              <strong>Pedir el departamento de destino</strong>
+              <small>El cliente lo elige de la lista de departamentos de Bolivia.</small>
             </label>
           }
           <label class="os-check">
@@ -72,14 +77,16 @@
         </os-form-section>
 
         @if (type() === 'delivery') {
-          <os-form-section heading="Costo" icon="payments" description="Lo que paga el cliente por el envío, en bolivianos.">
+          <os-form-section heading="Costo" icon="payments" [description]="asksCarrier() ? 'Tu comisión por llevar el pedido a la terminal, en bolivianos. El flete lo paga el cliente al recoger.' : 'Lo que paga el cliente por el envío, en bolivianos.'">
+            @if (!asksCarrier()) {
             <label class="os-check">
               <input type="checkbox" [checked]="useZones()" (change)="toggleZones($any($event.target).checked)" />
               <strong>Precio por zona</strong>
               <small>Por ejemplo, más caro hasta El Alto que dentro de la Zona Sur. El cliente elige su zona.</small>
             </label>
+            }
             @if (!useZones()) {
-              <os-field label="Costo de envío" span="third" prefix="Bs" hint="0 = envío gratis" [error]="errors()['price']">
+              <os-field [label]="asksCarrier() ? 'Comisión de envío' : 'Costo de envío'" span="third" prefix="Bs" hint="0 = envío gratis" [error]="errors()['price']">
                 <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="price()" (input)="price.set($any($event.target).value)" />
               </os-field>
             } @else {

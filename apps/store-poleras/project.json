@@ -1,0 +1,97 @@
+{
+  "name": "store-poleras",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "sp",
+  "sourceRoot": "apps/store-poleras/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/apps/store-poleras",
+        "browser": "apps/store-poleras/src/main.ts",
+        "tsConfig": "apps/store-poleras/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/store-poleras/public"
+          }
+        ],
+        "styles": [
+          "apps/store-poleras/src/styles.scss"
+        ],
+        "server": "apps/store-poleras/src/main.server.ts",
+        "ssr": {
+          "entry": "apps/store-poleras/src/server.ts"
+        },
+        "outputMode": "server"
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "8kb",
+              "maximumError": "12kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "configurations": {
+        "production": {
+          "buildTarget": "store-poleras:build:production"
+        },
+        "development": {
+          "buildTarget": "store-poleras:build:development"
+        }
+      },
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 4300,
+        "proxyConfig": "apps/store-poleras/proxy.conf.json",
+        "allowedHosts": [
+          ".localhost"
+        ]
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "store-poleras:build",
+        "staticFilePath": "dist/apps/store-poleras/browser",
+        "spa": true
+      }
+    }
+  }
+}

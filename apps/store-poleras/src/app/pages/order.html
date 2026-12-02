@@ -1,0 +1,82 @@
+<div class="sp-page order">
+  @switch (order.status()) {
+    @case ('error') {
+      <h1>No encontramos este pedido</h1>
+      <p class="sp-muted">Revisa que el enlace esté completo. Si lo perdiste, escribe a la tienda con tu nombre y celular.</p>
+      <a class="sp-button" routerLink="/productos">Volver a la tienda</a>
+    }
+    @default {
+      @if (order.value(); as o) {
+        <header>
+          <p class="sp-muted kicker">Pedido {{ number(o.number) }}</p>
+          <h1>{{ o.status === 'pending_payment' ? '¡Gracias, ' + o.customerName.split(' ')[0] + '!' : statusLabel[o.status] }}</h1>
+        </header>
+
+        @if (o.status === 'cancelled') {
+          <p class="notice">Este pedido se canceló. Si fue un error, vuelve a hacerlo desde la tienda.</p>
+        } @else {
+          <ol class="rail" aria-label="En qué va tu pedido">
+            @for (s of steps(); track s.label) {
+              <li [attr.data-state]="s.state" [attr.aria-current]="s.state === 'current' ? 'step' : null">{{ s.label }}</li>
+            }
+          </ol>
+        }
+
+        @if (o.status === 'pending_payment') {
+          <section class="next">
+            <h2>Qué pasa ahora</h2>
+            <p>La tienda te escribirá por WhatsApp para confirmar tu pedido y enviarte el QR de pago.</p>
+            @if (o.expiresAt) {
+              <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}. Si no se paga hasta entonces, el pedido se cancela solo.</p>
+            }
+          </section>
+        }
+
+        <section class="box">
+          <ul class="lines">
+            @for (item of o.items; track $index) {
+              <li>
+                @if (item.coverUrl) { <img [src]="item.coverUrl" alt="" /> } @else { <span class="ph" aria-hidden="true"></span> }
+                <span class="l-name">
+                  {{ item.name }}@if (item.variantLabel) {<span class="sp-muted">, {{ item.variantLabel }}</span>}
+                  @if (item.notes) { <span class="sp-muted l-note">{{ item.notes }}</span> }
+                </span>
+                <span class="sp-muted">× {{ item.quantity }}</span>
+                <span class="sp-price">{{ money(item.lineTotal) }}</span>
+              </li>
+            }
+          </ul>
+          <dl class="totals">
+            <dt>Productos</dt>
+            <dd class="sp-price">{{ money(o.subtotal) }}</dd>
+            @if (o.discount) {
+              <dt>Descuento</dt>
+              <dd class="sp-price">−{{ money(o.discount) }}</dd>
+            }
+            <dt>Envío</dt>
+            <dd class="sp-price">{{ o.deliveryCost ? money(o.deliveryCost) : 'Gratis' }}</dd>
+            <dt class="total">Total</dt>
+            <dd class="total sp-price">{{ money(o.total) }}</dd>
+          </dl>
+        </section>
+
+        <section class="box delivery">
+          <h2>{{ o.deliveryMethodName ?? (o.deliveryType === 'pickup' ? 'Recojo' : 'Envío') }}</h2>
+          @if (o.deliveryZoneName) { <p>Zona {{ o.deliveryZoneName }}</p> }
+          @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
+          @if (o.deliveryCarrier) { <p>Por {{ o.deliveryCarrier }}. El flete se paga al recoger.</p> }
+          @if (o.deliveryAddress) { <p class="pre">{{ o.deliveryAddress }}</p> }
+          <p class="sp-muted small">Pedido hecho el {{ when(o.createdAt) }}.</p>
+        </section>
+
+        <div class="keep">
+          <p>Guarda este enlace para ver cómo va tu pedido.</p>
+          <button type="button" class="sp-button" (click)="copyLink()">{{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}</button>
+          <a class="sp-link-button" routerLink="/productos">Seguir mirando la tienda</a>
+        </div>
+      } @else {
+        <p class="sp-muted">Cargando tu pedido…</p>
+      }
+    }
+  }
+</div>

@@ -57,6 +57,7 @@ export class DeliveryMethodFormPage {
   protected readonly price = signal('');
   protected readonly freeFrom = signal('');
   protected readonly asksCity = signal(false);
+  protected readonly asksCarrier = signal(false);
   protected readonly active = signal(true);
   protected readonly useZones = signal(false);
   protected readonly zones = signal<ZoneDraft[]>([]);
@@ -72,6 +73,15 @@ export class DeliveryMethodFormPage {
       const methodId = this.methodId();
       if (id) untracked(() => void this.load(id, methodId));
     });
+  }
+
+  /** Encomienda: pide departamento y empresa; el precio pasa a ser la comisión. */
+  protected toggleCarrier(on: boolean): void {
+    this.asksCarrier.set(on);
+    if (on) {
+      this.asksCity.set(true);
+      this.useZones.set(false);
+    }
   }
 
   protected setType(type: DeliveryType): void {
@@ -115,6 +125,7 @@ export class DeliveryMethodFormPage {
       price: delivery && !this.useZones() ? amount(this.price() || '0') : 0,
       freeFrom: delivery && this.freeFrom().trim() ? amount(this.freeFrom()) : null,
       asksCity: delivery && this.asksCity(),
+      asksCarrier: delivery && this.asksCarrier(),
       active: this.active(),
       zones: delivery && this.useZones() ? this.zones().map((z) => ({ id: z.id, name: z.name, price: amount(z.price) })) : [],
     });
@@ -194,6 +205,7 @@ export class DeliveryMethodFormPage {
       this.price.set(m.price ? String(m.price) : '');
       this.freeFrom.set(m.freeFrom ? String(m.freeFrom) : '');
       this.asksCity.set(m.asksCity);
+      this.asksCarrier.set(m.asksCarrier);
       this.active.set(m.active);
       this.useZones.set(m.zones.length > 0);
       this.zones.set(m.zones.map((z) => ({ id: z.id, name: z.name, price: String(z.price) })));

@@ -1,0 +1,178 @@
+<div class="sp-page checkout">
+  <h1>Pagar</h1>
+
+  @if (!cart.lines().length) {
+    <div class="empty">
+      <p>Tu carrito está vacío.</p>
+      <a class="sp-button" routerLink="/productos">Ver el catálogo</a>
+    </div>
+  } @else {
+    <form class="layout" (submit)="$event.preventDefault(); submit()" novalidate>
+      <div class="steps">
+        <!-- 1. Tus datos -->
+        <section class="step" aria-labelledby="s1">
+          <h2 id="s1"><span class="n" aria-hidden="true">1</span> Tus datos</h2>
+          <div class="sp-field">
+            <label for="name">Nombre y apellido</label>
+            <input id="name" class="sp-input" autocomplete="name" maxlength="120" [value]="contact().name" [attr.aria-invalid]="!!errors()['customerName']" (input)="setContact('name', $any($event.target).value)" />
+            @if (errors()['customerName']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+          </div>
+          <div class="sp-field">
+            <label for="phone">Celular</label>
+            <input id="phone" class="sp-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" [value]="contact().phone" [attr.aria-invalid]="!!errors()['customerPhone']" (input)="setContact('phone', $any($event.target).value)" />
+            <span class="sp-hint">Te escribimos por WhatsApp para confirmar el pedido y el pago.</span>
+            @if (errors()['customerPhone']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+          </div>
+          <div class="sp-field">
+            <label for="email">Correo <span class="sp-muted">(opcional)</span></label>
+            <input id="email" class="sp-input" type="email" autocomplete="email" maxlength="160" [value]="contact().email" [attr.aria-invalid]="!!errors()['customerEmail']" (input)="setContact('email', $any($event.target).value)" />
+            @if (errors()['customerEmail']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+          </div>
+        </section>
+
+        <!-- 2. Entrega -->
+        <section class="step" aria-labelledby="s2">
+          <h2 id="s2"><span class="n" aria-hidden="true">2</span> Entrega</h2>
+          @if (methods.value(); as list) {
+            @if (list.length) {
+              <fieldset class="methods">
+                <legend class="visually-hidden">Cómo lo recibes</legend>
+                @for (m of list; track m.id) {
+                  <label class="method" [class.checked]="methodId() === m.id">
+                    <input type="radio" name="method" [checked]="methodId() === m.id" (change)="pickMethod(m)" />
+                    <span class="m-name">{{ m.name }}</span>
+                    <span class="m-price sp-price">{{ methodPrice(m) }}</span>
+                    @if (m.description) { <span class="m-desc sp-muted">{{ m.description }}</span> }
+                    @if (m.type === 'pickup' && m.pickupAddress) { <span class="m-desc sp-muted">{{ m.pickupAddress }}</span> }
+                    @if (m.freeFrom && m.type === 'delivery' && cart.subtotal() < m.freeFrom) {
+                      <span class="m-desc sp-muted">Gratis desde {{ money(m.freeFrom) }}</span>
+                    }
+                  </label>
+                }
+              </fieldset>
+              @if (errors()['deliveryMethodId']; as e) { <p class="sp-error" role="alert">{{ e }}</p> }
+
+              @if (method(); as m) {
+                @if (m.zones.length) {
+                  <div class="sp-field">
+                    <label for="zone">Zona</label>
+                    <select id="zone" class="sp-input" [attr.aria-invalid]="!!errors()['deliveryZoneId']" (change)="zoneId.set($any($event.target).value || null); clear('deliveryZoneId')">
+                      <option value="" [selected]="!zoneId()">Elige tu zona</option>
+                      @for (z of m.zones; track z.id) {
+                        <option [value]="z.id" [selected]="zoneId() === z.id">{{ z.name }} ({{ money(z.price) }})</option>
+                      }
+                    </select>
+                    @if (errors()['deliveryZoneId']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+                  </div>
+                }
+                @if (m.type === 'delivery') {
+                  @if (m.asksCarrier) {
+                    <p class="carrier-note">
+                      Lo enviamos por la empresa de transporte que elijas. El flete lo pagas al recoger en la terminal
+                      (por pagar); aquí solo pagas {{ m.price ? 'la comisión de envío de ' + money(m.price) : 'tus productos' }}.
+                    </p>
+                  }
+                  <div class="pair">
+                    @if (m.asksCity) {
+                      <div class="sp-field">
+                        <label for="city">Departamento</label>
+                        <select id="city" class="sp-input" [attr.aria-invalid]="!!errors()['deliveryCity']" (change)="setContact('city', $any($event.target).value)">
+                          <option value="" [selected]="!contact().city">Elige el departamento</option>
+                          @for (d of departments; track d) {
+                            <option [value]="d" [selected]="contact().city === d">{{ d }}</option>
+                          }
+                        </select>
+                        @if (errors()['deliveryCity']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+                      </div>
+                    }
+                    @if (m.asksCarrier) {
+                      <div class="sp-field">
+                        <label for="carrier">Empresa de transporte</label>
+                        <input id="carrier" class="sp-input" maxlength="80" [value]="contact().carrier" [attr.aria-invalid]="!!errors()['deliveryCarrier']" (input)="setContact('carrier', $any($event.target).value)" />
+                        <span class="sp-hint">La que prefieras. Ej.: Trans Copacabana o Bolívar.</span>
+                        @if (errors()['deliveryCarrier']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+                      </div>
+                    }
+                  </div>
+                  <div class="sp-field">
+                    <label for="address">{{ m.asksCarrier ? 'Quién recoge' : 'Dirección' }}</label>
+                    <textarea id="address" class="sp-input" [attr.autocomplete]="m.asksCarrier ? 'off' : 'street-address'" maxlength="500" rows="2" [value]="contact().address" [attr.aria-invalid]="!!errors()['deliveryAddress']" (input)="setContact('address', $any($event.target).value)"></textarea>
+                    <span class="sp-hint">
+                      {{ m.asksCarrier ? 'Nombre completo y CI de quien recoge en la terminal. Ej.: Ana Pérez, CI 1234567.' : 'Calle, número, zona y una referencia. Ej.: Calle 21 de Calacoto 123, portón negro.' }}
+                    </span>
+                    @if (errors()['deliveryAddress']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+                  </div>
+                }
+              }
+            } @else {
+              <p class="sp-muted">La tienda aún no configuró cómo entrega sus pedidos. Escríbele para comprar.</p>
+            }
+          } @else {
+            <p class="sp-muted">Cargando formas de entrega…</p>
+          }
+        </section>
+
+        <!-- 3. Revisar -->
+        <section class="step" aria-labelledby="s3">
+          <h2 id="s3"><span class="n" aria-hidden="true">3</span> Revisar</h2>
+          <ul class="lines">
+            @for (line of cart.lines(); track line.key; let i = $index) {
+              <li>
+                @if (line.coverUrl) { <img [src]="line.coverUrl" alt="" /> } @else { <span class="ph" aria-hidden="true"></span> }
+                <span class="l-name">{{ line.name }}@if (line.variantLabel) {<span class="sp-muted">, {{ line.variantLabel }}</span>}</span>
+                <span class="l-qty sp-muted">× {{ line.quantity }}</span>
+                <span class="l-price sp-price">{{ money(line.priceBob * line.quantity) }}</span>
+                @if (lineError(i); as e) { <span class="sp-error l-error" role="alert">{{ e }}</span> }
+              </li>
+            }
+          </ul>
+          <button type="button" class="sp-link-button" (click)="cart.open.set(true)">Cambiar el carrito</button>
+
+          <label class="check">
+            <input type="checkbox" [checked]="wantsInvoice()" (change)="wantsInvoice.set($any($event.target).checked)" />
+            Necesito factura
+          </label>
+          @if (wantsInvoice()) {
+            <div class="pair">
+              <div class="sp-field">
+                <label for="doc">NIT o CI</label>
+                <input id="doc" class="sp-input" maxlength="20" [value]="billingDocument()" [attr.aria-invalid]="!!errors()['billingDocument']" (input)="billingDocument.set($any($event.target).value)" />
+                @if (errors()['billingDocument']; as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+              </div>
+              <div class="sp-field">
+                <label for="bname">Razón social</label>
+                <input id="bname" class="sp-input" maxlength="160" [value]="billingName()" (input)="billingName.set($any($event.target).value)" />
+              </div>
+            </div>
+          }
+          <div class="sp-field">
+            <label for="note">Nota para la tienda <span class="sp-muted">(opcional)</span></label>
+            <textarea id="note" class="sp-input" maxlength="1000" rows="2" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+          </div>
+        </section>
+      </div>
+
+      <aside class="summary" aria-label="Resumen del pedido">
+        <dl>
+          <dt>Productos</dt>
+          <dd class="sp-price">{{ money(cart.subtotal()) }}</dd>
+          <dt>Envío</dt>
+          <dd class="sp-price">{{ shipping() === null ? 'Elige la entrega' : shipping() === 0 ? 'Gratis' : money(shipping()!) }}</dd>
+          @if (method()?.asksCarrier) {
+            <dt class="sp-muted">Flete</dt>
+            <dd class="sp-muted">Por pagar al recoger</dd>
+          }
+          <dt class="total">Total</dt>
+          <dd class="total sp-price">{{ money(total()) }}</dd>
+        </dl>
+        @if (message(); as m) {
+          <p class="sp-error" role="alert">{{ m }}</p>
+        }
+        <button type="submit" class="sp-button sp-button-buy" [disabled]="sending()">
+          {{ sending() ? 'Enviando…' : 'Hacer pedido · ' + money(total()) }}
+        </button>
+        <p class="sp-muted small">Pagas con QR cuando la tienda confirma tu pedido. Hasta entonces no se cobra nada.</p>
+      </aside>
+    </form>
+  }
+</div>

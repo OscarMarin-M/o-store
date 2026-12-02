@@ -1,0 +1,65 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type {
+  CheckoutInput,
+  CheckoutResultDto,
+  CursorPage,
+  DeliveryMethodDto,
+  ProductCardDto,
+  PublicCategoryDto,
+  PublicOrderDto,
+  PublicProductDto,
+  StorefrontSort,
+} from '@o-stores/contracts';
+import { firstValueFrom } from 'rxjs';
+import { StoreContext } from './store-context';
+
+export interface CatalogQuery {
+  q?: string;
+  category?: string;
+  sort?: StorefrontSort;
+  cursor?: string;
+  limit?: number;
+  /** Filtros de módulo con su clave de API: { 'apparel.fit': 'unisex' }. */
+  filters?: Record<string, string>;
+}
+
+/** Lo que una tienda lee de la API pública. */
+@Injectable({ providedIn: 'root' })
+export class CatalogApi {
+  private readonly http = inject(HttpClient);
+  private readonly context = inject(StoreContext);
+
+  products(query: CatalogQuery = {}): Promise<CursorPage<ProductCardDto>> {
+    let params = new HttpParams();
+    const { filters, ...rest } = query;
+    for (const [key, value] of Object.entries({ ...rest, ...filters })) {
+      if (value !== undefined && value !== '') params = params.set(key, String(value));
+    }
+    return firstValueFrom(this.http.get<CursorPage<ProductCardDto>>(this.url('products'), { params }));
+  }
+
+  product(slug: string): Promise<PublicProductDto> {
+    return firstValueFrom(this.http.get<PublicProductDto>(this.url(`products/${encodeURIComponent(slug)}`)));
+  }
+
+  categories(): Promise<PublicCategoryDto[]> {
+    return firstValueFrom(this.http.get<PublicCategoryDto[]>(this.url('categories')));
+  }
+
+  deliveryMethods(): Promise<DeliveryMethodDto[]> {
+    return firstValueFrom(this.http.get<DeliveryMethodDto[]>(this.url('delivery-methods')));
+  }
+
+  checkout(input: CheckoutInput): Promise<CheckoutResultDto> {
+    return firstValueFrom(this.http.post<CheckoutResultDto>(this.url('checkout'), input));
+  }
+
+  order(token: string): Promise<PublicOrderDto> {
+    return firstValueFrom(this.http.get<PublicOrderDto>(this.url(`orders/${encodeURIComponent(token)}`)));
+  }
+
+  private url(path: string): string {
+    return `/api/public/stores/${this.context.id()}/${path}`;
+  }
+}
