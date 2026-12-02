@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { OS_UI } from '../../ui/ui';
+import { OsIdentitySection } from './identity-section';
 import type { LogoUploadInput } from '@o-stores/contracts';
 import { StoresService } from '../../core/stores.service';
 import { reservedColorIssue } from '@o-stores/contracts';
@@ -35,7 +36,7 @@ interface LogoUpload {
 
 @Component({
   selector: 'os-appearance-page',
-  imports: [MatButtonModule, OS_UI],
+  imports: [MatButtonModule, OS_UI, OsIdentitySection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './appearance-page.html',
   styleUrl: './appearance-page.scss',
