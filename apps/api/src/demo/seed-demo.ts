@@ -230,9 +230,14 @@ export async function seedDemo(app: INestApplicationContext, slug: string): Prom
 
   // Formas de entrega
   const delivery = app.get(DeliveryService);
-  const methods = await delivery.list(storeId);
-  for (const m of DELIVERY) {
-    if (!methods.some((x) => x.name === m.name)) await delivery.create(storeId, deliveryMethodInputSchema.parse(m));
+  try {
+    const methods = await delivery.list(storeId);
+    for (const m of DELIVERY) {
+      if (!methods.some((x) => x.name === m.name)) await delivery.create(storeId, deliveryMethodInputSchema.parse(m));
+    }
+  } catch (error) {
+    // Sin la migración de encomienda (0006) no se pueden crear; el resto sigue.
+    console.warn(`Formas de entrega sin crear (¿falta aplicar tenant/base/0006_carrier.sql?): ${String(error)}`);
   }
 
   // Productos con fotos
