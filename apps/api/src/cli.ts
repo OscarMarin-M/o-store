@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { DatabaseService } from './database/database.service';
 import { MigrationRunner } from './database/migration-runner';
+import { seedDemo } from './demo/seed-demo';
 import { MembershipsService } from './memberships/memberships.module';
 
 /**
@@ -9,6 +10,7 @@ import { MembershipsService } from './memberships/memberships.module';
  * el servidor HTTP:
  *   --migrate                       aplica migraciones a platform y a cada tienda
  *   --grant-super-admin <correo>    da el rol super_admin a una cuenta existente
+ *   --seed-demo <slug>              carga productos de prueba en una tienda de ropa
  */
 export async function runCli(args: string[]): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -20,6 +22,8 @@ export async function runCli(args: string[]): Promise<void> {
     } else if (args[0] === '--grant-super-admin' && args[1]) {
       await app.get(MembershipsService).grantSuperAdmin(args[1]);
       console.log(`${args[1]} ahora es super_admin`);
+    } else if (args[0] === '--seed-demo' && args[1]) {
+      await seedDemo(app, args[1]);
     } else {
       throw new Error(`Comando no reconocido: ${args.join(' ')}`);
     }
