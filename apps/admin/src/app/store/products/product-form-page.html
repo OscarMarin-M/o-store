@@ -90,6 +90,19 @@
           <os-product-images [(images)]="images" [requestUpload]="requestUpload" />
         </os-form-section>
 
+        @for (module of modules(); track module.id) {
+          @if (draftOf(module.id); as draft) {
+            <os-module-fields
+              [definition]="module"
+              [data]="draft"
+              [errors]="errorsOf(module.id)"
+              [references]="references()"
+              [storeId]="store.id"
+              (dataChange)="setModuleDraft(module.id, $event)"
+            />
+          }
+        }
+
         <os-form-section heading="Precio y stock" icon="payments">
           <os-field label="Moneda" span="third" [hint]="currency() === 'USD' ? 'La tienda lo muestra en bolivianos, al tipo oficial del día.' : null">
             <select osControl name="currency" [ngModel]="currency()" (ngModelChange)="currency.set($event)">
@@ -150,6 +163,16 @@
                         (blur)="commitPending(i)"
                       />
                     </div>
+                    @if (suggestedValues(option); as suggested) {
+                      @if (suggested.length) {
+                        <span osHint class="suggestions">
+                          Añadir:
+                          @for (value of suggested; track value) {
+                            <button type="button" class="suggestion" (click)="addSuggested(i, value)" [attr.aria-label]="'Añadir ' + value">{{ value }}</button>
+                          }
+                        </span>
+                      }
+                    }
                   </os-field>
                   <button mat-button type="button" class="remove-option" (click)="removeOption(i)"><mat-icon>delete</mat-icon>Quitar</button>
                 </div>

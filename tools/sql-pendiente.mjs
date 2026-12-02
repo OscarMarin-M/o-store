@@ -1,0 +1,61 @@
+// Junta migraciones de tienda en db/sql-editor/pendiente.sql para ejecutarlas de
+// una vez en el SQL Editor de Supabase (alternativa a `npx nx run api:migrate`).
+//
+//   node tools/sql-pendiente.mjs <esquema>:<base|módulo>:<archivo> ...
+//   node tools/sql-pendiente.mjs tenant_poleras:apparel:0001_apparel.sql tenant_tcg:base:0004_orders.sql
+//
+// Cada migración se aplica con search_path al esquema de la tienda y queda en
+// <esquema>.schema_migrations con la misma clave que usa MigrationRunner, así el
+// ejecutor de la API no la repite. Si es de un módulo, además lo deja activo.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const items = process.argv.slice(2);
+if (!items.length) {
+  console.error('Indica al menos una migración: <esquema>:<base|módulo>:<archivo>');
+  process.exit(1);
+}
+
+const out = [
+  '-- Cambios pendientes para ejecutar de una vez en el SQL Editor de Supabase.',
+  '-- Todo va en una transacción: si algo falla, no queda nada a medias.',
+  '-- Generado con tools/sql-pendiente.mjs.',
+  '',
+  'begin;',
+  '',
+];
+
+for (const item of items) {
+  const [schema, scope, name] = item.split(':');
+  if (!/^tenant_[a-z0-9_]+$/.test(schema ?? '') || !scope || !name) {
+    console.error(`No entiendo «${item}»; usa <esquema>:<base|módulo>:<archivo>`);
+    process.exit(1);
+  }
+  const folder = scope === 'base' ? 'tenant/base' : `tenant/modules/${scope}`;
+  const key = `${folder}/${name}`;
+  const sql = readFileSync(join(root, 'db', 'migrations', folder, name), 'utf8').trim();
+  out.push(
+    `-- ==== ${schema}: ${key} ====`,
+    `set local search_path to ${schema};`,
+    '',
+    sql,
+    '',
+    `insert into ${schema}.schema_migrations (name) values ('${key}');`,
+  );
+  if (scope !== 'base') {
+    out.push(
+      '-- El módulo queda activo en la tienda (si ya lo estaba, no cambia).',
+      `update platform.stores set modules = array(select distinct unnest(modules || array['${scope}'])), updated_at = now()`,
+      `  where schema_name = '${schema}';`,
+    );
+  }
+  out.push('set local search_path to default;', '');
+}
+out.push('commit;', '');
+
+const target = join(root, 'db', 'sql-editor', 'pendiente.sql');
+mkdirSync(dirname(target), { recursive: true });
+writeFileSync(target, out.join('\n'));
+console.log(`Escrito ${target}`);

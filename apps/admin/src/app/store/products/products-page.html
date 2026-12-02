@@ -32,6 +32,17 @@
         </select>
       </os-field>
     }
+    @for (f of moduleFilters(); track f.key) {
+      @let value = list.filters()[f.param];
+      <os-field class="module-filter" [label]="'Filtrar por ' + filterLabel(f).toLowerCase()" labelHidden>
+        <select osControl (change)="list.setFilter(f.param, $any($event.target).value)">
+          <option value="" [selected]="!value">{{ filterLabel(f) }}: cualquiera</option>
+          @for (o of filterOptions(f); track o.value) {
+            <option [value]="o.value" [selected]="value === o.value">{{ filterLabel(f) }}: {{ o.label }}</option>
+          }
+        </select>
+      </os-field>
+    }
     <div class="os-segmented" role="group" aria-label="Filtrar por estado">
       @for (f of filters; track f.value) {
         <button

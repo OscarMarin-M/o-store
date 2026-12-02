@@ -44,8 +44,8 @@
           @for (module of modules; track module) {
             <label class="os-choice">
               <input type="checkbox" [checked]="selected.has(module)" (change)="toggleModule(module, $any($event.target).checked)" />
-              <strong>{{ moduleLabels[module] }}</strong>
-              <small>{{ moduleHints[module] }}</small>
+              <strong>{{ moduleDefs[module].label }}</strong>
+              <small>{{ moduleDefs[module].description }}</small>
             </label>
           }
         </div>
@@ -97,12 +97,21 @@
                   </a>
                 </td>
                 <td class="os-mono" data-label="Dirección">{{ store.slug }}</td>
-                <td class="os-muted" data-label="Funciones">
-                  @for (module of store.modules; track module; let last = $last) {
-                    {{ moduleLabel(module) }}{{ last ? '' : ', ' }}
-                  } @empty {
-                    Ninguna
-                  }
+                <td data-label="Funciones">
+                  <span class="modules-cell">
+                    <span class="os-muted">
+                      @for (module of store.modules; track module; let last = $last) {
+                        {{ moduleLabel(module) }}{{ last ? '' : ', ' }}
+                      } @empty {
+                        Ninguna
+                      }
+                    </span>
+                    @if (editingModules() !== store.id) {
+                      <button mat-button type="button" (click)="editModules(store)" [attr.aria-label]="'Cambiar funciones extra de ' + store.name">
+                        <mat-icon>edit</mat-icon>Cambiar
+                      </button>
+                    }
+                  </span>
                 </td>
                 <td>
                   <mat-slide-toggle
@@ -113,6 +122,34 @@
                   />
                 </td>
               </tr>
+              @if (editingModules() === store.id) {
+                <tr class="modules-row">
+                  <td colspan="4">
+                    <fieldset class="os-fieldset">
+                      <legend class="os-field-label">Funciones extra de {{ store.name }}</legend>
+                      <div class="os-choices">
+                        @for (module of modules; track module) {
+                          <label class="os-choice">
+                            <input type="checkbox" [checked]="moduleDraft().has(module)" (change)="toggleDraft(module, $any($event.target).checked)" />
+                            <strong>{{ moduleDefs[module].label }}</strong>
+                            <small>{{ moduleDefs[module].description }}</small>
+                          </label>
+                        }
+                      </div>
+                    </fieldset>
+                    @if (modulesError(); as message) {
+                      <os-notice kind="error">{{ message }}</os-notice>
+                    }
+                    <div class="os-form-actions modules-actions">
+                      <button mat-button type="button" (click)="editingModules.set(null)">Cancelar</button>
+                      <button mat-flat-button class="os-primary" type="button" [disabled]="savingModules()" (click)="saveModules(store)">
+                        <mat-icon>check</mat-icon>
+                        {{ savingModules() ? 'Guardando…' : 'Guardar funciones' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

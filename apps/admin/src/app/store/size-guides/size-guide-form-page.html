@@ -1,0 +1,161 @@
+@if (store(); as store) {
+  <a class="back" [routerLink]="['/tienda', store.id, 'guias-de-tallas']">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Volver a guías de tallas
+  </a>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando guía…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos esta guía</h1>
+      <p class="os-muted">Puede que se haya borrado o que el enlace esté incompleto.</p>
+    }
+    @default {
+      <header class="os-page-header">
+        <h1>{{ isNew() ? 'Nueva guía de tallas' : name() || 'Guía sin nombre' }}</h1>
+        <div class="actions">
+          @if (guide()) {
+            <button mat-button type="button" (click)="remove()"><mat-icon>delete</mat-icon>Borrar</button>
+          }
+          <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+            <mat-icon>check</mat-icon>
+            {{ saving() ? 'Guardando…' : isNew() ? 'Crear guía' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </header>
+
+      @if (message(); as m) {
+        <os-notice class="message" [kind]="m.kind">{{ m.text }}</os-notice>
+      }
+
+      <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+        <os-form-section heading="Guía" icon="label">
+          <os-field
+            label="Nombre"
+            span="two-thirds"
+            hint="Para reconocerla al elegirla en un producto. Ej.: Polera unisex algodón 180 g"
+            [error]="errors()['name']"
+          >
+            <input osControl name="name" maxlength="80" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+          </os-field>
+          @if (guide(); as g) {
+            <p class="uses os-muted">
+              {{ g.productCount === 0 ? 'Aún no la usa ningún producto.' : g.productCount === 1 ? 'La usa 1 producto.' : 'La usan ' + g.productCount + ' productos.' }}
+            </p>
+          }
+        </os-form-section>
+
+        <os-form-section
+          heading="Medidas"
+          icon="straighten"
+          description="En centímetros, con la prenda extendida. Una celda vacía se muestra como «sin dato»."
+        >
+          <div class="matrix-wrap">
+            <table class="matrix">
+              <thead>
+                <tr>
+                  <th scope="col" class="size-col">Talla</th>
+                  @for (measure of measures(); track $index; let mi = $index) {
+                    <th scope="col">
+                      <span class="measure-head">
+                        <input
+                          class="os-control"
+                          maxlength="30"
+                          autocomplete="off"
+                          placeholder="Ej.: Manga"
+                          [value]="measure"
+                          [attr.aria-label]="'Nombre de la medida ' + (mi + 1)"
+                          [attr.aria-invalid]="invalid('measures.' + mi)"
+                          (input)="setMeasure(mi, $any($event.target).value)"
+                        />
+                        <button
+                          type="button"
+                          class="icon-button"
+                          [disabled]="measures().length === 1"
+                          [attr.aria-label]="'Quitar la medida ' + (measure || mi + 1)"
+                          title="Quitar medida"
+                          (click)="removeMeasure(mi)"
+                        >
+                          <mat-icon aria-hidden="true">close</mat-icon>
+                        </button>
+                      </span>
+                    </th>
+                  }
+                  <th scope="col" class="action-col"><span class="visually-hidden">Quitar talla</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track $index; let ri = $index) {
+                  <tr>
+                    <th scope="row" class="size-col">
+                      <input
+                        class="os-control size"
+                        maxlength="20"
+                        autocomplete="off"
+                        [value]="row.size"
+                        [attr.aria-label]="'Talla de la fila ' + (ri + 1)"
+                        [attr.aria-invalid]="invalid('rows.' + ri + '.size')"
+                        (input)="setSize(ri, $any($event.target).value)"
+                      />
+                    </th>
+                    @for (measure of measures(); track $index; let mi = $index) {
+                      <td>
+                        <input
+                          class="os-control num"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [value]="row.values[mi]"
+                          [attr.aria-label]="(measure || 'Medida ' + (mi + 1)) + ' de la talla ' + (row.size || ri + 1) + ', en centímetros'"
+                          [attr.aria-invalid]="invalid('rows.' + ri + '.values.' + mi)"
+                          (input)="setValue(ri, mi, $any($event.target).value)"
+                        />
+                      </td>
+                    }
+                    <td class="action-col">
+                      <button
+                        type="button"
+                        class="icon-button"
+                        [disabled]="rows().length === 1"
+                        [attr.aria-label]="'Quitar la talla ' + (row.size || ri + 1)"
+                        title="Quitar talla"
+                        (click)="removeRow(ri)"
+                      >
+                        <mat-icon aria-hidden="true">delete</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (tableError(); as e) {
+            <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+          }
+
+          <div class="matrix-actions">
+            <button mat-button type="button" [disabled]="rows().length >= maxRows" (click)="addRow()">
+              <mat-icon>add</mat-icon>Añadir talla
+            </button>
+            <button mat-button type="button" [disabled]="measures().length >= maxMeasures" (click)="addMeasure()">
+              <mat-icon>add</mat-icon>Añadir medida
+            </button>
+          </div>
+        </os-form-section>
+
+        <os-form-section heading="Cómo medir" icon="info" description="Se muestra a tus clientes debajo de la tabla.">
+          <os-field
+            label="Indicaciones"
+            optional
+            hint="Ej.: Mide una polera tuya extendida: el ancho de axila a axila y el largo desde el hombro hasta el borde."
+            [error]="errors()['note']"
+          >
+            <textarea osControl name="note" rows="3" maxlength="1000" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+          </os-field>
+        </os-form-section>
+      </form>
+    }
+  }
+}

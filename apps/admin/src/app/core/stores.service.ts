@@ -5,6 +5,7 @@ import type {
   LogoUploadDto,
   LogoUploadInput,
   StoreDto,
+  StoreModule,
   UpdateStoreInput,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -45,6 +46,15 @@ export class StoresService {
       this.http.put<StoreDto>(`/api/stores/${id}/enabled`, { enabled }),
     );
     this.replace(store);
+  }
+
+  /** Activar un módulo crea sus tablas en la tienda; desactivarlo no borra datos. */
+  async setModules(id: string, modules: StoreModule[]): Promise<StoreDto> {
+    const store = await firstValueFrom(
+      this.http.put<StoreDto>(`/api/stores/${id}/modules`, { modules }),
+    );
+    this.replace(store);
+    return store;
   }
 
   async update(id: string, input: UpdateStoreInput): Promise<StoreDto> {
