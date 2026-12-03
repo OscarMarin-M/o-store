@@ -517,3 +517,55 @@ table {
 .loading {
   padding: var(--sp-space-7) 0;
 }
+
+// Barra de compra fija (solo móvil): nombre y precio, y el botón de comprar.
+.dock {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-space-3);
+    padding: var(--sp-space-2) var(--sp-space-4) calc(var(--sp-space-2) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--sp-seam);
+    background: color-mix(in srgb, var(--sp-ink) 92%, transparent);
+    backdrop-filter: blur(10px);
+    animation: dock-in 260ms var(--sp-ease);
+
+    .sp-button {
+      flex: none;
+    }
+  }
+
+  .dock-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .dock-name {
+    overflow: hidden;
+    color: var(--sp-heather);
+    font-size: var(--sp-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@keyframes dock-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock {
+    animation: none;
+  }
+}

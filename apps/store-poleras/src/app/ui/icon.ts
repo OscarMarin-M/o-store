@@ -5,6 +5,7 @@ const PATHS = {
   // Bolsa de compras: asa arriba y boca ancha (no un basurero).
   bag: 'M6 3 3.5 7v12.5A1.5 1.5 0 0 0 5 21h14a1.5 1.5 0 0 0 1.5-1.5V7L18 3H6ZM3.5 7h17M15.5 10.5a3.5 3.5 0 0 1-7 0',
   close: 'M6 6l12 12M18 6 6 18',
+  menu: 'M4 7h16M4 12h16M4 17h10',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   back: 'M15 5l-7 7 7 7',

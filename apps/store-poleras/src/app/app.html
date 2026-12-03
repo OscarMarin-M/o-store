@@ -4,6 +4,9 @@
       <a class="skip" href="#contenido">Ir al contenido</a>
       <header class="top">
         <div class="sp-page bar">
+          <button type="button" class="tool menu-toggle" (click)="menuOpen.set(true)" aria-label="Abrir el menú" aria-haspopup="dialog">
+            <sp-icon name="menu" />
+          </button>
           <a class="brand" routerLink="/" [attr.aria-label]="s.name + ', inicio'">
             @if (s.logoUrl) {
               <span class="mark" aria-hidden="true"></span>
@@ -75,6 +78,41 @@
       </footer>
 
       <sp-cart-panel />
+
+      <!-- Clic en el fondo: atajo de ratón; con teclado se cierra con Escape (dialog nativo). -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <dialog #menuDialog class="menu-drawer" aria-label="Menú" (close)="menuOpen.set(false)" (click)="onMenuBackdrop($event)">
+        <div class="menu-inner">
+          <div class="menu-head">
+            <span class="name">{{ s.name }}</span>
+            <button type="button" class="tool" (click)="menuOpen.set(false)" aria-label="Cerrar el menú"><sp-icon name="close" /></button>
+          </div>
+          <nav class="menu-links" aria-label="Colecciones">
+            <a routerLink="/productos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Todo</a>
+            @for (c of menu.value() ?? []; track c.id) {
+              <a [routerLink]="['/categoria', c.slug]" routerLinkActive="active">{{ c.name }}</a>
+            }
+          </nav>
+          <ul class="menu-extra">
+            <li><a routerLink="/mis-pedidos"><sp-icon name="receipt" /> Mis pedidos</a></li>
+            @if (whatsapp(); as wa) {
+              <li><a [href]="wa" target="_blank" rel="noopener"><sp-icon name="chat" /> Escríbenos por WhatsApp</a></li>
+            }
+            @if (s.instagram) {
+              <li><a [href]="'https://instagram.com/' + s.instagram" target="_blank" rel="noopener"><sp-icon name="instagram" /> &#64;{{ s.instagram }}</a></li>
+            }
+            @if (s.tiktok) {
+              <li><a [href]="'https://www.tiktok.com/@' + s.tiktok" target="_blank" rel="noopener"><sp-icon name="tiktok" /> &#64;{{ s.tiktok }}</a></li>
+            }
+            <li>
+              <button type="button" class="sp-link-button" (click)="toggleTheme()">
+                <sp-icon [name]="theme() === 'dark' ? 'sun' : 'moon'" />
+                {{ theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
+              </button>
+            </li>
+          </ul>
+        </div>
+      </dialog>
     }
   }
   @case ('missing') {

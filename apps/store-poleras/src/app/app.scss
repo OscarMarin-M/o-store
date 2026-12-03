@@ -287,3 +287,115 @@ main {
     font-size: var(--sp-text-xl);
   }
 }
+
+// ---- Menú de móvil: botón y panel desde la izquierda ----
+.menu-toggle {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .menu-toggle {
+    display: grid;
+    flex: none;
+  }
+
+  // La fila de colecciones se cortaba: en móvil van dentro del menú.
+  .bar > nav {
+    display: none;
+  }
+
+  .brand {
+    flex: 1;
+  }
+}
+
+.menu-drawer {
+  width: min(340px, 88vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto 0 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--sp-seam);
+  background: var(--sp-ink);
+  color: var(--sp-cotton);
+
+  &[open] {
+    animation: menu-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  &::backdrop {
+    background: rgb(10 12 22 / 0.6);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.menu-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-5);
+  height: 100%;
+  padding: var(--sp-space-4) var(--sp-space-5) var(--sp-space-6);
+  overflow-y: auto;
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .name {
+    font-family: var(--sp-display);
+    font-size: 1.375rem;
+    letter-spacing: -0.03em;
+  }
+}
+
+// Colecciones grandes, para el pulgar; la activa con el color de la tienda.
+.menu-links {
+  display: flex;
+  flex-direction: column;
+
+  a {
+    padding: var(--sp-space-3) 0;
+    border-bottom: 1px solid var(--sp-seam);
+    font-family: var(--sp-display);
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+
+    &.active {
+      color: var(--sf-store-color);
+    }
+  }
+}
+
+.menu-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-space-2);
+    color: var(--sp-heather);
+    text-decoration: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-drawer[open] {
+    animation: none;
+  }
+}

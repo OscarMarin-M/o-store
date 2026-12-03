@@ -8,5 +8,5 @@ export const appRoutes: Route[] = [
   { path: 'pagar', title: 'Pagar', loadComponent: () => import('./pages/checkout').then((m) => m.CheckoutPage) },
   { path: 'mis-pedidos', title: 'Mis pedidos', loadComponent: () => import('./pages/my-orders').then((m) => m.MyOrdersPage) },
   { path: 'pedido/:token', title: 'Tu pedido', loadComponent: () => import('./pages/order').then((m) => m.OrderPage) },
-  { path: '**', redirectTo: '' },
+  { path: '**', title: 'Página no encontrada', loadComponent: () => import('./pages/not-found').then((m) => m.NotFoundPage) },
 ];

@@ -107,7 +107,7 @@
             </div>
           }
 
-          <div class="buy">
+          <div class="buy" #buy>
             <div class="stepper" role="group" aria-label="Cantidad">
               <button type="button" (click)="step(-1)" [disabled]="quantity() <= 1" aria-label="Una menos"><sp-icon name="minus" /></button>
               <span aria-live="polite">{{ quantity() }}</span>
@@ -159,6 +159,25 @@
           <p class="code sp-muted">Código {{ p.code }}</p>
         </div>
       </article>
+
+      <!-- En móvil, al bajar a leer, comprar sigue a mano. -->
+      @if (dock()) {
+        <div class="dock" role="region" aria-label="Comprar">
+          <span class="dock-info">
+            <span class="dock-name">{{ p.name }}</span>
+            <span class="sp-price">{{ price() }}</span>
+          </span>
+          <button type="button" class="sp-button sp-button-buy" [disabled]="(!available() && !pending()) || designBusy()" (click)="dockAdd()">
+            @if (!available() && !pending()) {
+              Agotado
+            } @else if (pending()) {
+              Elige {{ pending()!.toLowerCase() }}
+            } @else {
+              <sp-icon name="bag" /> Añadir
+            }
+          </button>
+        </div>
+      }
 
       @if (p.sizeGuide; as g) {
         <!-- Clic en el fondo: atajo de ratón; con teclado se cierra con Escape (dialog nativo). -->
