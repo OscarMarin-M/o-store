@@ -409,6 +409,30 @@ export interface PublicOrderDto {
   createdAt: string;
 }
 
+/** «Mis pedidos» de un invitado: los enlaces privados guardados en su navegador. */
+export const orderLookupSchema = z.strictObject({
+  tokens: z.array(z.string().min(16).max(64)).min(1).max(20),
+});
+export type OrderLookupInput = z.infer<typeof orderLookupSchema>;
+
+/** Resumen de un pedido para la lista «Mis pedidos». */
+export interface OrderSummaryDto {
+  /** El enlace privado con el que se pidió (para abrir el pedido). */
+  token: string;
+  number: number;
+  status: OrderStatus;
+  total: number;
+  /** Unidades, sumando las cantidades. */
+  itemCount: number;
+  /** Foto del primer producto. */
+  coverUrl: string | null;
+  /** El cliente ya subió el comprobante y espera la revisión. */
+  proofSent: boolean;
+  /** Hasta cuándo se guarda sin pagar (null si no vence). */
+  expiresAt: string | null;
+  createdAt: string;
+}
+
 export interface CheckoutResultDto {
   order: PublicOrderDto;
   /** Enlace privado del pedido: solo se entrega aquí, la API guarda su huella. */

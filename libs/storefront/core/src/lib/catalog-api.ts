@@ -7,6 +7,7 @@ import type {
   DeliveryMethodDto,
   ProductCardDto,
   PublicCategoryDto,
+  OrderSummaryDto,
   PublicOrderDto,
   PublicProductDto,
   StorefrontSort,
@@ -57,6 +58,11 @@ export class CatalogApi {
 
   order(token: string): Promise<PublicOrderDto> {
     return firstValueFrom(this.http.get<PublicOrderDto>(this.url(`orders/${encodeURIComponent(token)}`)));
+  }
+
+  /** Resúmenes de «Mis pedidos» a partir de los enlaces guardados en el navegador. */
+  lookupOrders(tokens: string[]): Promise<OrderSummaryDto[]> {
+    return firstValueFrom(this.http.post<OrderSummaryDto[]>(this.url('orders/lookup'), { tokens }));
   }
 
   /** Guarda el comprobante ya subido con `DesignUploader` (ticket `orders/<token>/proof-upload`). */

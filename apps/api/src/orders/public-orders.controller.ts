@@ -2,10 +2,12 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@ne
 import {
   checkoutInputSchema,
   designUploadSchema,
+  orderLookupSchema,
   paymentProofSchema,
   paymentProofUploadSchema,
   type CheckoutInput,
   type DesignUploadInput,
+  type OrderLookupInput,
   type PaymentProofInput,
   type PaymentProofUploadInput,
 } from '@o-stores/contracts';
@@ -52,6 +54,19 @@ export class PublicOrdersController {
     @Body(new ZodBody(checkoutInputSchema)) body: CheckoutInput,
   ) {
     return this.orders.checkout(storeId, body);
+  }
+
+  /**
+   * «Mis pedidos»: resúmenes a partir de los enlaces guardados en el navegador.
+   * POST para que los enlaces viajen en el cuerpo y no queden en registros de URL.
+   */
+  @Post('orders/lookup')
+  @HttpCode(200)
+  lookup(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(orderLookupSchema)) body: OrderLookupInput,
+  ) {
+    return this.orders.lookup(storeId, body.tokens);
   }
 
   /** El pedido con su enlace privado (el token no es adivinable: 192 bits). */

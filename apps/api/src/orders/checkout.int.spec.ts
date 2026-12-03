@@ -217,7 +217,20 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(order).toMatchObject({ deliveryZoneName: 'Zona Sur', deliveryCost: 5, total: 205 });
   });
 
-  it('pago con QR: el pedido muestra el QR, acepta solo su comprobante y ya no vence', async () => {
+  it('«Mis pedidos»: resume los pedidos de los enlaces guardados e ignora los desconocidos', async () => {
+    const first = await orders.checkout(storeId, guest({ deliveryMethodId: recojo.id, deliveryZoneId: null, deliveryAddress: null }));
+    const second = await orders.checkout(
+      storeId,
+      guest({ deliveryMethodId: recojo.id, deliveryZoneId: null, deliveryAddress: null, items: [{ productId: polera.id, quantity: 3 }] }),
+    );
+    const list = await orders.lookup(storeId, [first.accessToken, 'x'.repeat(43), second.accessToken]);
+    expect(list.map((o) => o.number)).toEqual([second.order.number, first.order.number]);
+    expect(list[0]).toMatchObject({ token: second.accessToken, status: 'pending_payment', total: 300, itemCount: 3, proofSent: false });
+    expect(list[0].expiresAt).not.toBeNull();
+    expect(await orders.lookup(storeId, ['y'.repeat(43)])).toEqual([]);
+  });
+
+    it('pago con QR: el pedido muestra el QR, acepta solo su comprobante y ya no vence', async () => {
     const payments = new PaymentsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
     // Una ruta de otra tienda o carpeta no se acepta como QR.
     const badQr = await rejection(payments.update(storeId, { qrPath: 'otra-tienda/payments/qr.png', instructions: null }));
@@ -247,8 +260,9 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     // 25 horas después, con el plazo por defecto de 24.
     const later = new Date(Date.now() + 25 * 3_600_000);
     const cancelled = await orders.expireUnpaid(storeId, later);
-    expect(cancelled).toBe(5);
-    expect((await products.get(storeId, polera.id)).stock).toBe(before + 8);
+    // Los 5 pedidos anteriores (8 poleras) y los 2 de «Mis pedidos» (2 + 3).
+    expect(cancelled).toBe(7);
+    expect((await products.get(storeId, polera.id)).stock).toBe(before + 13);
 
     const events = await store.tenant.db
       .selectFrom('orderEvents')

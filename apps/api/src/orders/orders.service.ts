@@ -27,6 +27,7 @@ import {
   type OrderStatus,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type OrderSummaryDto,
   type PaymentProofDto,
   type PublicOrderDto,
   type SellableDto,
@@ -376,6 +377,48 @@ export class OrdersService {
   async publicOrder(storeId: string, token: string): Promise<PublicOrderDto> {
     const { db } = await this.tenants.forStore(storeId, { public: true });
     return this.publicLoad(db, { hash: tokenHash(token) });
+  }
+
+  /**
+   * Resúmenes de los pedidos de un invitado a partir de sus enlaces privados.
+   * Los enlaces que no corresponden a ningún pedido se omiten sin avisar.
+   */
+  async lookup(storeId: string, tokens: string[]): Promise<OrderSummaryDto[]> {
+    const { db } = await this.tenants.forStore(storeId, { public: true });
+    const byHash = new Map(tokens.map((t) => [tokenHash(t), t]));
+    const orders = await db
+      .selectFrom('orders')
+      .select(['id', 'number', 'status', 'total', 'channel', 'accessTokenHash', 'paymentProofAt', 'createdAt'])
+      .where('accessTokenHash', 'in', [...byHash.keys()])
+      .orderBy('createdAt', 'desc')
+      .execute();
+    if (!orders.length) return [];
+    const [items, settings] = await Promise.all([
+      db
+        .selectFrom('orderItems as i')
+        .leftJoin('products as p', 'p.id', 'i.productId')
+        .select(['i.orderId', 'i.quantity', 'i.position', 'p.images'])
+        .where('i.orderId', 'in', orders.map((o) => o.id))
+        .orderBy('i.position')
+        .execute(),
+      db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow(),
+    ]);
+    const hours = settings.unpaidOrderHours;
+    return orders.map((o) => {
+      const lines = items.filter((i) => i.orderId === o.id);
+      const waiting = o.status === 'pending_payment' && o.channel === 'online' && hours && !o.paymentProofAt;
+      return {
+        token: byHash.get(o.accessTokenHash ?? '') ?? '',
+        number: o.number,
+        status: o.status,
+        total: Number(o.total),
+        itemCount: lines.reduce((n, i) => n + i.quantity, 0),
+        coverUrl: this.config.publicAssetUrl(lines[0]?.images?.[0] ?? null),
+        proofSent: o.status === 'pending_payment' && o.paymentProofAt !== null,
+        expiresAt: waiting ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString() : null,
+        createdAt: o.createdAt.toISOString(),
+      };
+    });
   }
 
   /** URL firmada para que el cliente suba su comprobante (solo mientras espera el pago). */

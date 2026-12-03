@@ -1,0 +1,72 @@
+<div class="sp-page mine">
+  <header>
+    <h1>Mis pedidos</h1>
+    <p class="sp-muted">Los pedidos que hiciste o abriste desde este navegador.</p>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="sp-muted" aria-live="polite">Buscando tus pedidos…</p>
+    }
+    @case ('error') {
+      <div class="notice" role="alert">
+        <p>No pudimos traer tus pedidos. Revisa tu conexión.</p>
+        <button type="button" class="sp-button" (click)="load()">Volver a intentar</button>
+      </div>
+    }
+    @case ('empty') {
+      <section class="empty">
+        <h2>Aún no hay pedidos aquí</h2>
+        <p class="sp-muted">Cuando compres, tu pedido aparecerá en esta lista para que veas cómo va, sin crear una cuenta.</p>
+        <a class="sp-button sp-button-buy" routerLink="/productos">Ver la tienda</a>
+      </section>
+    }
+    @default {
+      <ul class="list">
+        @for (o of orders(); track o.token) {
+          @let waiting = o.status === 'pending_payment';
+          <li [class.due]="waiting && !o.proofSent">
+            <a class="row" [routerLink]="['/pedido', o.token]">
+              @if (o.coverUrl) {
+                <img [src]="o.coverUrl" alt="" />
+              } @else {
+                <span class="ph" aria-hidden="true"></span>
+              }
+              <span class="main">
+                <strong>Pedido {{ number(o.number) }}</strong>
+                <span class="sp-muted small">{{ day(o.createdAt) }}, {{ o.itemCount }} {{ o.itemCount === 1 ? 'prenda' : 'prendas' }}</span>
+              </span>
+              <span class="state">
+                @if (waiting && o.proofSent) {
+                  <span class="label">Revisando tu pago</span>
+                  <span class="sp-muted small">Subiste el comprobante</span>
+                } @else if (waiting) {
+                  <span class="label">Falta el pago</span>
+                  @if (o.expiresAt) {
+                    <span class="sp-muted small">Hasta el {{ when(o.expiresAt) }}</span>
+                  }
+                } @else {
+                  <span class="label">{{ statusLabel[o.status] }}</span>
+                }
+              </span>
+              <span class="total sp-price">{{ money(o.total) }}</span>
+            </a>
+            @if (finished.has(o.status)) {
+              <button type="button" class="sp-link-button forget" (click)="forget(o.token)" [attr.aria-label]="'Quitar el pedido ' + number(o.number) + ' de la lista'">
+                Quitar de la lista
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <section class="other">
+    <h2>¿Pediste desde otro celular?</h2>
+    <p class="sp-muted">Abre el enlace de tu pedido en este navegador y aparecerá aquí.</p>
+    @if (lost(); as wa) {
+      <p class="sp-muted">Si lo perdiste, <a [href]="wa" target="_blank" rel="noopener">escríbenos por WhatsApp</a> con tu nombre y te lo mandamos.</p>
+    }
+  </section>
+</div>
