@@ -19,6 +19,7 @@ export const STORE_SECTIONS: StoreSection[] = [
   { path: 'productos', label: 'Productos', icon: 'inventory_2', roles: everyone },
   { path: 'categorias', label: 'Categorías', icon: 'category', roles: everyone },
   { path: 'guias-de-tallas', label: 'Guías de tallas', icon: 'straighten', roles: everyone, module: 'apparel' },
+  { path: 'emblemas', label: 'Emblemas', icon: 'draw', roles: everyone, module: 'apparel' },
   { path: 'pedidos', label: 'Pedidos', icon: 'receipt_long', roles: everyone },
   { path: 'entregas', label: 'Entregas', icon: 'local_shipping', roles: everyone },
   { path: 'clientes', label: 'Clientes', icon: 'group', roles: ownerOnly },

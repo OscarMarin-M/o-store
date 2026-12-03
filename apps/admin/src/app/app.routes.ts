@@ -21,6 +21,8 @@ const SECTION_PAGES: Record<string, Loader> = {
     import('./store/appearance/appearance-page').then((m) => m.AppearancePage),
   dominios: () =>
     import('./store/domains/domains-page').then((m) => m.DomainsPage),
+  emblemas: () =>
+    import('./store/emblems/emblems-page').then((m) => m.EmblemsPage),
   ajustes: () =>
     import('./store/settings/settings-page').then((m) => m.SettingsPage),
 };

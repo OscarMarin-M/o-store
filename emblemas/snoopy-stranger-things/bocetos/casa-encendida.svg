@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>Casa encendida</title><desc>Una caseta con luces de Navidad colgando del techo. Para quien decora en diciembre y para quien espera un mensaje entre las bombillas.</desc>
+<path d="M14 46 L50 18 L86 46" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 41 L22 84 L78 84 L78 41" fill="none" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+<path d="M42 84 L42 66 A8 8 0 0 1 58 66 L58 84" fill="none" stroke="#000" stroke-width="3.5"/>
+<path d="M10 89 L90 89" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+<path d="M27 36 L27 40 M36 29 L36 33 M45 22 L45 26 M55 22 L55 26 M64 29 L64 33 M73 36 L73 40" fill="none" stroke="#000" stroke-width="1.6"/>
+<ellipse cx="27" cy="43" rx="2.4" ry="3.2"/><ellipse cx="36" cy="36" rx="2.4" ry="3.2"/><ellipse cx="45" cy="29" rx="2.4" ry="3.2"/>
+<ellipse cx="55" cy="29" rx="2.4" ry="3.2"/><ellipse cx="64" cy="36" rx="2.4" ry="3.2"/><ellipse cx="73" cy="43" rx="2.4" ry="3.2"/>
+</svg>
