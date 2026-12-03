@@ -115,7 +115,6 @@ const SORTS: { value: StorefrontSort; label: string }[] = [
     }
     h1 {
       font-size: clamp(2rem, 6vw, 3.25rem);
-      text-transform: uppercase;
     }
     .filters {
       display: flex;

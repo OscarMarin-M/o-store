@@ -1,0 +1,341 @@
+// ---- Portada ----
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-space-7);
+  min-height: min(82dvh, 760px);
+  padding: var(--sp-space-6) 0 var(--sp-space-7);
+
+  @media (max-width: 820px) {
+    grid-template-columns: 1fr;
+    gap: var(--sp-space-6);
+    min-height: 0;
+    padding-top: var(--sp-space-5);
+  }
+}
+
+h1 {
+  max-width: 12ch;
+  font-size: var(--sp-text-2xl);
+  font-weight: 300;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+// El texto entra en cascada: título, párrafo, botones.
+.copy > * {
+  animation: rise 900ms var(--sp-ease) both;
+}
+
+.copy > :nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.copy > :nth-child(3) {
+  animation-delay: 260ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.lead {
+  max-width: 44ch;
+  margin-top: var(--sp-space-5);
+  color: var(--sp-heather);
+  font-size: var(--sp-text-lg);
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-space-2);
+  margin-top: var(--sp-space-6);
+}
+
+.feature {
+  display: block;
+  text-decoration: none;
+}
+
+.frame {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--sp-radius-lg);
+  background: var(--sp-studio);
+  aspect-ratio: 4 / 5;
+}
+
+// El momento de la portada: la cámara arranca en el emblema (pecho izquierdo,
+// arriba a la derecha de la foto) y se aleja hasta mostrar la prenda entera.
+.frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: 63% 33%;
+  animation: from-emblem 2200ms var(--sp-ease) 250ms both;
+}
+
+@keyframes from-emblem {
+  from {
+    transform: scale(3.6);
+    filter: blur(1px);
+  }
+  40% {
+    filter: blur(0);
+  }
+}
+
+.feature-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-space-3);
+  margin-top: var(--sp-space-3);
+  font-size: var(--sp-text-lg);
+  animation: rise 900ms var(--sp-ease) 1600ms both;
+}
+
+.placeholder {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--sp-radius-lg);
+  background: var(--sp-loom);
+}
+
+// ---- Cinta de colecciones: pasa sola, separada por la marca de la tienda ----
+.ribbon {
+  overflow: hidden;
+  border-block: 1px solid var(--sp-seam);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+
+.ribbon-track {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-space-6);
+  width: max-content;
+  padding: var(--sp-space-4) 0;
+  animation: ribbon 38s linear infinite;
+}
+
+@keyframes ribbon {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ribbon-item {
+  font-family: var(--sp-display);
+  font-size: clamp(1.5rem, 3.4vw, 2.5rem);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.ribbon-mark {
+  width: 18px;
+  height: 18px;
+  background: var(--sf-store-color-2);
+  mask: var(--sf-logo, radial-gradient(circle, #000 40%, transparent 42%)) center / contain no-repeat;
+}
+
+// ---- Colecciones ----
+.collections {
+  margin-top: var(--sp-space-7);
+
+  h2 {
+    margin-bottom: var(--sp-space-5);
+    font-size: var(--sp-text-xl);
+  }
+}
+
+.col-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-space-3);
+
+  @media (max-width: 900px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.col {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--sp-radius-lg);
+  background: var(--sp-loom);
+  text-decoration: none;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 900ms var(--sp-ease);
+  }
+
+  // Un velo desde abajo para que el nombre se lea sobre cualquier foto.
+  &::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgb(12 10 15 / 0.82), transparent 55%);
+    content: '';
+  }
+
+  &:hover img {
+    transform: scale(1.08);
+  }
+}
+
+.col-text {
+  position: absolute;
+  right: var(--sp-space-4);
+  bottom: var(--sp-space-4);
+  left: var(--sp-space-4);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  color: #f4f1ea;
+}
+
+.col-name {
+  font-family: var(--sp-display);
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  font-weight: 350;
+  letter-spacing: -0.02em;
+}
+
+.col-count {
+  font-size: var(--sp-text-sm);
+  opacity: 0.75;
+}
+
+.col-go {
+  position: absolute;
+  top: var(--sp-space-3);
+  right: var(--sp-space-3);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: rgb(244 241 234 / 0.92);
+  color: #15121a;
+  opacity: 0;
+  transform: translate(-6px, 6px) rotate(-45deg);
+  transition: opacity 300ms ease, transform 450ms var(--sp-ease);
+}
+
+.col:hover .col-go,
+.col:focus-visible .col-go {
+  opacity: 1;
+  transform: none;
+}
+
+// ---- Lo nuevo ----
+.news {
+  margin-top: var(--sp-space-7);
+
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: var(--sp-space-5);
+  }
+
+  h2 {
+    font-size: var(--sp-text-xl);
+  }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-space-1);
+  color: var(--sp-heather);
+  text-decoration: none;
+  transition: color 200ms ease, gap 300ms var(--sp-ease);
+
+  &:hover {
+    gap: var(--sp-space-2);
+    color: var(--sp-cotton);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-space-6) var(--sp-space-3);
+
+  @media (min-width: 720px) {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--sp-space-6) var(--sp-space-4);
+  }
+}
+
+// ---- Valores y cómo comprar ----
+.values {
+  margin-top: var(--sp-space-7);
+}
+
+.how {
+  margin-top: var(--sp-space-7);
+  scroll-margin-top: 90px;
+
+  h2 {
+    margin-bottom: var(--sp-space-5);
+    font-size: var(--sp-text-xl);
+  }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--sp-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    color: var(--sp-heather);
+    line-height: 1.55;
+  }
+
+  strong {
+    display: block;
+    margin-bottom: var(--sp-space-1);
+    color: var(--sp-cotton);
+    font-family: var(--sp-display);
+    font-size: var(--sp-text-lg);
+    font-weight: 450;
+  }
+
+  .n {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-bottom: var(--sp-space-3);
+    border: 1px solid var(--sp-seam);
+    border-radius: 999px;
+    color: var(--sp-cotton);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-track {
+    animation: none;
+  }
+
+  .frame img {
+    animation: none;
+  }
+}

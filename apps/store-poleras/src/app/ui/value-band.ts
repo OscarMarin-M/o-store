@@ -11,8 +11,8 @@ interface Value {
 export const VALUES: Value[] = [
   {
     icon: 'needle',
-    title: 'Estampado que aguanta',
-    text: 'Usamos DTF, serigrafía o bordado según la prenda. Cada ficha dice qué técnica lleva y cómo lavarla para que dure.',
+    title: 'Pequeño, del lado del corazón',
+    text: 'Emblemas de unos 7 cm en el pecho izquierdo. No se gritan: se reconocen de cerca, como un guiño.',
   },
   {
     icon: 'tape',
@@ -53,7 +53,7 @@ export const VALUES: Value[] = [
       margin: 0;
       padding: 0;
       list-style: none;
-      border-block: 1px dashed var(--sp-seam);
+      border-block: 1px solid var(--sp-seam);
     }
     @media (max-width: 960px) {
       .band {
@@ -80,22 +80,21 @@ export const VALUES: Value[] = [
       gap: var(--sp-space-2);
       padding: var(--sp-space-5) var(--sp-space-4);
     }
-    // Costuras entre columnas: punteadas, como el pespunte de una prenda.
     li + li {
-      border-left: 1px dashed var(--sp-seam);
+      border-left: 1px solid var(--sp-seam);
     }
     @media (max-width: 960px) {
       li:nth-child(3) {
         border-left: 0;
       }
       li:nth-child(n + 3) {
-        border-top: 1px dashed var(--sp-seam);
+        border-top: 1px solid var(--sp-seam);
       }
     }
     @media (max-width: 560px) {
       li + li {
         border-left: 0;
-        border-top: 1px dashed var(--sp-seam);
+        border-top: 1px solid var(--sp-seam);
       }
     }
     .mark {
@@ -103,11 +102,11 @@ export const VALUES: Value[] = [
       place-items: center;
       width: 40px;
       height: 40px;
-      border: 1px dashed var(--sp-heather);
-      border-radius: 3px;
-      color: var(--sp-heather);
+      border: 1px solid var(--sp-seam);
+      border-radius: 999px;
+      color: var(--sf-store-color-2);
     }
-    // Al aparecer con el desplazamiento, la marca se "estampa".
+    // Al aparecer con el desplazamiento, el icono hace un guiño: gira y se asienta.
     @supports (animation-timeline: view()) {
       .mark {
         animation: stamp linear both;
@@ -118,11 +117,12 @@ export const VALUES: Value[] = [
     @keyframes stamp {
       from {
         opacity: 0;
-        transform: scale(1.5) rotate(-10deg);
+        transform: scale(0.6) rotate(-90deg);
       }
     }
     h3 {
       font-size: var(--sp-text-lg);
+      font-weight: 450;
     }
     p {
       color: var(--sp-heather);

@@ -3,7 +3,10 @@ import { RouterLink } from '@angular/router';
 import type { ProductCardDto } from '@o-stores/contracts';
 import { formatBs } from '@o-stores/storefront-core';
 
-/** Tarjeta del catálogo: foto (la segunda al pasar el cursor), nombre y precio. */
+/**
+ * Tarjeta del catálogo. Al pasar el cursor, la foto se funde con la segunda (el
+ * emblema de cerca): lo que de verdad se quiere ver de una prenda sutil.
+ */
 @Component({
   selector: 'sp-product-card',
   imports: [RouterLink],
@@ -24,15 +27,20 @@ import { formatBs } from '@o-stores/storefront-core';
           <span class="tag">Agotado</span>
         }
       </span>
-      <span class="name">{{ p.name }}</span>
-      <span class="sp-price">{{ price() }}</span>
+      <span class="row">
+        <span class="name">{{ p.name }}</span>
+        <span class="sp-price">{{ price() }}</span>
+      </span>
     </a>
   `,
   styles: `
+    :host {
+      display: block;
+    }
     .card {
       display: flex;
       flex-direction: column;
-      gap: var(--sp-space-1);
+      gap: var(--sp-space-3);
       text-decoration: none;
     }
     .media {
@@ -40,59 +48,63 @@ import { formatBs } from '@o-stores/storefront-core';
       display: block;
       aspect-ratio: 4 / 5;
       overflow: hidden;
-      border-radius: var(--sp-radius);
-      background: var(--sp-loom);
+      border-radius: var(--sp-radius-lg);
+      background: var(--sp-studio);
     }
     img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    @media (hover: hover) {
-      .card:hover img {
-        transform: scale(1.04);
-      }
+      transition: transform 900ms var(--sp-ease), opacity 500ms ease;
     }
     .hover {
       position: absolute;
       inset: 0;
       opacity: 0;
-      transition: opacity 200ms ease;
+      transform: scale(1.12);
     }
     @media (hover: hover) {
+      .card:hover .cover {
+        transform: scale(1.06);
+      }
       .card:hover .hover {
         opacity: 1;
+        transform: scale(1);
       }
     }
     .no-photo {
       display: grid;
       place-items: center;
       height: 100%;
-      color: var(--sp-seam);
+      color: #8f8a96;
+      font-family: var(--sp-display);
       font-size: 4rem;
-      font-stretch: var(--sp-condensed);
-      font-weight: 800;
+      font-weight: 300;
     }
     .tag {
       position: absolute;
-      top: var(--sp-space-2);
-      left: var(--sp-space-2);
-      padding: 2px var(--sp-space-2);
-      border-radius: var(--sp-radius);
-      background: var(--sp-ink);
+      top: var(--sp-space-3);
+      left: var(--sp-space-3);
+      padding: 2px var(--sp-space-3);
+      border-radius: 999px;
+      background: rgb(21 18 26 / 0.86);
+      color: #eee8dc;
       font-size: var(--sp-text-sm);
-      font-weight: 600;
     }
     .sold-out img {
       opacity: 0.55;
     }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 2px var(--sp-space-3);
+    }
     .name {
-      margin-top: var(--sp-space-1);
-      line-height: 1.25;
+      line-height: 1.3;
     }
     .sp-price {
-      font-size: var(--sp-text-lg);
+      color: var(--sp-heather);
     }
   `,
 })

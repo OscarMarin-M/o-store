@@ -3,6 +3,7 @@ import { AppModule } from './app/app.module';
 import { DatabaseService } from './database/database.service';
 import { MigrationRunner } from './database/migration-runner';
 import { seedDemo } from './demo/seed-demo';
+import { seedOStore } from './demo/seed-ostore';
 import { MembershipsService } from './memberships/memberships.module';
 
 /**
@@ -11,6 +12,7 @@ import { MembershipsService } from './memberships/memberships.module';
  *   --migrate                       aplica migraciones a platform y a cada tienda
  *   --grant-super-admin <correo>    da el rol super_admin a una cuenta existente
  *   --seed-demo <slug>              carga productos de prueba en una tienda de ropa
+ *   --seed-ostore <slug>            convierte una tienda de ropa en O-store (identidad y colección)
  */
 export async function runCli(args: string[]): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -24,6 +26,8 @@ export async function runCli(args: string[]): Promise<void> {
       console.log(`${args[1]} ahora es super_admin`);
     } else if (args[0] === '--seed-demo' && args[1]) {
       await seedDemo(app, args[1]);
+    } else if (args[0] === '--seed-ostore' && args[1]) {
+      await seedOStore(app, args[1]);
     } else {
       throw new Error(`Comando no reconocido: ${args.join(' ')}`);
     }

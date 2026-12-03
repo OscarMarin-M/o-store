@@ -76,6 +76,12 @@ export class ProductPage {
   protected readonly quantity = linkedSignal(() => (this.p() ? 1 : 1));
   protected readonly notes = linkedSignal(() => (this.p() ? '' : ''));
   protected readonly added = signal(false);
+  /** Lupa sobre la foto: posición del cursor en %; null = oculta. */
+  protected readonly lens = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Aumento de la lupa. */
+  protected readonly lensZoom = 2.6;
+  /** En el móvil (sin cursor): la foto se acerca al emblema. */
+  protected readonly zoomed = linkedSignal(() => (this.p() ? false : false));
   protected readonly missing = signal(false);
 
   protected readonly variant = computed<PublicVariantDto | null>(() => {
@@ -165,6 +171,20 @@ export class ProductPage {
       this.title.setTitle(`${p.name} | ${store.name}`);
       this.meta.updateTag({ name: 'description', content: (p.description ?? `${p.name} en ${store.name}.`).slice(0, 160) });
     });
+  }
+
+  /** Dónde va el emblema, si la tienda lo indica en sus datos de prenda. */
+  protected readonly placement = computed(() => {
+    const garment = this.p()?.modules['apparel']?.['garment'];
+    return garment ? 'Emblema pequeño en el pecho, del lado del corazón.' : null;
+  });
+
+  protected onLens(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') return;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * 100;
+    const y = ((event.clientY - box.top) / box.height) * 100;
+    this.lens.set({ x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)), w: box.width, h: box.height });
   }
 
   protected choose(index: number, value: string): void {

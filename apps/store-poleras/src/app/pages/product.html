@@ -10,9 +10,29 @@
     @if (p(); as p) {
       <article class="sp-page product">
         <div class="gallery">
-          <div class="main sp-proof">
+          <div
+            class="main"
+            [class.zoomed]="zoomed()"
+            (pointermove)="onLens($event)"
+            (pointerleave)="lens.set(null)"
+          >
             @if (p.images.length) {
               <img [src]="p.images[photo()]" [alt]="p.name" [style.view-transition-name]="photo() === 0 ? id(p) : null" fetchpriority="high" />
+              <!-- Lupa: amplía lo que está bajo el cursor (el emblema, sobre todo). -->
+              @if (lens(); as l) {
+                <span
+                  class="lens"
+                  aria-hidden="true"
+                  [style.left.%]="l.x"
+                  [style.top.%]="l.y"
+                  [style.background-image]="'url(' + p.images[photo()] + ')'"
+                  [style.background-size]="l.w * lensZoom + 'px ' + l.h * lensZoom + 'px'"
+                  [style.background-position]="l.x + '% ' + l.y + '%'"
+                ></span>
+              }
+              <button type="button" class="zoom-toggle" (click)="zoomed.set(!zoomed())" [attr.aria-pressed]="zoomed()">
+                {{ zoomed() ? 'Ver la prenda entera' : 'Ver el emblema de cerca' }}
+              </button>
             } @else {
               <div class="no-photo" aria-hidden="true">{{ p.name.charAt(0) }}</div>
             }
@@ -33,6 +53,9 @@
             <a class="crumb" [routerLink]="['/categoria', c.slug]">{{ c.parent ? c.parent.name + ' / ' : '' }}{{ c.name }}</a>
           }
           <h1>{{ p.name }}</h1>
+          @if (placement(); as where) {
+            <p class="placement">{{ where }}</p>
+          }
           <p class="price sp-price">{{ price() }}</p>
           @if (p.currency === 'USD') {
             <p class="sp-muted small">Precio en bolivianos al tipo de cambio del día.</p>
