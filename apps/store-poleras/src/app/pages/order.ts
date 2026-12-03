@@ -1,29 +1,11 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatOrderNumber, type OrderStatus } from '@o-stores/contracts';
 import { whatsappLink } from '@o-stores/contracts/contact';
-import { CatalogApi, DesignUploader, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { CatalogApi, DesignUploader, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from '../ui/icon';
-
-/** Cómo llama el cliente a cada estado (el admin usa sus propios nombres). */
-const CUSTOMER_STATUS: Record<OrderStatus, string> = {
-  pending_payment: 'Recibido, falta el pago',
-  paid: 'Pagado',
-  preparing: 'En preparación',
-  ready_for_pickup: 'Listo para recoger',
-  shipped: 'En camino',
-  delivered: 'Entregado',
-  cancelled: 'Cancelado',
-};
-
-const dateTime = new Intl.DateTimeFormat('es-BO', {
-  day: 'numeric',
-  month: 'long',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/La_Paz',
-});
+import { CUSTOMER_STATUS, formatWhen } from '../ui/order-status';
 
 @Component({
   selector: 'sp-order',
@@ -38,12 +20,13 @@ export class OrderPage {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly uploader = inject(DesignUploader);
   private readonly context = inject(StoreContext);
+  private readonly myOrders = inject(MyOrders);
 
   readonly token = input.required<string>();
 
   protected readonly money = formatBs;
   protected readonly number = formatOrderNumber;
-  protected readonly when = (iso: string) => dateTime.format(new Date(iso));
+  protected readonly when = formatWhen;
   protected readonly statusLabel = CUSTOMER_STATUS;
   protected readonly copied = signal(false);
   /** Porcentaje de la subida del comprobante; null si no se está subiendo. */
@@ -74,6 +57,14 @@ export class OrderPage {
     const current = flow.indexOf(o.status);
     return flow.map((s, i) => ({ label: CUSTOMER_STATUS[s], state: i < current ? 'done' : i === current ? 'current' : 'next' }));
   });
+
+  constructor() {
+    // Quien abre el enlace de su pedido (también en otro celular) lo ve luego en «Mis pedidos».
+    effect(() => {
+      const o = this.order.value();
+      if (o && this.browser) this.myOrders.remember({ number: o.number, token: this.token(), createdAt: o.createdAt });
+    });
+  }
 
   /** Sube el comprobante directo a Storage y lo deja en el pedido. */
   protected async sendProof(input: HTMLInputElement): Promise<void> {

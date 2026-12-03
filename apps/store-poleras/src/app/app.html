@@ -22,6 +22,11 @@
                 <sp-icon name="instagram" />
               </a>
             }
+            @if (myOrders.orders().length) {
+              <a class="tool" routerLink="/mis-pedidos" aria-label="Mis pedidos" title="Mis pedidos">
+                <sp-icon name="receipt" />
+              </a>
+            }
             <button type="button" class="tool cart-button" (click)="cart.open.set(true)" [attr.aria-label]="'Carrito, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">
               <sp-icon name="bag" />
               @if (cart.count()) {
@@ -57,6 +62,7 @@
             @if (whatsapp(); as wa) {
               <li><a [href]="wa" target="_blank" rel="noopener"><sp-icon name="chat" /> Escríbenos por WhatsApp</a></li>
             }
+            <li><a routerLink="/mis-pedidos"><sp-icon name="receipt" /> Mis pedidos</a></li>
           </ul>
           <div class="foot-meta">
             <button type="button" class="sp-link-button theme" (click)="toggleTheme()">

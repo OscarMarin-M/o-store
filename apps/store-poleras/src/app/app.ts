@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -11,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { whatsappNumber } from '@o-stores/contracts/contact';
-import { Cart, CatalogApi, StoreContext } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, MyOrders, StoreContext } from '@o-stores/storefront-core';
 import { SpCartPanel } from './ui/cart-panel';
 import { SpIcon } from './ui/icon';
 
@@ -27,6 +28,7 @@ const THEME_KEY = 'o-stores:theme';
 export class App {
   protected readonly context = inject(StoreContext);
   protected readonly cart = inject(Cart);
+  protected readonly myOrders = inject(MyOrders);
   private readonly catalog = inject(CatalogApi);
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -48,6 +50,8 @@ export class App {
   });
 
   constructor() {
+    // Los pedidos guardados en el navegador se leen ya hidratada la página.
+    afterNextRender(() => this.myOrders.load());
     if (this.browser) {
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'light' || saved === 'dark') this.theme.set(saved);
