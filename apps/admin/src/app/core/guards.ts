@@ -26,8 +26,12 @@ export const superAdminGuard: CanActivateFn = () => {
 export const LAST_STORE_KEY = 'os:last-store';
 
 export const homeRedirectGuard: CanActivateFn = () => {
-  const me = inject(AuthService).me();
+  const auth = inject(AuthService);
+  const me = auth.me();
   const router = inject(Router);
+  // Al volver de Google se sigue a la página que se quería abrir (solo rutas internas).
+  const volver = auth.takeOAuthReturn();
+  if (volver && volver.startsWith('/') && !volver.startsWith('//') && volver !== '/') return router.parseUrl(volver);
   const last = lastStore();
   if (last && (me?.isSuperAdmin || me?.memberships.some((m) => m.storeId === last))) {
     return router.createUrlTree(['/tienda', last]);

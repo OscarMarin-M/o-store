@@ -9,6 +9,9 @@ import {
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+/** Dónde se guarda, durante el viaje a Google, la página a la que volver. */
+const OAUTH_RETURN_KEY = 'os:oauth-return';
+
 /**
  * Sesión con Supabase Auth y datos del usuario (GET /api/me).
  * Supabase solo se usa para la sesión; los datos siempre pasan por la API.
@@ -27,6 +30,8 @@ export class AuthService {
   /** true si se cerró la sesión porque venció; la página de entrar lo avisa. */
   readonly expired = signal(false);
   readonly isSuperAdmin = computed(() => this.me()?.isSuperAdmin ?? false);
+  /** Motivo con el que volvió Google si no se pudo entrar (lo muestra la página de entrar). */
+  readonly oauthError = signal<string | null>(null);
 
   /**
    * Se ejecuta al arrancar la app (provideAppInitializer) y en cada reintento del
@@ -39,10 +44,12 @@ export class AuthService {
         const config = await firstValueFrom(
           this.http.get<ClientConfigDto>('/api/public/config'),
         );
-        this.client = createClient(
-          config.supabaseUrl,
-          config.supabasePublishableKey,
-        );
+        // PKCE: al volver de Google llega un código de un solo uso (no el token en la
+        // dirección) y supabase-js lo canjea por la sesión al iniciarse.
+        this.client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+          auth: { flowType: 'pkce', detectSessionInUrl: true },
+        });
+        this.readOAuthError();
         this.client.auth.onAuthStateChange((_event, session) => {
           this.session.set(session);
           if (!session) this.me.set(null);
@@ -66,6 +73,47 @@ export class AuthService {
 
   token(): string | null {
     return this.session()?.access_token ?? null;
+  }
+
+  /**
+   * Entrar con Google: va a Google y vuelve al admin con la sesión iniciada.
+   * `volver` es la página a la que se quería ir; se recuerda durante el viaje.
+   */
+  async signInWithGoogle(volver: string): Promise<string | null> {
+    if (!this.client) return 'La API todavía no responde. Espera unos segundos e inténtalo de nuevo.';
+    try {
+      sessionStorage.setItem(OAUTH_RETURN_KEY, volver);
+    } catch {
+      // Sin sessionStorage se vuelve al inicio.
+    }
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${location.origin}/`, queryParams: { prompt: 'select_account' } },
+    });
+    return error ? 'No se pudo abrir Google. Inténtalo de nuevo en un momento.' : null;
+  }
+
+  /** Página a la que volver tras entrar con Google (se consume una vez). */
+  takeOAuthReturn(): string | null {
+    try {
+      const volver = sessionStorage.getItem(OAUTH_RETURN_KEY);
+      sessionStorage.removeItem(OAUTH_RETURN_KEY);
+      return volver;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Si Google devolvió un error (canceló, sin permiso…), lo deja para la página de entrar. */
+  private readOAuthError(): void {
+    const params = new URLSearchParams(location.search || location.hash.replace(/^#/, ''));
+    const code = params.get('error');
+    if (!code) return;
+    this.oauthError.set(
+      code === 'access_denied'
+        ? 'No se completó la entrada con Google. Vuelve a intentarlo o entra con tu correo.'
+        : `Google no permitió entrar: ${params.get('error_description') ?? code}.`,
+    );
   }
 
   /** Devuelve un mensaje de error para mostrar, o null si entró. */
