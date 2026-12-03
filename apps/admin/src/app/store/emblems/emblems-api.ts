@@ -8,13 +8,32 @@ import {
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
 
-/** Una tanda de propuestas y lo que se pidió para obtenerla (null si se pegó a mano). */
+/** Emblema subido como imagen (PNG, WebP o JPG). */
+export interface EmblemImage {
+  file: File;
+  /** URL local (blob:) para mostrarlo; vive mientras el admin esté abierto. */
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** Una propuesta: dibujo SVG (generado o pegado) o imagen subida (`svg` vacío). */
+export interface EmblemItem extends EmblemProposalDto {
+  image?: EmblemImage;
+}
+
+/** Una tanda de propuestas y lo que se pidió para obtenerla (null si se añadió a mano). */
 export interface EmblemRound {
   id: number;
   label: string;
   request: EmblemRequest | null;
-  proposals: EmblemProposalDto[];
+  proposals: EmblemItem[];
 }
+
+export const EMBLEM_IMAGE_TYPES = ['image/png', 'image/webp', 'image/jpeg'];
+export const EMBLEM_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/** Lado mínimo para imprimir a unos 9 cm a 300 ppp. */
+export const EMBLEM_IMAGE_MIN_SIDE = 1100;
 
 /**
  * Generador de emblemas. Las tandas se guardan en memoria por tienda para no
@@ -68,7 +87,7 @@ export class EmblemsApi {
   }
 
   /** Añade emblemas pegados a mano (ya saneados) como una tanda más. */
-  addPasted(storeId: string, proposals: EmblemProposalDto[]): EmblemRound {
+  addPasted(storeId: string, proposals: EmblemItem[]): EmblemRound {
     const label = `Añadidos: ${proposals.map((p) => p.title).join(', ')}`.slice(0, 140);
     return this.add(storeId, { id: 0, label, request: null, proposals });
   }
@@ -81,6 +100,8 @@ export class EmblemsApi {
   }
 
   forget(storeId: string, roundId: number): void {
+    const round = this.rounds.get(storeId)?.().find((r) => r.id === roundId);
+    for (const p of round?.proposals ?? []) if (p.image) URL.revokeObjectURL(p.image.url);
     this.rounds
       .get(storeId)
       ?.update((list) => list.filter((r) => r.id !== roundId));
@@ -158,16 +179,47 @@ function fitToBox(block: string, inner: string): string {
   return `<g transform="matrix(${r(k)} 0 0 ${r(k)} ${r(tx)} ${r(ty)})">${inner}</g>`;
 }
 
+/** Lee una imagen subida y sus medidas. */
+export async function loadEmblemImage(file: File): Promise<EmblemImage> {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error(`${file.name}: no se pudo abrir la imagen`);
+  }
+  return { file, url, width: img.naturalWidth, height: img.naturalHeight };
+}
+
+/** Nombre legible a partir del archivo: «gon-contraluz_v2.png» → «Gon contraluz v2». */
+export function titleFromFile(name: string): string {
+  const base = name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 80) || 'Emblema';
+}
+
+/** Dónde dibujar una imagen dentro de una caja cuadrada sin deformarla (centrada). */
+export function containBox(box: { x: number; y: number; size: number }, w: number, h: number) {
+  const k = box.size / Math.max(w, h);
+  return { x: box.x + (box.size - w * k) / 2, y: box.y + (box.size - h * k) / 2, w: w * k, h: h * k };
+}
+
 /** URL de imagen para un SVG (data URL: no ejecuta nada, se pinta como imagen). */
 export function svgUrl(svg: string): string {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-/** Pinta un SVG en un lienzo y lo devuelve como JPEG, para subirlo como foto del producto. */
+/**
+ * Pinta un SVG en un lienzo y lo devuelve como JPEG, para subirlo como foto del
+ * producto. Con `overlay`, dibuja encima una imagen (emblema PNG) en la caja
+ * indicada, en coordenadas del `viewBox` del SVG.
+ */
 export async function svgToJpeg(
   svg: string,
   width: number,
   height: number,
+  overlay?: { image: EmblemImage; box: { x: number; y: number; size: number }; viewBox: string },
 ): Promise<Blob> {
   const img = new Image();
   img.width = width;
@@ -180,11 +232,18 @@ export async function svgToJpeg(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('El navegador no permite dibujar la foto');
   ctx.drawImage(img, 0, 0, width, height);
+  if (overlay) {
+    const [vx, vy, vw] = overlay.viewBox.split(/\s+/).map(Number);
+    const k = width / vw;
+    const emblem = new Image();
+    emblem.src = overlay.image.url;
+    await emblem.decode();
+    const r = containBox(overlay.box, overlay.image.width, overlay.image.height);
+    ctx.globalAlpha = 0.96;
+    ctx.drawImage(emblem, (r.x - vx) * k, (r.y - vy) * k, r.w * k, r.h * k);
+    ctx.globalAlpha = 1;
+  }
   return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('No se pudo crear la foto'))),
-      'image/jpeg',
-      0.9,
-    ),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear la foto'))), 'image/jpeg', 0.9),
   );
 }

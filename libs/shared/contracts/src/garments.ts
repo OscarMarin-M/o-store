@@ -34,6 +34,16 @@ export function emblemCenter(o: Pick<GarmentOptions, 'kind' | 'oversize'>): { x:
   return { x: 400 + g.body * 0.47, y: g.shoulderY + (o.kind === 'hoodie' ? 150 : 118) };
 }
 
+/**
+ * Caja cuadrada del emblema en la ilustración (coordenadas de 800×1000). Sirve
+ * para superponer un emblema en imagen (PNG) sobre la prenda dibujada.
+ */
+export function emblemBox(o: Pick<GarmentOptions, 'kind' | 'oversize' | 'emblemScale'>): { x: number; y: number; size: number } {
+  const c = emblemCenter(o);
+  const size = 100 * 0.78 * (o.emblemScale ?? 1);
+  return { x: c.x - size / 2, y: c.y - size / 2, size };
+}
+
 /** Recorte de primer plano (viewBox) alrededor del emblema, en proporción 4:5. */
 export function detailViewBox(o: Pick<GarmentOptions, 'kind' | 'oversize'>): string {
   const c = emblemCenter(o);
@@ -50,7 +60,7 @@ export function garmentSvg(o: GarmentOptions, viewBox = '0 0 800 1000', size = {
   const thread = dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.13)';
   const rib = mix(o.fabric, dark ? '#ffffff' : '#000000', 0.06);
   const c = emblemCenter(o);
-  const s = 0.78 * (o.emblemScale ?? 1);
+  const s = emblemBox(o).size / 100;
   // Ids propios: varias ilustraciones en la misma página no comparten recortes.
   const id = `g${++drawings}`;
   const hoodShift = g.neckY - 160;

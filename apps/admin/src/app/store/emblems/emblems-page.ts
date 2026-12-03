@@ -14,11 +14,11 @@ import {
   EMBLEM_APPROACHES,
   EMBLEM_APPROACH_LABELS,
   detailViewBox,
+  emblemBox,
   emblemDocument,
   garmentSvg,
   type DrawnGarment,
   type EmblemApproach,
-  type EmblemProposalDto,
   type EmblemRequest,
   type GarmentOptions,
 } from '@o-stores/contracts';
@@ -28,10 +28,17 @@ import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
 import {
+  EMBLEM_IMAGE_MAX_BYTES,
+  EMBLEM_IMAGE_MIN_SIDE,
+  EMBLEM_IMAGE_TYPES,
   EmblemsApi,
+  containBox,
+  loadEmblemImage,
   parsePastedSvgs,
   svgToJpeg,
   svgUrl,
+  titleFromFile,
+  type EmblemItem,
   type EmblemRound,
 } from './emblems-api';
 
@@ -48,7 +55,7 @@ const FABRICS = [
 interface Picked {
   roundId: number;
   index: number;
-  proposal: EmblemProposalDto;
+  proposal: EmblemItem;
 }
 
 /**
@@ -147,8 +154,20 @@ export class EmblemsPage {
 
   private previewMap(render: (svg: string) => string): Map<string, string> {
     const map = new Map<string, string>();
+    // Los emblemas en imagen no pasan por aquí: se superponen con HTML (ver `overlay`).
     for (const r of this.rounds()) r.proposals.forEach((p, i) => map.set(this.key(r.id, i), render(p.svg)));
     return map;
+  }
+
+  /** La prenda sin emblema, para superponerle encima un emblema en imagen. */
+  protected readonly bareGarment = computed(() =>
+    svgUrl(garmentSvg({ ...this.options(), emblem: '' }, '0 0 800 1000', { width: 240, height: 300 })),
+  );
+
+  /** Posición (en % de la ilustración) de un emblema en imagen sobre la prenda. */
+  protected overlay(image: { width: number; height: number }): Record<string, string> {
+    const r = containBox(emblemBox(this.options()), image.width, image.height);
+    return { left: `${r.x / 8}%`, top: `${r.y / 10}%`, width: `${r.w / 8}%`, height: `${r.h / 10}%` };
   }
 
   protected readonly canGenerate = computed(
@@ -192,17 +211,50 @@ export class EmblemsPage {
     }
   }
 
-  /** Lee los .svg elegidos (uno o varios) y los añade como una tanda. */
+  /**
+   * Lee los archivos elegidos: los .svg se sanean como dibujos y las imágenes
+   * (PNG, WebP, JPG) se añaden tal cual. Todos van en una misma tanda.
+   */
   protected async addFiles(input: HTMLInputElement): Promise<void> {
+    const store = this.store();
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) return;
-    const tooBig = files.filter((f) => f.size > 120_000);
-    const texts = await Promise.all(files.filter((f) => f.size <= 120_000).map((f) => f.text()));
-    this.addSvgText(texts.join('\n'), 'Esos archivos no tienen un dibujo SVG válido');
-    if (tooBig.length) {
-      this.pasteNote.set(`${tooBig.map((f) => f.name).join(', ')}: pesa más de 120 KB. Un emblema simple pesa mucho menos`);
+    if (!store || !files.length) return;
+    const notes: string[] = [];
+    const svgFiles = files.filter((f) => f.type === 'image/svg+xml' || f.name.toLowerCase().endsWith('.svg'));
+    const imageFiles = files.filter((f) => EMBLEM_IMAGE_TYPES.includes(f.type));
+    const other = files.filter((f) => !svgFiles.includes(f) && !imageFiles.includes(f));
+    if (other.length) notes.push(`${other.map((f) => f.name).join(', ')}: usa PNG, WebP, JPG o SVG`);
+
+    const items: EmblemItem[] = [];
+    for (const f of svgFiles) {
+      if (f.size > 120_000) {
+        notes.push(`${f.name}: pesa más de 120 KB. Un emblema SVG simple pesa mucho menos`);
+        continue;
+      }
+      const { proposals, skipped } = parsePastedSvgs(await f.text());
+      items.push(...proposals);
+      if (skipped) notes.push(`${f.name}: no tenía formas válidas`);
     }
+    for (const f of imageFiles) {
+      if (f.size > EMBLEM_IMAGE_MAX_BYTES) {
+        notes.push(`${f.name}: pesa ${(f.size / 1048576).toFixed(1)} MB y el límite es 5 MB`);
+        continue;
+      }
+      try {
+        const image = await loadEmblemImage(f);
+        items.push({ title: titleFromFile(f.name), concept: '', svg: '', image });
+        if (f.type === 'image/jpeg') notes.push(`${f.name}: el JPG no tiene fondo transparente; se verá su recuadro sobre la tela. Mejor PNG`);
+        if (Math.max(image.width, image.height) < EMBLEM_IMAGE_MIN_SIDE) {
+          notes.push(`${f.name}: mide ${image.width}×${image.height} px. Para imprimir a 9 cm conviene al menos ${EMBLEM_IMAGE_MIN_SIDE} px de lado`);
+        }
+      } catch (e) {
+        notes.push(e instanceof Error ? e.message : `${f.name}: no se pudo abrir`);
+      }
+    }
+    this.pasteError.set(items.length ? null : 'Ninguno de esos archivos se pudo añadir');
+    if (items.length) this.api.addPasted(store.id, items);
+    this.pasteNote.set(notes.length ? notes.join('. ') : null);
   }
 
   private addSvgText(text: string, emptyMessage: string): boolean {
@@ -227,7 +279,7 @@ export class EmblemsPage {
     this.feedback.set('');
   }
 
-  protected adjust(round: EmblemRound, p: EmblemProposalDto): Promise<void> {
+  protected adjust(round: EmblemRound, p: EmblemItem): Promise<void> {
     const feedback = this.feedback().trim();
     if (feedback.length < 3) {
       this.error.set('Di qué quieres cambiar del emblema');
@@ -265,7 +317,8 @@ export class EmblemsPage {
 
   protected pickedPreview(): string | null {
     const p = this.picked();
-    return p ? (this.garmentPreviews().get(this.key(p.roundId, p.index)) ?? null) : null;
+    if (!p) return null;
+    return p.proposal.image ? this.bareGarment() : (this.garmentPreviews().get(this.key(p.roundId, p.index)) ?? null);
   }
 
   /** Crea el producto en borrador con la foto de la prenda y el primer plano del emblema. */
@@ -281,25 +334,23 @@ export class EmblemsPage {
     }
     this.createError.set(null);
     try {
-      const o: GarmentOptions = {
-        ...this.options(),
-        emblem: picked.proposal.svg,
-      };
+      const image = picked.proposal.image;
+      // Un emblema en imagen se pinta encima de la prenda dibujada sin emblema.
+      const o: GarmentOptions = { ...this.options(), emblem: image ? '' : picked.proposal.svg };
       const size = { width: 1080, height: 1350 };
-      const shots = [
-        garmentSvg(o, '0 0 800 1000', size),
-        garmentSvg(o, detailViewBox(o), size),
-      ];
+      const box = emblemBox(o);
+      const shots = ['0 0 800 1000', detailViewBox(o)].map((viewBox) => ({ viewBox, svg: garmentSvg(o, viewBox, size) }));
+      const total = shots.length + (image ? 1 : 0);
       const images: string[] = [];
-      for (const [i, svg] of shots.entries()) {
-        this.creating.set(`Subiendo foto ${i + 1} de ${shots.length}…`);
-        const blob = await svgToJpeg(svg, size.width, size.height);
-        const target = await this.products.requestImageUpload(store.id, 'jpg');
-        const file = new File([blob], `emblema-${i + 1}.jpg`, {
-          type: 'image/jpeg',
-        });
-        await uploadWithProgress(target.signedUrl, file, () => undefined).done;
-        images.push(target.path);
+      for (const [i, shot] of shots.entries()) {
+        this.creating.set(`Subiendo foto ${i + 1} de ${total}…`);
+        const blob = await svgToJpeg(shot.svg, size.width, size.height, image ? { image, box, viewBox: shot.viewBox } : undefined);
+        images.push(await this.upload(store.id, new File([blob], `emblema-${i + 1}.jpg`, { type: 'image/jpeg' })));
+      }
+      // El archivo original del emblema, como última foto: sirve para imprimir.
+      if (image) {
+        this.creating.set(`Subiendo foto ${total} de ${total}…`);
+        images.push(await this.upload(store.id, image.file));
       }
       this.creating.set('Creando el producto…');
       const product = await this.products.create(store.id, {
@@ -332,6 +383,13 @@ export class EmblemsPage {
     } finally {
       this.creating.set(null);
     }
+  }
+
+  private async upload(storeId: string, file: File): Promise<string> {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const target = await this.products.requestImageUpload(storeId, ext);
+    await uploadWithProgress(target.signedUrl, file, () => undefined).done;
+    return target.path;
   }
 
   private async run(
