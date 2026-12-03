@@ -6,6 +6,7 @@ import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ToastService } from '../../core/toast.service';
+import { AuthService } from '../../core/auth.service';
 
 const ICON_TYPES: Record<string, LogoUploadInput['extension']> = {
   'image/png': 'png',
@@ -32,8 +33,13 @@ interface Values {
   template: `
     <form (submit)="$event.preventDefault(); save()" novalidate>
       <os-form-section heading="Nombre, redes e icono" icon="badge" description="Lo que la tienda dice de sí misma en la cabecera, el pie y la pestaña del navegador.">
-        <os-field label="Nombre de la tienda" span="half" [error]="errors()['name']">
-          <input osControl maxlength="80" autocomplete="off" [value]="values().name" (input)="set('name', $any($event.target).value)" />
+        <os-field
+          label="Nombre de la tienda"
+          span="half"
+          [hint]="canRename() ? null : 'Lo cambia la plataforma. Si necesitas otro nombre, pídelo.'"
+          [error]="errors()['name']"
+        >
+          <input osControl maxlength="80" autocomplete="off" [readonly]="!canRename()" [value]="values().name" (input)="set('name', $any($event.target).value)" />
         </os-field>
         <os-field label="Lema" span="half" optional hint="Una frase corta. Ej.: Guiños para los que entienden" [error]="errors()['tagline']">
           <input osControl maxlength="120" autocomplete="off" [value]="values().tagline" (input)="set('tagline', $any($event.target).value)" />
@@ -131,6 +137,8 @@ interface Values {
 })
 export class OsIdentitySection {
   private readonly stores = inject(StoresService);
+  /** El nombre lo decide la plataforma: solo el super_admin lo edita. */
+  protected readonly canRename = inject(AuthService).isSuperAdmin;
   private readonly toast = inject(ToastService);
   private readonly store = computed(() => this.stores.active());
 

@@ -20,6 +20,8 @@ export type StoreSectionGroup = (typeof STORE_SECTION_GROUPS)[number];
 
 const everyone: Role[] = ['store_owner', 'store_staff'];
 const ownerOnly: Role[] = ['store_owner'];
+/** Solo la plataforma (el super_admin pasa siempre; ningún rol de tienda). */
+const platformOnly: Role[] = [];
 
 /** Menú y rutas de una tienda salen de esta lista. */
 export const STORE_SECTIONS: StoreSection[] = [
@@ -33,6 +35,6 @@ export const STORE_SECTIONS: StoreSection[] = [
   { path: 'clientes', label: 'Clientes', icon: 'group', roles: ownerOnly, group: 'Ventas' },
   { path: 'equipo', label: 'Equipo', icon: 'badge', roles: ownerOnly, group: 'Tienda', feature: 'team' },
   { path: 'apariencia', label: 'Logo y colores', icon: 'palette', roles: ownerOnly, group: 'Tienda' },
-  { path: 'dominios', label: 'Dominios', icon: 'language', roles: ownerOnly, group: 'Tienda' },
+  { path: 'dominios', label: 'Dominios', icon: 'language', roles: platformOnly, group: 'Tienda' },
   { path: 'ajustes', label: 'Ajustes', icon: 'settings', roles: ownerOnly, group: 'Tienda' },
 ];
