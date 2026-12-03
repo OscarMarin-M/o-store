@@ -96,8 +96,11 @@ export function inkStroke(points, { thin = 1.6, thick = 3.6, nib = 35, wobble = 
   return `<path d="M${ring.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z"/>`;
 }
 
-/** Desplaza un polígono cerrado (sentido horario en pantalla) hacia fuera (+) o dentro (−). */
-export function offsetPolygon(poly, d) {
+/**
+ * Desplaza un polígono cerrado hacia fuera (+) o dentro (−). `miter` limita
+ * cuánto se alarga una esquina aguda (en múltiplos de `d`).
+ */
+export function offsetPolygon(poly, d, miter = 3.3) {
   const n = poly.length;
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -110,7 +113,7 @@ export function offsetPolygon(poly, d) {
     const by = n1[1] + n2[1];
     const bl = Math.hypot(bx, by) || 1;
     const cos = (n1[0] * bx + n1[1] * by) / bl;
-    const k = d / Math.max(0.3, cos);
+    const k = d / Math.max(1 / miter, cos);
     out.push([c[0] + (bx / bl) * k, c[1] + (by / bl) * k]);
   }
   return out;
@@ -174,4 +177,42 @@ export function neonTube(points, { width = 3.4, line = 1 } = {}) {
     ...cap(pts[0], dirs[0], Math.PI / 2),
   ];
   return `<path d="M${ring.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z" fill="none" stroke="#000" stroke-width="${line}" stroke-linejoin="round"/>`;
+}
+
+/**
+ * Curva suave cerrada que pasa por los puntos (Catmull-Rom convertida a Bézier
+ * cúbicas). Devuelve el atributo `d` y la misma forma muestreada como polígono
+ * (para calcular cortes con `offsetPolygon`). `sharp` marca índices que quedan
+ * como esquina (puntas de pelo, dedos).
+ */
+export function smooth(points, { sharp = [], tension = 1, steps = 6 } = {}) {
+  const n = points.length;
+  const at = (i) => points[((i % n) + n) % n];
+  const corner = new Set(sharp.map((i) => ((i % n) + n) % n));
+  let d = `M${r1(at(0)[0])} ${r1(at(0)[1])}`;
+  const sampled = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+    const k = tension / 6;
+    const c1 = corner.has(i) ? p1 : [p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k];
+    const c2 = corner.has((i + 1) % n) ? p2 : [p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k];
+    d += ` C${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(p2[0])} ${r1(p2[1])}`;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const u = 1 - t;
+      sampled.push([
+        u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0],
+        u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1],
+      ]);
+    }
+  }
+  return { d: d + ' Z', points: sampled };
+}
+
+/** Polígono como `d` de un path. */
+export function ringPath(points) {
+  return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z`;
 }

@@ -1,7 +1,10 @@
 // Saneado de emblemas SVG (sin zod: lo usan la API y el admin). Un emblema es
-// contenido SVG de un solo color en una caja de 100×100. El SVG puede llevar
-// scripts, enlaces e imágenes externas; aquí se reconstruye desde cero con una
-// lista blanca de elementos y atributos, y todo color pasa a `currentColor`.
+// contenido SVG en una caja de 100×100. El SVG puede llevar scripts, enlaces e
+// imágenes externas; aquí se reconstruye desde cero con una lista blanca de
+// elementos y atributos. Los colores en hexadecimal se conservan (paleta propia
+// del emblema); cualquier otro valor pasa a `currentColor`, la «tinta» que se
+// elige en el admin según la tela. El negro puro (#000, #000000) también cuenta
+// como tinta: es el color por defecto de los emblemas de una tinta y de Inkscape.
 
 const SHAPES = new Set(['path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect']);
 const NUMBER = /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i;
@@ -22,6 +25,7 @@ const PATTERNS: Record<string, RegExp> = {
   transform: /^((translate|scale|rotate|matrix|skewX|skewY)\([0-9eE.,\s+-]*\)\s*,?\s*)+$/,
 };
 const MAX_ELEMENTS = 400;
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /**
  * Devuelve el contenido del emblema reconstruido (sin la etiqueta `<svg>`), o
@@ -74,7 +78,14 @@ function cleanAttributes(attrs: string): string {
     const key = rawKey.toLowerCase();
     const value = (dq ?? sq ?? '').trim();
     if (key === 'fill' || key === 'stroke') {
-      kept.push(`${key}="${value === 'none' || value === 'transparent' ? 'none' : 'currentColor'}"`);
+      const hex = value.toLowerCase();
+      const color =
+        value === 'none' || value === 'transparent'
+          ? 'none'
+          : HEX.test(hex) && hex !== '#000' && hex !== '#000000'
+            ? hex
+            : 'currentColor';
+      kept.push(`${key}="${color}"`);
     } else if (NUMERIC.has(key)) {
       if (NUMBER.test(value)) kept.push(`${key}="${value}"`);
     } else if (ENUMS[key]) {

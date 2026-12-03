@@ -2,12 +2,21 @@ import { garmentSvg, sanitizeEmblemSvg } from '@o-stores/contracts';
 import { describe, expect, it } from 'vitest';
 
 describe('sanitizeEmblemSvg', () => {
-  it('conserva la geometría y pasa los colores a currentColor', () => {
+  it('conserva la geometría y los colores hexadecimales; el resto pasa a currentColor', () => {
     const out = sanitizeEmblemSvg(
       '<svg viewBox="0 0 100 100"><g transform="translate(10 5) scale(0.8)"><path d="M10 10 L90 90" stroke="#ff0000" fill="none" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="20" fill="red"/></g></svg>',
     );
     expect(out).toBe(
-      '<g transform="translate(10 5) scale(0.8)"><path d="M10 10 L90 90" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="20" fill="currentColor"/></g>',
+      '<g transform="translate(10 5) scale(0.8)"><path d="M10 10 L90 90" stroke="#ff0000" fill="none" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="20" fill="currentColor"/></g>',
+    );
+  });
+
+  it('no deja colar nada por un color', () => {
+    const out = sanitizeEmblemSvg(
+      '<rect width="5" height="5" fill="url(#x)"/><rect width="5" height="5" fill="#abc&quot; onload=&quot;x"/><rect width="5" height="5" fill="#1234"/><rect width="5" height="5" fill="#ABC"/><rect width="5" height="5" fill="#000"/>',
+    );
+    expect(out).toBe(
+      '<rect width="5" height="5" fill="currentColor"/><rect width="5" height="5" fill="currentColor"/><rect width="5" height="5" fill="currentColor"/><rect width="5" height="5" fill="#abc"/><rect width="5" height="5" fill="currentColor"/>',
     );
   });
 

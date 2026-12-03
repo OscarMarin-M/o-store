@@ -26,3 +26,6 @@ __screenshots__/
 
 # SQL pendiente para el SQL Editor de Supabase (se genera por sesión)
 db/sql-editor/
+
+# Imágenes de referencia para dibujar emblemas (pueden tener derechos de autor)
+emblemas/referencias/

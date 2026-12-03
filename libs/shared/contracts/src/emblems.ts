@@ -6,7 +6,7 @@ export type EmblemApproach = (typeof EMBLEM_APPROACHES)[number];
 
 export const EMBLEM_APPROACH_LABELS: Record<EmblemApproach, string> = {
   any: 'Que proponga',
-  silhouette: 'Silueta',
+  silhouette: 'Figura',
   object: 'Objeto',
   symbol: 'Símbolo',
   lettering: 'Letra o cifra',
