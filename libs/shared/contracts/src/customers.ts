@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { listQuerySchema, type Page } from './lists';
-export { whatsappNumber } from './contact';
+export { whatsappLink, whatsappNumber } from './contact';
 
 /** Texto opcional: vacío o solo espacios cuenta como null. */
 export const optionalText = (max: number, message = `Hasta ${max} caracteres`) =>

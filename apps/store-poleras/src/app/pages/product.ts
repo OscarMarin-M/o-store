@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
 import { Cart, CatalogApi, MAX_LINE_QUANTITY, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
+import { whatsappLink } from '@o-stores/contracts/contact';
 import { SpIcon } from '../ui/icon';
 
 /** Muestras de los colores más comunes; un color sin muestra se ve solo con su nombre. */
@@ -172,6 +173,12 @@ export class ProductPage {
       this.meta.updateTag({ name: 'description', content: (p.description ?? `${p.name} en ${store.name}.`).slice(0, 160) });
     });
   }
+
+  /** Chat con la tienda sobre esta prenda (null si no configuró WhatsApp). */
+  protected readonly ask = computed(() => {
+    const p = this.p();
+    return p ? whatsappLink(this.context.store()?.whatsapp ?? null, `Hola, tengo una duda sobre ${p.name} (código ${p.code}).`) : null;
+  });
 
   /** Dónde va el emblema, si la tienda lo indica en sus datos de prenda. */
   protected readonly placement = computed(() => {

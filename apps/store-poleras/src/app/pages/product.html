@@ -138,6 +138,9 @@
           <ul class="assure">
             <li><sp-icon name="parcel" />Recojo en La Paz o encomienda a tu departamento.</li>
             <li><sp-icon name="qr" />Pagas con QR cuando confirmamos tu pedido por WhatsApp.</li>
+            @if (ask(); as wa) {
+              <li><sp-icon name="chat" /><a [href]="wa" target="_blank" rel="noopener">¿Dudas sobre esta prenda? Pregúntanos por WhatsApp</a></li>
+            }
           </ul>
 
           @if (p.details.length) {
