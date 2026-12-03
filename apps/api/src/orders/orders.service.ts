@@ -555,7 +555,14 @@ export class OrdersService {
             : {};
       await db
         .updateTable('orders')
-        .set({ status: to, ...payment, version: current.version + 1, updatedAt: new Date() })
+        .set({
+          status: to,
+          ...payment,
+          // La guía se anota al enviar (y se puede corregir volviendo a marcarlo).
+          ...(to === 'shipped' && input.shipmentReference !== undefined ? { shipmentReference: input.shipmentReference } : {}),
+          version: current.version + 1,
+          updatedAt: new Date(),
+        })
         .where('id', '=', orderId)
         .execute();
       await this.event(db, orderId, user, {
@@ -933,6 +940,7 @@ export class OrdersService {
       deliveryZoneName: o.deliveryZoneName,
       deliveryCity: o.deliveryCity,
       deliveryCarrier: o.deliveryCarrier,
+      shipmentReference: o.shipmentReference,
       deliveryAddress: o.deliveryAddress,
       deliveryCost: Number(o.deliveryCost),
       subtotal: Number(o.subtotal),
@@ -1024,6 +1032,7 @@ export class OrdersService {
       deliveryZoneName: o.deliveryZoneName,
       deliveryCity: o.deliveryCity,
       deliveryCarrier: o.deliveryCarrier,
+      shipmentReference: o.shipmentReference,
       deliveryAddress: o.deliveryAddress,
       items: items.map((i, n) => ({
         name: i.name,

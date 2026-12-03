@@ -38,6 +38,7 @@ import { ListMemory } from '../../core/list-memory';
 import { AttentionService } from '../../core/attention.service';
 import { ToastService } from '../../core/toast.service';
 import { AdminTitleStrategy } from '../../core/title.strategy';
+import { NOTIFY_LABELS, statusMessage } from './order-messages';
 
 /** Texto del botón que lleva a cada estado. */
 const ACTION_LABELS: Record<OrderStatus, string> = {
@@ -61,7 +62,7 @@ const ACTION_ICONS: Record<OrderStatus, string> = {
 };
 
 /** Cambios que piden un dato o una confirmación antes de hacerse. */
-type PanelAction = 'paid' | 'delivered' | 'cancelled';
+type PanelAction = 'paid' | 'shipped' | 'delivered' | 'cancelled';
 
 @Component({
   selector: 'os-order-detail-page',
@@ -109,6 +110,10 @@ export class OrderDetailPage {
   protected readonly paymentMethod = signal<PaymentMethod | null>(null);
   protected readonly panelNote = signal('');
   protected readonly panelError = signal('');
+  protected readonly shipmentReference = signal('');
+  /** Tras un cambio de estado: avisar al cliente por WhatsApp con el mensaje de ese paso. */
+  protected readonly notify = signal<{ status: OrderStatus; link: string } | null>(null);
+  protected readonly notifyLabels = NOTIFY_LABELS;
 
   protected readonly note = signal('');
   protected readonly savingNote = signal(false);
@@ -149,10 +154,13 @@ export class OrderDetailPage {
     const o = this.order();
     if (!o) return null;
     const handOver: OrderStatus = o.deliveryType === 'pickup' ? 'ready_for_pickup' : 'shipped';
+    // Con productos bajo pedido (se estampan al comprar), tras el pago toca prepararlos.
+    const madeToOrder = o.items.some((i) => !i.stockTracked);
     switch (o.status) {
       case 'pending_payment':
         return 'paid';
       case 'paid':
+        return madeToOrder ? 'preparing' : handOver;
       case 'preparing':
         return handOver;
       case 'ready_for_pickup':
@@ -196,8 +204,10 @@ export class OrderDetailPage {
 
   protected async act(to: OrderStatus): Promise<void> {
     this.message.set(null);
-    if (to === 'paid' || to === 'delivered' || to === 'cancelled') {
+    this.notify.set(null);
+    if (to === 'paid' || to === 'shipped' || to === 'delivered' || to === 'cancelled') {
       this.panel.set(to);
+      this.shipmentReference.set(this.order()?.shipmentReference ?? '');
       // Si el cliente subió comprobante, casi seguro pagó con QR.
       this.paymentMethod.set(to === 'paid' && this.order()?.paymentProof ? 'qr' : null);
       this.panelNote.set('');
@@ -226,6 +236,7 @@ export class OrderDetailPage {
     }
     const ok = await this.change(to, {
       paymentMethod: to === 'paid' ? (this.paymentMethod() ?? undefined) : undefined,
+      shipmentReference: to === 'shipped' ? this.shipmentReference().trim() || null : undefined,
       note: this.panelNote().trim() || null,
     });
     if (ok) this.panel.set(null);
@@ -233,15 +244,26 @@ export class OrderDetailPage {
 
   private async change(
     to: OrderStatus,
-    extra: { paymentMethod?: PaymentMethod; note?: string | null },
+    extra: { paymentMethod?: PaymentMethod; shipmentReference?: string | null; note?: string | null },
   ): Promise<boolean> {
     const store = this.store();
     const o = this.order();
     if (!store || !o || this.busy()) return false;
     this.busy.set(true);
     try {
-      const saved = await this.api.setStatus(store.id, o.id, { status: to, version: o.version, note: extra.note ?? null, ...(extra.paymentMethod ? { paymentMethod: extra.paymentMethod } : {}) });
+      const saved = await this.api.setStatus(store.id, o.id, {
+        status: to,
+        version: o.version,
+        note: extra.note ?? null,
+        ...(extra.paymentMethod ? { paymentMethod: extra.paymentMethod } : {}),
+        // Solo cuenta al pasar a enviado; la API lo ignora en los demás pasos.
+        shipmentReference: extra.shipmentReference ?? null,
+      });
       this.order.set(saved);
+      // El cliente no se entera solo: se ofrece avisarle con el mensaje de este paso.
+      const text = statusMessage(saved, store.name);
+      const link = text ? whatsappLink(saved.customerPhone, text) : null;
+      this.notify.set(link ? { status: saved.status, link } : null);
       this.message.set(null);
       this.toast.ok(`Pedido ${ORDER_STATUS_LABELS[saved.status].toLowerCase()}.`);
       void this.attention.refresh(store.id, true);

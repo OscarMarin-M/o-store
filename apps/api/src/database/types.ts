@@ -151,6 +151,7 @@ export interface OrdersTable {
   accessTokenHash: string | null;
   paymentProofPath: string | null;
   paymentProofAt: Date | null;
+  shipmentReference: string | null;
   deliveryCarrier: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;

@@ -123,6 +123,9 @@
           @if (o.deliveryZoneName) { <p>Zona {{ o.deliveryZoneName }}</p> }
           @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
           @if (o.deliveryCarrier) { <p>Por {{ o.deliveryCarrier }}. El flete se paga al recoger.</p> }
+          @if (o.shipmentReference) {
+            <p class="guide">Guía de tu encomienda: <strong>{{ o.shipmentReference }}</strong>. Muéstrala al recogerla.</p>
+          }
           @if (o.deliveryAddress) { <p class="pre">{{ o.deliveryAddress }}</p> }
           <p class="sp-muted small">Pedido hecho el {{ when(o.createdAt) }}</p>
         </section>
