@@ -10,6 +10,7 @@ import { ZodBody } from '../common/zod-body.pipe';
 import { CustomersService } from './customers.service';
 
 /** Clientes de la tienda. El personal también los usa, al registrar pedidos. */
+/** El personal busca y lee clientes desde el pedido; crear y editar fichas es del dueño. */
 @Controller('stores/:storeId/customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
@@ -24,7 +25,7 @@ export class CustomersController {
   }
 
   @Post()
-  @Roles('store_owner', 'store_staff')
+  @Roles('store_owner')
   create(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(customerInputSchema)) body: CustomerInput,
@@ -42,7 +43,7 @@ export class CustomersController {
   }
 
   @Put(':customerId')
-  @Roles('store_owner', 'store_staff')
+  @Roles('store_owner')
   update(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,

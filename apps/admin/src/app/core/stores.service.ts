@@ -23,15 +23,28 @@ export class StoresService {
     () => this.stores().find((s) => s.id === this.activeId()) ?? null,
   );
 
-  async load(): Promise<void> {
-    this.status.set('loading');
-    try {
-      const list = await firstValueFrom(this.http.get<StoreDto[]>('/api/stores'));
-      this.stores.set(list);
-      this.status.set('ready');
-    } catch {
-      this.status.set('error');
-    }
+  private loading: Promise<void> | null = null;
+
+  /** Carga las tiendas; si ya se están cargando, espera esa misma carga. */
+  load(): Promise<void> {
+    this.loading ??= (async () => {
+      this.status.set('loading');
+      try {
+        const list = await firstValueFrom(this.http.get<StoreDto[]>('/api/stores'));
+        this.stores.set(list);
+        this.status.set('ready');
+      } catch {
+        this.status.set('error');
+      } finally {
+        this.loading = null;
+      }
+    })();
+    return this.loading;
+  }
+
+  /** Espera a tener las tiendas (las carga si hace falta). Para los guards. */
+  async whenReady(): Promise<void> {
+    if (this.status() !== 'ready') await this.load();
   }
 
   async create(input: CreateStoreInput): Promise<StoreDto> {

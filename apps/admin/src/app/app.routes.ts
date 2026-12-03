@@ -3,7 +3,7 @@ import {
   authGuard,
   guestGuard,
   homeRedirectGuard,
-  storeRoleGuard,
+  storeAccessGuard, storeRoleGuard,
   superAdminGuard,
 } from './core/guards';
 import { STORE_SECTIONS } from './store/store-sections';
@@ -133,6 +133,7 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'tienda/:storeId',
+        canActivate: [storeAccessGuard],
         loadComponent: () =>
           import('./store/store-layout').then((m) => m.StoreLayout),
         children: [
@@ -141,7 +142,7 @@ export const appRoutes: Route[] = [
             (section): Route => ({
               path: section.path,
               title: section.label,
-              canActivate: [storeRoleGuard(section.roles)],
+              canActivate: [storeRoleGuard(section.roles, section.feature)],
               data: { title: section.label },
               // Toda pantalla con formulario pregunta antes de salir con cambios sin guardar.
               ...(SECTION_CHILDREN[section.path]

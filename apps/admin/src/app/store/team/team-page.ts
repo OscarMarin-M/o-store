@@ -93,11 +93,13 @@ const ROLE_LABEL: Record<StoreRole, string> = { store_staff: 'Personal', store_o
                           <span class="os-muted since">Desde el {{ day(m.createdAt) }}</span>
                         </span>
                       </span>
-                      <select osControl class="role" [attr.aria-label]="'Rol de ' + m.email" [value]="m.role" (change)="changeRole(m, $any($event.target).value)">
-                        @for (r of roles; track r.value) {
-                          <option [value]="r.value" [selected]="m.role === r.value">{{ r.label }}</option>
-                        }
-                      </select>
+                      <os-field class="role" [label]="'Rol de ' + m.email" labelHidden>
+                        <select osControl [value]="m.role" (change)="changeRole(m, $any($event.target).value)">
+                          @for (r of roles; track r.value) {
+                            <option [value]="r.value" [selected]="m.role === r.value">{{ r.label }}</option>
+                          }
+                        </select>
+                      </os-field>
                       <button type="button" class="os-icon-button" (click)="remove(m)" [attr.aria-label]="'Quitar a ' + m.email" [title]="'Quitar a ' + m.email">
                         <mat-icon>person_remove</mat-icon>
                       </button>
@@ -141,7 +143,7 @@ const ROLE_LABEL: Record<StoreRole, string> = { store_staff: 'Personal', store_o
     .email { overflow-wrap: anywhere; font-weight: 600; }
     .tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-2); }
     .since { font-size: var(--os-text-sm); }
-    .role { width: auto; min-width: 130px; }
+    .role { flex: none; width: 150px; }
   `,
 })
 export class TeamPage {
