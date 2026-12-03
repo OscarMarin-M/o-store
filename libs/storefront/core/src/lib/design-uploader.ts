@@ -19,8 +19,9 @@ export interface DesignUpload {
 const MB = DESIGN_MAX_BYTES / 1024 / 1024;
 
 /**
- * Sube el diseño de un cliente directo a Storage con una URL firmada de la API,
- * sin cuenta. Valida tipo y peso antes de empezar, y avisa del progreso.
+ * Sube un archivo del cliente (diseño o comprobante de pago) directo a Storage
+ * con una URL firmada de la API, sin cuenta. Valida tipo y peso antes de
+ * empezar, y avisa del progreso.
  */
 @Injectable({ providedIn: 'root' })
 export class DesignUploader {
@@ -36,13 +37,14 @@ export class DesignUploader {
     return null;
   }
 
-  upload(file: File, onProgress: (fraction: number) => void): DesignUpload {
+  /** `ticket`: ruta de la API (dentro de la tienda) que da la URL firmada. */
+  upload(file: File, onProgress: (fraction: number) => void, ticket = 'design-upload'): DesignUpload {
     const extension = extensionOf(file) as DesignExtension;
     let xhr: XMLHttpRequest | null = null;
     let aborted = false;
     const done = (async () => {
-      const ticket = await firstValueFrom(
-        this.http.post<DesignUploadDto>(`/api/public/stores/${this.context.id()}/design-upload`, { extension }),
+      const signed = await firstValueFrom(
+        this.http.post<DesignUploadDto>(`/api/public/stores/${this.context.id()}/${ticket}`, { extension }),
       );
       if (aborted) throw new DOMException('Cancelada', 'AbortError');
       await new Promise<void>((resolve, reject) => {
@@ -52,12 +54,12 @@ export class DesignUploader {
         xhr.onload = () => (xhr && xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Storage respondió ${xhr?.status}`)));
         xhr.onerror = () => reject(new Error('Sin conexión'));
         xhr.onabort = () => reject(new DOMException('Cancelada', 'AbortError'));
-        xhr.open('PUT', ticket.signedUrl);
+        xhr.open('PUT', signed.signedUrl);
         xhr.setRequestHeader('Content-Type', DESIGN_TYPES[extension]);
         xhr.send(file);
       });
       onProgress(1);
-      return ticket.path;
+      return signed.path;
     })();
     return {
       done,

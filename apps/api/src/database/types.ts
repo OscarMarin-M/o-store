@@ -70,6 +70,8 @@ export interface SettingsTable {
   currency: Generated<'BOB' | 'USD'>;
   productCodePrefix: Generated<string>;
   unpaidOrderHours: Generated<number | null>;
+  paymentQrPath: string | null;
+  paymentInstructions: string | null;
   updatedAt: Generated<Date>;
 }
 
@@ -147,6 +149,8 @@ export interface OrdersTable {
   deliveryMethodName: string | null;
   deliveryZoneName: string | null;
   accessTokenHash: string | null;
+  paymentProofPath: string | null;
+  paymentProofAt: Date | null;
   deliveryCarrier: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;

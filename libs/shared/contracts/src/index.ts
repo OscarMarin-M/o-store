@@ -434,3 +434,4 @@ export * from './storefront';
 export * from './emblems';
 export * from './emblem-svg';
 export * from './garments';
+export * from './payments';

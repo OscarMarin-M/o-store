@@ -317,3 +317,26 @@ p {
   padding: var(--os-space-3) var(--os-space-4) var(--os-space-4);
   border-top: 1px solid var(--os-color-line);
 }
+
+// Comprobante de pago: miniatura que abre el archivo completo.
+.proof {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+  margin-top: var(--os-space-3);
+  color: inherit;
+
+  img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border: 1px solid var(--os-color-line);
+    border-radius: 4px;
+  }
+
+  mat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+  }
+}

@@ -23,13 +23,55 @@
         }
 
         @if (o.status === 'pending_payment') {
-          <section class="next">
-            <h2>Qué pasa ahora</h2>
-            <p>La tienda te escribirá por WhatsApp para confirmar tu pedido y enviarte el QR de pago.</p>
-            @if (o.expiresAt) {
-              <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}; si no se paga hasta entonces, el pedido se cancela solo.</p>
-            }
-          </section>
+          @if (o.payment; as pay) {
+            <section class="pay" aria-labelledby="pay-title">
+              <div class="qr">
+                <img [src]="pay.qrUrl" alt="QR para pagar el pedido" />
+                <a class="sp-link-button" [href]="pay.qrUrl" target="_blank" rel="noopener">Abrir el QR para guardarlo</a>
+              </div>
+              <div class="pay-text">
+                <h2 id="pay-title">Paga con QR</h2>
+                <p class="amount sp-price">{{ money(o.total) }}</p>
+                <ol class="how">
+                  <li>Escanea el QR desde la app de tu banco. Si estás en el celular, guárdalo y elígelo desde tu galería.</li>
+                  <li>Paga el total exacto.</li>
+                  <li>Sube aquí la captura o el PDF del comprobante.</li>
+                </ol>
+                @if (pay.instructions) {
+                  <p class="pre sp-muted">{{ pay.instructions }}</p>
+                }
+                @if (o.proof; as proof) {
+                  <div class="proof">
+                    <a [href]="proof.url" target="_blank" rel="noopener" aria-label="Ver tu comprobante">
+                      @if (proof.isImage && proof.url) { <img [src]="proof.url" alt="" /> } @else { PDF }
+                    </a>
+                    <p>
+                      <strong>Comprobante enviado</strong>
+                      <span class="sp-muted">El {{ when(proof.at) }}. La tienda lo revisará y confirmará tu pago.</span>
+                    </p>
+                  </div>
+                }
+                <label class="sp-button upload" [class.sp-button-buy]="!o.proof" [attr.aria-busy]="progress() !== null">
+                  <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="sendProof($any($event.target))" [disabled]="progress() !== null" />
+                  {{ progress() !== null ? 'Subiendo… ' + progress() + ' %' : o.proof ? 'Cambiar comprobante' : 'Subir comprobante' }}
+                </label>
+                @if (proofError(); as e) {
+                  <p class="error" role="alert">{{ e }}</p>
+                }
+                @if (o.expiresAt) {
+                  <p class="sp-muted small">Te guardamos los productos hasta el {{ when(o.expiresAt) }}; si no se paga hasta entonces, el pedido se cancela solo.</p>
+                }
+              </div>
+            </section>
+          } @else {
+            <section class="next">
+              <h2>Qué pasa ahora</h2>
+              <p>La tienda te escribirá por WhatsApp para confirmar tu pedido y enviarte el QR de pago.</p>
+              @if (o.expiresAt) {
+                <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}; si no se paga hasta entonces, el pedido se cancela solo.</p>
+              }
+            </section>
+          }
         }
 
         <section class="box">

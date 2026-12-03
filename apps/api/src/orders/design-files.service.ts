@@ -8,8 +8,9 @@ import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module'
 const READ_SECONDS = 3600;
 
 /**
- * Diseños que suben los clientes: van a un bucket privado (order-files) con URLs
- * firmadas. La subida no pasa por la API; la lectura, solo con un enlace temporal.
+ * Archivos que suben los clientes (diseños y comprobantes de pago): van a un
+ * bucket privado (order-files) con URLs firmadas. La subida no pasa por la API;
+ * la lectura, solo con un enlace temporal.
  */
 @Injectable()
 export class DesignFilesService {
@@ -25,6 +26,24 @@ export class DesignFilesService {
     const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUploadUrl(path);
     if (error || !data) throw new InternalServerErrorException('No se pudo preparar la subida del diseño');
     return { path: data.path, signedUrl: data.signedUrl };
+  }
+
+  /** Carpeta de comprobantes de un pedido: un pedido solo acepta los suyos. */
+  static proofPrefix(storeId: string, orderId: string): string {
+    return `${storeId}/proofs/${orderId}/`;
+  }
+
+  async createProofUpload(storeId: string, orderId: string, extension: DesignExtension): Promise<DesignUploadDto> {
+    const path = `${DesignFilesService.proofPrefix(storeId, orderId)}${randomUUID()}.${extension}`;
+    const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new InternalServerErrorException('No se pudo preparar la subida del comprobante');
+    return { path: data.path, signedUrl: data.signedUrl };
+  }
+
+  /** URL de lectura temporal de un archivo (null si Storage no la dio). */
+  async readUrl(path: string): Promise<string | null> {
+    const { data } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUrl(path, READ_SECONDS);
+    return data?.signedUrl ?? null;
   }
 
   /** Diseños con su URL de lectura temporal (null si Storage no la dio). */

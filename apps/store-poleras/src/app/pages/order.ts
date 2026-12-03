@@ -2,7 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatOrderNumber, type OrderStatus } from '@o-stores/contracts';
-import { CatalogApi, formatBs } from '@o-stores/storefront-core';
+import { CatalogApi, DesignUploader, formatBs } from '@o-stores/storefront-core';
 
 /** Cómo llama el cliente a cada estado (el admin usa sus propios nombres). */
 const CUSTOMER_STATUS: Record<OrderStatus, string> = {
@@ -34,6 +34,7 @@ export class OrderPage {
   private readonly catalog = inject(CatalogApi);
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly uploader = inject(DesignUploader);
 
   readonly token = input.required<string>();
 
@@ -42,6 +43,9 @@ export class OrderPage {
   protected readonly when = (iso: string) => dateTime.format(new Date(iso));
   protected readonly statusLabel = CUSTOMER_STATUS;
   protected readonly copied = signal(false);
+  /** Porcentaje de la subida del comprobante; null si no se está subiendo. */
+  protected readonly progress = signal<number | null>(null);
+  protected readonly proofError = signal<string | null>(null);
 
   protected readonly order = resource({ params: () => this.token(), loader: ({ params }) => this.catalog.order(params) });
 
@@ -52,6 +56,26 @@ export class OrderPage {
     const current = flow.indexOf(o.status);
     return flow.map((s, i) => ({ label: CUSTOMER_STATUS[s], state: i < current ? 'done' : i === current ? 'current' : 'next' }));
   });
+
+  /** Sube el comprobante directo a Storage y lo deja en el pedido. */
+  protected async sendProof(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.browser) return;
+    const problem = this.uploader.check(file);
+    this.proofError.set(problem);
+    if (problem) return;
+    this.progress.set(0);
+    try {
+      const token = this.token();
+      const path = await this.uploader.upload(file, (f) => this.progress.set(Math.round(f * 100)), `orders/${encodeURIComponent(token)}/proof-upload`).done;
+      this.order.set(await this.catalog.submitProof(token, path));
+    } catch {
+      this.proofError.set('No se pudo subir el comprobante. Revisa tu conexión y vuelve a intentarlo.');
+    } finally {
+      this.progress.set(null);
+    }
+  }
 
   protected async copyLink(): Promise<void> {
     if (!this.browser) return;

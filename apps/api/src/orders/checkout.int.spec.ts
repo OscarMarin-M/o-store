@@ -15,19 +15,25 @@ import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
 import type { SupabaseAdmin } from '../database/database.module';
 import { DeliveryService } from '../delivery/delivery.service';
+import { PaymentsService } from '../payments/payments.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
 
 /** Storage falso: devuelve una URL por ruta. */
 const fakeDesigns = {
+  createProofUpload: async (store: string, orderId: string, ext: string) => ({
+    path: `${DesignFilesService.proofPrefix(store, orderId)}comprobante.${ext}`,
+    signedUrl: 'https://subida',
+  }),
+  readUrl: async (path: string) => `https://firmada/${path}`,
   withUrls: async (files: { area: string | null; name: string; path: string }[]) =>
     files.map((f) => ({ area: f.area, name: f.name, url: `https://firmada/${f.path}`, isImage: !f.path.endsWith('.pdf') })),
 } as unknown as DesignFilesService;
 
 /* Compra desde la tienda pública: entregas, invitado, enlace privado y vencimiento. */
 
-const config = { publicAssetUrl: () => null } as unknown as AppConfig;
+const config = { publicAssetUrl: (path: string | null) => (path ? `https://publico/${path}` : null) } as unknown as AppConfig;
 const rates = { usdBob: async () => ({ rate: 6.96 }) } as unknown as ExchangeRateService;
 const storeId = 'store-test';
 
@@ -211,6 +217,31 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(order).toMatchObject({ deliveryZoneName: 'Zona Sur', deliveryCost: 5, total: 205 });
   });
 
+  it('pago con QR: el pedido muestra el QR, acepta solo su comprobante y ya no vence', async () => {
+    const payments = new PaymentsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
+    // Una ruta de otra tienda o carpeta no se acepta como QR.
+    const badQr = await rejection(payments.update(storeId, { qrPath: 'otra-tienda/payments/qr.png', instructions: null }));
+    expect(fieldsOf(badQr)).toHaveProperty('qrPath');
+    const settings = await payments.update(storeId, { qrPath: `${storeId}/payments/qr.png`, instructions: 'Banco Unión, a nombre de O-store' });
+    expect(settings.qrUrl).toBe(`https://publico/${storeId}/payments/qr.png`);
+
+    const { accessToken } = await orders.checkout(storeId, guest());
+    const seen = await orders.publicOrder(storeId, accessToken);
+    expect(seen.payment).toEqual({ qrUrl: settings.qrUrl, instructions: 'Banco Unión, a nombre de O-store' });
+    expect(seen.proof).toBeNull();
+
+    const upload = await orders.proofUpload(storeId, accessToken, 'jpg');
+    const other = await rejection(orders.submitProof(storeId, accessToken, `${storeId}/proofs/otro-pedido/x.jpg`));
+    expect(fieldsOf(other)).toHaveProperty('path');
+
+    const sent = await orders.submitProof(storeId, accessToken, upload.path);
+    expect(sent.proof).toMatchObject({ url: `https://firmada/${upload.path}`, isImage: true });
+    expect(sent.expiresAt).toBeNull();
+    expect(sent.status).toBe('pending_payment');
+    const note = await store.tenant.db.selectFrom('orderEvents').select('message').where('type', '=', 'note').orderBy('createdAt', 'desc').executeTakeFirstOrThrow();
+    expect(note.message).toBe('El cliente envió el comprobante de pago');
+  });
+
   it('cancela solo los pedidos online sin pagar que vencieron y devuelve su stock', async () => {
     const before = (await products.get(storeId, polera.id)).stock;
     // 25 horas después, con el plazo por defecto de 24.
@@ -228,6 +259,9 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     // El pedido del admin no vence.
     const admin = await store.tenant.db.selectFrom('orders').select('status').where('channel', '=', 'admin').executeTakeFirstOrThrow();
     expect(admin.status).toBe('pending_payment');
+    // El que tiene comprobante espera la revisión de la tienda.
+    const withProof = await store.tenant.db.selectFrom('orders').select('status').where('paymentProofAt', 'is not', null).executeTakeFirstOrThrow();
+    expect(withProof.status).toBe('pending_payment');
     expect(await orders.expireUnpaid(storeId, later)).toBe(0);
   });
 });

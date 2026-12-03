@@ -187,7 +187,8 @@ export class OrderDetailPage {
     this.message.set(null);
     if (to === 'paid' || to === 'delivered' || to === 'cancelled') {
       this.panel.set(to);
-      this.paymentMethod.set(null);
+      // Si el cliente subió comprobante, casi seguro pagó con QR.
+      this.paymentMethod.set(to === 'paid' && this.order()?.paymentProof ? 'qr' : null);
       this.panelNote.set('');
       this.panelError.set('');
       return;
