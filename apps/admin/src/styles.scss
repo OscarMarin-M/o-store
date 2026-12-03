@@ -227,8 +227,13 @@ a {
     }
   }
 
+  // Sin acciones (p. ej. un pedido cerrado) no hay barra.
+  .os-page-header > .actions:empty {
+    display: none;
+  }
+
   // Espacio para que la barra de acciones no tape lo último de la página.
-  .content:has(.os-page-header > .actions) {
+  .content:has(.os-page-header > .actions:not(:empty)) {
     padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
