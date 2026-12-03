@@ -261,7 +261,7 @@ export class OrderDetailPage {
       });
       this.order.set(saved);
       // El cliente no se entera solo: se ofrece avisarle con el mensaje de este paso.
-      const text = statusMessage(saved, store.name, extra.note ?? null);
+      const text = statusMessage(saved, store.name);
       const link = text ? whatsappLink(saved.customerPhone, text) : null;
       this.notify.set(link ? { status: saved.status, link } : null);
       this.message.set(null);

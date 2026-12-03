@@ -352,3 +352,17 @@ p {
     margin-left: var(--os-space-3);
   }
 }
+
+// En móvil los cinco pasos entran en el ancho (antes se deslizaban sin aviso).
+@media (max-width: 767px) {
+  .rail li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .rail .label {
+    font-size: 0.75rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+}

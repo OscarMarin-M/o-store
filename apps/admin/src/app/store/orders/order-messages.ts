@@ -6,7 +6,7 @@ import { formatMoney } from '../../core/money';
  * para no tener que redactarlo cada vez; la persona lo puede retocar antes de enviar.
  * null en los pasos que no se avisan (volver a pendiente).
  */
-export function statusMessage(o: OrderDto, storeName: string, note: string | null = null): string | null {
+export function statusMessage(o: OrderDto, storeName: string): string | null {
   const name = o.customerName.trim().split(/\s+/)[0] ?? '';
   const n = formatOrderNumber(o.number);
   const hi = `Hola ${name}, te escribimos de ${storeName}.`;
@@ -16,7 +16,8 @@ export function statusMessage(o: OrderDto, storeName: string, note: string | nul
     ready_for_pickup: `${hi} Tu pedido ${n} está listo para recoger. ¿Cuándo te queda bien pasar?`,
     shipped: shipped(o, hi, n),
     delivered: `${hi} Gracias por tu compra. ¡Que disfrutes tu pedido ${n}!`,
-    cancelled: `${hi} Cancelamos tu pedido ${n}.${note ? ` ${note}.` : ''} Si fue un error, escríbenos y lo vemos.`,
+    // El motivo es interno (queda en el historial); si se quiere contar, se añade en WhatsApp.
+    cancelled: `${hi} Cancelamos tu pedido ${n}. Si fue un error, escríbenos y lo vemos.`,
   };
   return messages[o.status] ?? null;
 }
