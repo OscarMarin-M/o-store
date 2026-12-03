@@ -15,6 +15,8 @@ import { CURRENCY_LABELS } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
+import { ToastService } from '../../core/toast.service';
+import { trackUnsaved, warnBeforeUnload } from '../../core/unsaved';
 
 @Component({
   selector: 'os-settings-page',
@@ -23,10 +25,12 @@ import { ProductsApi } from '../products/products-api';
   template: `
     <header class="os-page-header">
       <h1>Ajustes</h1>
-      <button mat-flat-button class="os-primary" type="button" [disabled]="saving() || state() !== 'ready'" (click)="save()">
-        <mat-icon>check</mat-icon>
-        {{ saving() ? 'Guardando…' : 'Guardar ajustes' }}
-      </button>
+      <div class="actions">
+        <button mat-flat-button class="os-primary" type="button" [disabled]="saving() || state() !== 'ready'" (click)="save()">
+          <mat-icon>check</mat-icon>
+          {{ saving() ? 'Guardando…' : 'Guardar ajustes' }}
+        </button>
+      </div>
     </header>
 
     @if (message(); as m) {
@@ -88,6 +92,7 @@ import { ProductsApi } from '../products/products-api';
 })
 export class SettingsPage {
   private readonly api = inject(ProductsApi);
+  private readonly toast = inject(ToastService);
   private readonly stores = inject(StoresService);
 
   protected readonly currencies = CURRENCIES;
@@ -102,7 +107,19 @@ export class SettingsPage {
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
+  /** Cambios sin guardar: se pregunta antes de salir. */
+  private readonly unsaved = trackUnsaved(
+    () => this.state() === 'ready',
+    () => ({ currency: this.currency(), prefix: this.prefix(), expires: this.expires(), hours: this.hours() }),
+    () => this.saving(),
+  );
+
+  hasUnsavedChanges(): boolean {
+    return this.unsaved.changed();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.stores.active()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -132,7 +149,9 @@ export class SettingsPage {
       this.currency.set(s.currency);
       this.prefix.set(s.productCodePrefix);
       this.fillHours(s.unpaidOrderHours);
-      this.message.set({ kind: 'ok', text: 'Ajustes guardados.' });
+      this.message.set(null);
+      this.toast.ok('Ajustes guardados.');
+      this.unsaved.mark();
     } catch (error) {
       this.message.set({ kind: 'error', text: apiMessage(error, 'No se pudieron guardar los ajustes.') });
     } finally {

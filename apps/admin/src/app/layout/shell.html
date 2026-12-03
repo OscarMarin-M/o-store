@@ -3,9 +3,11 @@
   [style.--os-store-color]="stores.active()?.colorPrimary ?? null"
   [style.--os-store-color-2]="stores.active()?.colorAccent ?? null"
 >
+  @if (navigating()) {
+    <div class="progress" role="progressbar" aria-label="Cargando la página"></div>
+  }
+
   <header class="topbar">
-    <a class="brand" routerLink="/">O-stores</a>
-    <span class="topbar-store">{{ stores.active()?.name }}</span>
     <button
       type="button"
       class="menu-button"
@@ -13,13 +15,32 @@
       aria-controls="os-nav"
       (click)="menuOpen.set(!menuOpen())"
     >
-      <mat-icon aria-hidden="true">{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
-      Menú
+      <mat-icon aria-hidden="true">menu</mat-icon>
+      <span class="visually-hidden">Abrir el menú</span>
+      @if (attention.total()) {
+        <span class="dot" aria-hidden="true"></span>
+      }
     </button>
+    <a class="brand" routerLink="/">O-stores</a>
+    @if (stores.active(); as store) {
+      <span class="topbar-store">
+        <span class="mark" aria-hidden="true" [style.--mark]="store.colorPrimary" [style.--mark-2]="store.colorAccent"></span>
+        {{ store.name }}
+      </span>
+    }
   </header>
 
+  @if (menuOpen()) {
+    <button type="button" class="scrim" tabindex="-1" aria-hidden="true" (click)="menuOpen.set(false)"></button>
+  }
+
   <nav id="os-nav" class="nav" [class.open]="menuOpen()" aria-label="Principal">
-    <a class="brand nav-brand" routerLink="/">O-stores</a>
+    <div class="nav-head">
+      <a class="brand" routerLink="/">O-stores</a>
+      <button type="button" class="close-button" (click)="menuOpen.set(false)" aria-label="Cerrar el menú" title="Cerrar el menú">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
 
     @if (auth.isSuperAdmin()) {
       <div class="group">
@@ -67,19 +88,21 @@
     </div>
 
     @if (stores.active(); as store) {
-      <div class="group">
-        <h2 class="group-title">{{ store.name }}</h2>
-        @for (section of sections(); track section.path) {
-          <a
-            class="link"
-            [routerLink]="['/tienda', store.id, section.path]"
-            routerLinkActive="active"
-          >
-            <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
-            {{ section.label }}
-          </a>
-        }
-      </div>
+      @for (g of groupedSections(); track g.group) {
+        <div class="group">
+          <h2 class="group-title">{{ g.group }}</h2>
+          @for (section of g.sections; track section.path) {
+            <a class="link" [routerLink]="['/tienda', store.id, section.path]" routerLinkActive="active">
+              <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
+              <span class="label">{{ section.label }}</span>
+              @if (section.path === 'pedidos' && attention.total(); as n) {
+                <span class="count" [title]="attention.title()">{{ n }}</span>
+                <span class="visually-hidden">: {{ attention.title() }}</span>
+              }
+            </a>
+          }
+        </div>
+      }
     }
 
     <div class="account">
@@ -95,7 +118,9 @@
     </div>
   </nav>
 
-  <main class="content">
+  <main class="content" id="contenido">
     <router-outlet />
   </main>
+
+  <os-toaster />
 </div>

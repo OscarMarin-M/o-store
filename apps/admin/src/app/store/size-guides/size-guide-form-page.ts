@@ -23,6 +23,9 @@ import { ConfirmService } from '../../core/confirm.service';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { SizeGuidesApi } from './size-guides-api';
+import { ListMemory } from '../../core/list-memory';
+import { ToastService } from '../../core/toast.service';
+import { trackUnsaved, warnBeforeUnload } from '../../core/unsaved';
 
 interface RowDraft {
   size: string;
@@ -45,6 +48,8 @@ const SIZE_SEQUENCE = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 })
 export class SizeGuideFormPage {
   private readonly api = inject(SizeGuidesApi);
+  private readonly toast = inject(ToastService);
+  protected readonly lists = inject(ListMemory);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly stores = inject(StoresService);
@@ -83,7 +88,19 @@ export class SizeGuideFormPage {
     return `Talla ${this.rows()[i]?.size || i + 1}: ${message}`;
   });
 
+  /** Cambios sin guardar: se pregunta antes de salir. */
+  private readonly unsaved = trackUnsaved(
+    () => this.loadState() === 'ready',
+    () => this.buildInput(),
+    () => this.saving(),
+  );
+
+  hasUnsavedChanges(): boolean {
+    return this.unsaved.changed();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -154,7 +171,9 @@ export class SizeGuideFormPage {
         ? await this.api.create(store.id, parsed.data)
         : await this.api.update(store.id, this.guideId() as string, parsed.data);
       this.fill(saved);
-      this.message.set({ kind: 'ok', text: 'Guía de tallas guardada.' });
+      this.message.set(null);
+      this.toast.ok('Guía de tallas guardada.');
+      this.unsaved.mark();
       if (this.isNew()) {
         await this.router.navigate(['/tienda', store.id, 'guias-de-tallas', saved.id], { replaceUrl: true });
       }
@@ -183,6 +202,7 @@ export class SizeGuideFormPage {
     if (!ok) return;
     try {
       await this.api.remove(store.id, guide.id);
+      this.toast.ok(`Guía «${guide.name}» borrada.`);
       await this.router.navigate(['/tienda', store.id, 'guias-de-tallas']);
     } catch (error) {
       this.message.set({ kind: 'error', text: apiMessage(error, 'No se pudo borrar la guía.') });

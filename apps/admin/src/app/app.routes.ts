@@ -7,6 +7,7 @@ import {
   superAdminGuard,
 } from './core/guards';
 import { STORE_SECTIONS } from './store/store-sections';
+import { unsavedChangesGuard } from './core/unsaved';
 
 type Loader = NonNullable<Route['loadComponent']>;
 
@@ -140,9 +141,10 @@ export const appRoutes: Route[] = [
               title: section.label,
               canActivate: [storeRoleGuard(section.roles)],
               data: { title: section.label },
+              // Toda pantalla con formulario pregunta antes de salir con cambios sin guardar.
               ...(SECTION_CHILDREN[section.path]
-                ? { children: SECTION_CHILDREN[section.path] }
-                : { loadComponent: SECTION_PAGES[section.path] ?? pendingSection }),
+                ? { children: SECTION_CHILDREN[section.path].map((r) => ({ ...r, canDeactivate: [unsavedChangesGuard] })) }
+                : { loadComponent: SECTION_PAGES[section.path] ?? pendingSection, canDeactivate: [unsavedChangesGuard] }),
             }),
           ),
         ],

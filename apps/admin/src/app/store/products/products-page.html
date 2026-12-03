@@ -17,6 +17,16 @@
         (input)="list.search($any($event.target).value)"
       />
     </os-field>
+    @if (categories().length || moduleFilters().length) {
+      <button type="button" class="filters-toggle" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+        <mat-icon aria-hidden="true">tune</mat-icon>
+        Filtros
+        @if (activeFilters(); as n) {
+          <span class="filters-count">{{ n }}</span>
+        }
+      </button>
+    }
+    <div class="more-filters" [class.open]="filtersOpen()">
     @if (categories().length) {
       <os-field class="category" label="Filtrar por categoría" labelHidden icon="category">
         @let category = list.filters().categoria;
@@ -43,6 +53,7 @@
         </select>
       </os-field>
     }
+    </div>
     <div class="os-segmented" role="group" aria-label="Filtrar por estado">
       @for (f of filters; track f.value) {
         <button

@@ -1,5 +1,5 @@
 @if (store(); as store) {
-  <a class="os-back" [routerLink]="order() ? ['/tienda', store.id, 'pedidos', order()!.id] : ['/tienda', store.id, 'pedidos']">
+  <a class="os-back" [routerLink]="order() ? ['/tienda', store.id, 'pedidos', order()!.id] : ['/tienda', store.id, 'pedidos']" [queryParams]="order() ? {} : lists.query('/tienda/' + store.id + '/pedidos')">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
     {{ order() ? 'Volver al pedido' : 'Volver a pedidos' }}
   </a>
@@ -15,10 +15,12 @@
     @default {
       <header class="os-page-header">
         <h1>{{ order() ? 'Editar pedido ' + orderNumber(order()!.number) : 'Registrar pedido' }}</h1>
-        <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
-          <mat-icon>check</mat-icon>
-          {{ saving() ? 'Guardando…' : order() ? 'Guardar cambios' : 'Registrar pedido' }}
-        </button>
+        <div class="actions">
+          <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+            <mat-icon>check</mat-icon>
+            {{ saving() ? 'Guardando…' : order() ? 'Guardar cambios' : 'Registrar pedido' }}
+          </button>
+        </div>
       </header>
 
       @if (message(); as m) {

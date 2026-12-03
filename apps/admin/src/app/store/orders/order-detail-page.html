@@ -1,5 +1,5 @@
 @if (store(); as store) {
-  <a class="os-back" [routerLink]="['/tienda', store.id, 'pedidos']">
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'pedidos']" [queryParams]="lists.query('/tienda/' + store.id + '/pedidos')">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
     Volver a pedidos
   </a>

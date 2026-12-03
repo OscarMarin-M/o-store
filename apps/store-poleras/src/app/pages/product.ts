@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -50,6 +53,8 @@ export class ProductPage {
   private readonly catalog = inject(CatalogApi);
   private readonly cart = inject(Cart);
   private readonly context = inject(StoreContext);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
 
@@ -163,8 +168,29 @@ export class ProductPage {
   protected readonly slotsKey = signal(0);
 
   private readonly guide = viewChild<ElementRef<HTMLDialogElement>>('guide');
+  private readonly buyRef = viewChild<ElementRef<HTMLElement>>('buy');
+  /** Si el botón de comprar quedó fuera de la vista (más abajo, leyendo). */
+  private readonly buyHidden = signal(false);
+  protected readonly dock = computed(() => this.buyHidden() && !!this.p());
 
   constructor() {
+    // Barra de compra fija: aparece cuando el botón principal sale por arriba.
+    afterNextRender(() => {
+      let observer: IntersectionObserver | undefined;
+      effect(
+        () => {
+          const el = this.buyRef()?.nativeElement;
+          observer?.disconnect();
+          if (!el) return;
+          observer = new IntersectionObserver(([entry]) =>
+            this.buyHidden.set(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+          );
+          observer.observe(el);
+        },
+        { injector: this.injector },
+      );
+      this.destroyRef.onDestroy(() => observer?.disconnect());
+    });
     effect(() => {
       const p = this.p();
       const store = this.context.store();
@@ -239,6 +265,16 @@ export class ProductPage {
       this.slotsKey.update((k) => k + 1);
     }
     this.cart.open.set(true);
+  }
+
+  /** Desde la barra fija: si falta elegir, lleva al selector; si no, añade. */
+  protected dockAdd(): void {
+    if (this.pending()) {
+      this.missing.set(true);
+      this.buyRef()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    this.add();
   }
 
   protected id(p: PublicProductDto): string {

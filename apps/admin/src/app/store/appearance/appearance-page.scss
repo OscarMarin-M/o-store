@@ -112,7 +112,8 @@ progress {
   flex-direction: column;
   gap: var(--os-space-3);
   position: sticky;
-  top: var(--os-space-5);
+  // Debajo de la cabecera de la página, que también se queda fija.
+  top: 88px;
 }
 
 // Miniatura de la tienda: usa los colores elegidos, no los del admin.

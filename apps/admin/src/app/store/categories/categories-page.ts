@@ -19,6 +19,7 @@ import { ConfirmService } from '../../core/confirm.service';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { CategoriesApi, categoryTree, type CategoryNode } from './categories-api';
+import { ToastService } from '../../core/toast.service';
 
 interface Draft {
   /** null = categoría nueva. */
@@ -42,6 +43,7 @@ const CATEGORY_FIELDS = ['name', 'slug', 'parentId'] as const;
 })
 export class CategoriesPage {
   private readonly api = inject(CategoriesApi);
+  private readonly toast = inject(ToastService);
   private readonly stores = inject(StoresService);
   private readonly confirm = inject(ConfirmService);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
@@ -112,7 +114,8 @@ export class CategoriesPage {
         : await this.api.create(storeId, parsed.data);
       await this.load(storeId, false);
       this.draft.set(null);
-      this.notice.set({ kind: 'ok', text: d.id ? `«${saved.name}» guardada.` : `«${saved.name}» creada.` });
+      this.notice.set(null);
+      this.toast.ok(d.id ? `«${saved.name}» guardada.` : `«${saved.name}» creada.`);
     } catch (error) {
       const fields = formErrors(apiFields(error, 1), CATEGORY_FIELDS);
       this.errors.set(
@@ -170,7 +173,8 @@ export class CategoriesPage {
       await this.api.remove(storeId, c.id);
       if (this.draft()?.id === c.id) this.draft.set(null);
       await this.load(storeId, false);
-      this.notice.set({ kind: 'ok', text: `«${c.name}» borrada.` });
+      this.notice.set(null);
+      this.toast.ok(`«${c.name}» borrada.`);
     } catch (error) {
       this.notice.set({ kind: 'error', text: apiMessage(error, 'No se pudo borrar la categoría.') });
     } finally {

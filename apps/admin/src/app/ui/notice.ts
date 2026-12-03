@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 
 export type NoticeKind = 'ok' | 'error' | 'info' | 'warning';
@@ -54,6 +54,17 @@ const ICONS: Record<NoticeKind, string> = {
   `,
 })
 export class OsNotice {
+  constructor() {
+    // Un error que aparece fuera de la vista (tras guardar al final de un formulario
+    // largo) se trae a la vista: si no, parece que el botón no hizo nada.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      if (this.kind() !== 'error') return;
+      const box = host.getBoundingClientRect();
+      if (box.top < 0 || box.bottom > window.innerHeight) host.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+
   readonly kind = input<NoticeKind>('info');
   protected readonly icon = computed(() => ICONS[this.kind()]);
 }

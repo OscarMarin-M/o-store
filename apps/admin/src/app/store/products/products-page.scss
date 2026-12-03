@@ -32,3 +32,55 @@
 }
 
 
+
+// Filtros de selección: en línea en escritorio; en móvil, tras el botón «Filtros»
+// para que la lista se vea sin tener que bajar.
+.more-filters {
+  display: contents;
+}
+
+.filters-toggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--os-space-1);
+    padding: 6px var(--os-space-3);
+    border: 1px solid var(--os-color-line);
+    border-radius: var(--os-radius-field);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &[aria-expanded='true'] {
+      background: var(--os-color-surface-raised);
+    }
+  }
+
+  .filters-count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--os-color-accent);
+    color: var(--os-color-on-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .more-filters {
+    display: none;
+    flex-direction: column;
+    gap: var(--os-space-2);
+    width: 100%;
+
+    &.open {
+      display: flex;
+    }
+  }
+}

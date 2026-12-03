@@ -270,6 +270,14 @@ export interface OrderListItemDto {
 
 export type OrderListDto = Page<OrderListItemDto>;
 
+/** Pedidos que esperan algo del equipo: se muestran junto a «Pedidos» en el menú. */
+export interface OrderAttentionDto {
+  /** Esperan el pago y el cliente ya subió el comprobante. */
+  toReview: number;
+  /** Pagados o en preparación. */
+  toPrepare: number;
+}
+
 export interface OrderItemDto {
   id: string;
   /** null si el producto o la variante ya no existen; el resto se copió al vender. */

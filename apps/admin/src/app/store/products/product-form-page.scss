@@ -176,4 +176,20 @@ p {
     min-height: 32px;
     padding: 4px var(--os-space-2);
   }
+
+  // En móvil la tabla entra entera: campos más estrechos y código más pequeño.
+  @media (max-width: 767px) {
+    th,
+    td {
+      padding: var(--os-space-1);
+    }
+
+    .os-control {
+      width: 72px;
+    }
+
+    .os-mono {
+      font-size: 0.75rem;
+    }
+  }
 }

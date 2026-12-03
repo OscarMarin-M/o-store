@@ -346,3 +346,10 @@ textarea.sp-input {
     animation: none !important;
   }
 }
+
+// Con la barra de compra fija de la ficha visible, el final de la página no queda tapado.
+@media (max-width: 900px) {
+  body:has(.dock) {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}

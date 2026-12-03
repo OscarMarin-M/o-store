@@ -71,6 +71,13 @@ export class ProductsPage {
     },
   });
 
+  /** En móvil, los filtros de selección se muestran al pulsar «Filtros». */
+  protected readonly filtersOpen = signal(false);
+  /** Cuántos filtros de selección hay puestos (sin contar búsqueda ni estado). */
+  protected readonly activeFilters = computed(
+    () => Object.entries(this.list.filters()).filter(([key, value]) => key !== 'estado' && !!value).length,
+  );
+
   /** Filtros de los módulos activos de la tienda. */
   protected readonly moduleFilters = computed(() => {
     const modules = this.store()?.modules ?? [];
