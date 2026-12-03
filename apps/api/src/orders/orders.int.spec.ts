@@ -256,16 +256,25 @@ describe('pedidos (Postgres en memoria)', () => {
     );
     expect(wrong).toBeInstanceOf(ConflictException);
 
+    // Al enviarlo se anota la guía de la encomienda.
+    const shipped = await orders.setStatus(
+      storeId,
+      first.id,
+      orderStatusInputSchema.parse({ status: 'shipped', version: 2, shipmentReference: 'TC-12345' }),
+      user,
+    );
+    expect(shipped).toMatchObject({ status: 'shipped', shipmentReference: 'TC-12345' });
+
     const cancelled = await orders.setStatus(
       storeId,
       first.id,
-      orderStatusInputSchema.parse({ status: 'cancelled', version: 2, note: 'El cliente se arrepintió' }),
+      orderStatusInputSchema.parse({ status: 'cancelled', version: 3, note: 'El cliente se arrepintió' }),
       user,
     );
     expect(cancelled.status).toBe('cancelled');
     expect(cancelled.events.at(-1)).toMatchObject({
       type: 'status',
-      fromStatus: 'paid',
+      fromStatus: 'shipped',
       toStatus: 'cancelled',
       message: 'El cliente se arrepintió',
       actorEmail: 'dueno@tienda.bo',

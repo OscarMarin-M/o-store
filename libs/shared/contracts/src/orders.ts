@@ -221,6 +221,8 @@ export const orderStatusInputSchema = z
     paymentMethod: z.enum(PAYMENT_METHODS).optional(),
     /** Queda en el historial (el motivo, si se cancela). */
     note: optionalText(500),
+    /** Al marcar como enviado: número de guía o código de la encomienda. */
+    shipmentReference: optionalText(80),
   })
   .superRefine((s, ctx) => {
     if (s.status === 'paid' && !s.paymentMethod) {
@@ -335,6 +337,8 @@ export interface OrderDto {
   deliveryCity: string | null;
   /** Empresa de transporte (encomienda); el flete se paga al recoger. */
   deliveryCarrier: string | null;
+  /** Número de guía o código de la encomienda, al enviarla. */
+  shipmentReference: string | null;
   deliveryAddress: string | null;
   deliveryCost: number;
   subtotal: number;
@@ -390,6 +394,8 @@ export interface PublicOrderDto {
   deliveryZoneName: string | null;
   deliveryCity: string | null;
   deliveryCarrier: string | null;
+  /** Número de guía o código de la encomienda, cuando ya se envió. */
+  shipmentReference: string | null;
   deliveryAddress: string | null;
   items: {
     name: string;

@@ -340,3 +340,15 @@ p {
     font-size: 40px;
   }
 }
+
+// Avisar al cliente tras un cambio: la pregunta y sus dos salidas.
+.notify {
+  align-items: center;
+
+  .notify-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--os-space-2);
+    margin-left: var(--os-space-3);
+  }
+}

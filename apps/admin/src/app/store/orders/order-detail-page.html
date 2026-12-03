@@ -66,6 +66,17 @@
             }
           </os-notice>
         }
+        @if (notify(); as n) {
+          <os-notice class="message notify" kind="ok">
+            <span>¿Le avisas a {{ o.customerName.split(' ')[0] }} {{ notifyLabels[n.status] }}?</span>
+            <span class="notify-actions">
+              <a mat-flat-button class="os-primary" [href]="n.link" target="_blank" rel="noopener" (click)="notify.set(null)">
+                <mat-icon>chat</mat-icon>Avisar por WhatsApp
+              </a>
+              <button mat-button type="button" (click)="notify.set(null)">Ahora no</button>
+            </span>
+          </os-notice>
+        }
         @if (message(); as m) {
           <os-notice class="message" [kind]="m.kind">
             {{ m.text }}
@@ -93,6 +104,15 @@
                     <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
                   }
                 </fieldset>
+              }
+              @case ('shipped') {
+                <os-field
+                  label="Número de guía"
+                  optional
+                  hint="El código que te dio la empresa de transporte. Tu cliente lo verá en su pedido. Ej.: TC-48213"
+                >
+                  <input osControl maxlength="80" autocomplete="off" [value]="shipmentReference()" (input)="shipmentReference.set($any($event.target).value)" />
+                </os-field>
               }
               @case ('delivered') {
                 <p class="os-muted">Es el último paso: después el pedido ya no se puede editar ni cancelar.</p>
@@ -247,6 +267,9 @@
                 @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
                 @if (o.deliveryCarrier) {
                   <p>Por {{ o.deliveryCarrier }}. Flete por pagar en destino.</p>
+                }
+                @if (o.shipmentReference) {
+                  <p>Guía: <span class="os-mono">{{ o.shipmentReference }}</span></p>
                 }
                 <p class="address">{{ o.deliveryAddress }}</p>
               }
