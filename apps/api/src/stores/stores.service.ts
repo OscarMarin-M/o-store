@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  ForbiddenException,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -110,7 +111,11 @@ export class StoresService {
     }
   }
 
-  async update(storeId: string, input: UpdateStoreInput): Promise<StoreDto> {
+  async update(storeId: string, input: UpdateStoreInput, isSuperAdmin = true): Promise<StoreDto> {
+    // El nombre de la tienda lo decide la plataforma (decisión de Oscar).
+    if (!isSuperAdmin && input.name !== undefined && input.name !== (await this.getRow(storeId)).name) {
+      throw new ForbiddenException(fieldError('name', 'El nombre de la tienda lo cambia la plataforma'));
+    }
     if (input.logoPath && !input.logoPath.startsWith(`${storeId}/`)) {
       throw new BadRequestException(
         fieldError('logoPath', 'El logo debe estar en la carpeta de la tienda'),

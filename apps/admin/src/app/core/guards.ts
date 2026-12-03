@@ -1,7 +1,13 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
-import type { Role } from '@o-stores/contracts';
+import type { Role, StoreFeature } from '@o-stores/contracts';
 import { AuthService } from './auth.service';
+import { STORE_SECTIONS } from '../store/store-sections';
+import { StoresService } from './stores.service';
+import { ToastService } from './toast.service';
+
+/** Sección a la que se vuelve sin permiso para otra (todos los roles la ven). */
+const FIRST_SECTION = STORE_SECTIONS[0].path;
 
 /** Sin sesión, a entrar; recordando adónde se quería ir para volver ahí. */
 export const authGuard: CanActivateFn = (_route, state) => {
@@ -41,14 +47,45 @@ export const homeRedirectGuard: CanActivateFn = () => {
   return storeId ? router.createUrlTree(['/tienda', storeId]) : true;
 };
 
-/** Limita una sección de tienda a ciertos roles (super_admin siempre pasa). */
-export function storeRoleGuard(roles: Role[]): CanActivateFn {
-  return (route) => {
+/**
+ * Solo se entra a una tienda con membresía en ella (o como super_admin). Si no,
+ * a la portada, que lleva a la tienda propia, con un aviso.
+ */
+export const storeAccessGuard: CanActivateFn = (route) => {
+  const auth = inject(AuthService);
+  if (auth.roleIn(route.paramMap.get('storeId') ?? '')) return true;
+  inject(ToastService).error('No tienes acceso a esa tienda.');
+  return inject(Router).createUrlTree(['/']);
+};
+
+/**
+ * Limita una sección de tienda a ciertos roles (super_admin siempre pasa). Sin
+ * permiso para la sección, a la primera de la tienda; sin acceso a la tienda, a la
+ * portada (nunca a la misma tienda: eso volvería a pasar por aquí sin fin).
+ */
+export function storeRoleGuard(roles: Role[], feature?: StoreFeature): CanActivateFn {
+  return async (route) => {
     const auth = inject(AuthService);
+    const router = inject(Router);
+    const toast = inject(ToastService);
+    const stores = inject(StoresService);
     const storeId = route.parent?.paramMap.get('storeId') ?? '';
     const role = auth.roleIn(storeId);
-    if (role === 'super_admin' || (role && roles.includes(role))) return true;
-    return inject(Router).createUrlTree(['/tienda', storeId]);
+    if (!role) return router.createUrlTree(['/']);
+    if (role === 'super_admin') return true;
+    if (!roles.includes(role)) {
+      toast.error('Esa sección no está disponible con tu rol.');
+      return router.createUrlTree(['/tienda', storeId, FIRST_SECTION]);
+    }
+    // Secciones que dependen de una opción de la tienda (p. ej. Equipo).
+    if (feature) {
+      await stores.whenReady();
+      if (!stores.stores().find((s) => s.id === storeId)?.features.includes(feature)) {
+        toast.error('Esa sección no está activada en esta tienda.');
+        return router.createUrlTree(['/tienda', storeId, FIRST_SECTION]);
+      }
+    }
+    return true;
   };
 }
 

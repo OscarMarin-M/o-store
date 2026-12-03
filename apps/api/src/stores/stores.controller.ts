@@ -55,14 +55,15 @@ export class StoresController {
     return this.stores.get(storeId);
   }
 
-  /** Nombre, logo y tema. */
+  /** Logo, colores, lema y redes (el dueño); el nombre, solo la plataforma. */
   @Patch(':storeId')
   @Roles('store_owner')
   update(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(updateStoreSchema)) body: UpdateStoreInput,
+    @IsSuperAdmin() isSuperAdmin: boolean,
   ) {
-    return this.stores.update(storeId, body);
+    return this.stores.update(storeId, body, isSuperAdmin);
   }
 
   @Put(':storeId/enabled')
@@ -108,7 +109,7 @@ export class StoresController {
   }
 
   @Post(':storeId/domains')
-  @Roles('store_owner')
+  @Roles('super_admin')
   addDomain(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(createDomainSchema)) body: CreateDomainInput,
@@ -117,7 +118,7 @@ export class StoresController {
   }
 
   @Patch(':storeId/domains/:domainId')
-  @Roles('store_owner')
+  @Roles('super_admin')
   updateDomain(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('domainId', ParseUUIDPipe) domainId: string,
@@ -129,7 +130,7 @@ export class StoresController {
 
   /** Comprueba en el DNS el registro TXT de verificación. */
   @Post(':storeId/domains/:domainId/check')
-  @Roles('store_owner')
+  @Roles('super_admin')
   @HttpCode(200)
   checkDomain(
     @Param('storeId', ParseUUIDPipe) storeId: string,
@@ -139,7 +140,7 @@ export class StoresController {
   }
 
   @Delete(':storeId/domains/:domainId')
-  @Roles('store_owner')
+  @Roles('super_admin')
   @HttpCode(204)
   removeDomain(
     @Param('storeId', ParseUUIDPipe) storeId: string,
