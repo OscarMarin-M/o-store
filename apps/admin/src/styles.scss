@@ -252,3 +252,23 @@ a {
     animation-duration: 0.01ms !important;
   }
 }
+
+// Menú para cambiar de tienda (fuera del shell: el panel de Material se pinta en el body).
+.os-store-menu {
+  .mat-mdc-menu-item {
+    --mark-size: 10px;
+  }
+
+  .mark {
+    width: 10px;
+    height: 10px;
+    margin-right: var(--os-space-3);
+    border-radius: 2px;
+    background: linear-gradient(135deg, var(--mark) 50%, var(--mark-2, var(--mark)) 50%);
+  }
+
+  .mat-mdc-menu-item-text {
+    display: flex;
+    align-items: center;
+  }
+}

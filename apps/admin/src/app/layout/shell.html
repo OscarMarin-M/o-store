@@ -42,55 +42,72 @@
       </button>
     </div>
 
-    @if (auth.isSuperAdmin()) {
-      <div class="group">
-        <h2 class="group-title">Plataforma</h2>
-        <a class="link" routerLink="/plataforma/tiendas" routerLinkActive="active">
-          <mat-icon aria-hidden="true">storefront</mat-icon>
-          Gestionar tiendas
-        </a>
-      </div>
-    }
-
-    <div class="group">
-      <h2 class="group-title">Tus tiendas</h2>
+    <!-- Qué tienda: tarjeta con la activa; al pulsarla se elige otra. -->
+    <section class="block store-block" aria-label="Tienda">
       @switch (stores.status()) {
         @case ('loading') {
-          <p class="hint">Cargando…</p>
+          <p class="hint">Cargando tiendas…</p>
         }
         @case ('error') {
-          <p class="hint os-error">No se pudieron cargar.</p>
+          <p class="hint os-error">No se pudieron cargar las tiendas.</p>
           <button type="button" class="link" (click)="stores.load()">
             <mat-icon aria-hidden="true">refresh</mat-icon>
             Reintentar
           </button>
         }
         @default {
-          @for (store of stores.stores(); track store.id) {
-            <a
-              class="link store"
-              [routerLink]="['/tienda', store.id]"
-              routerLinkActive="active"
-              [style.--mark]="store.colorPrimary"
-              [style.--mark-2]="store.colorAccent"
+          @if (stores.stores().length) {
+            @let current = stores.active();
+            <button
+              type="button"
+              class="store-card"
+              [matMenuTriggerFor]="storeMenu"
+              [style.--mark]="current?.colorPrimary ?? null"
+              [style.--mark-2]="current?.colorAccent ?? null"
+              [attr.aria-label]="current ? 'Tienda: ' + current.name + '. Cambiar de tienda' : 'Elegir tienda'"
             >
-              <span class="mark" aria-hidden="true"></span>
-              <span class="store-name">{{ store.name }}</span>
-              @if (!store.enabled) {
-                <span class="off">Deshabilitada</span>
+              <span class="store-avatar" aria-hidden="true">{{ (current?.name ?? '?').charAt(0) }}</span>
+              <span class="store-card-text">
+                <span class="store-card-name">{{ current?.name ?? 'Elige una tienda' }}</span>
+                <span class="store-card-hint">
+                  @if (current && !current.enabled) {
+                    Deshabilitada
+                  } @else {
+                    {{ stores.stores().length === 1 ? 'Tu tienda' : stores.stores().length + ' tiendas' }}
+                  }
+                </span>
+              </span>
+              <mat-icon class="store-card-chevron" aria-hidden="true">unfold_more</mat-icon>
+            </button>
+            <mat-menu #storeMenu="matMenu" class="os-store-menu">
+              @for (store of stores.stores(); track store.id) {
+                @let isCurrent = store.id === stores.active()?.id;
+                <a mat-menu-item [routerLink]="['/tienda', store.id]" [style.--mark]="store.colorPrimary" [style.--mark-2]="store.colorAccent" [attr.aria-current]="isCurrent ? 'page' : null">
+                  <!-- Mismo hueco en todas las filas: la marca de la actual no desalinea. -->
+                  <mat-icon aria-hidden="true">{{ isCurrent ? 'check' : '' }}</mat-icon>
+                  <span class="mark" aria-hidden="true"></span>
+                  <span>{{ store.name }}</span>
+                </a>
               }
-            </a>
-          } @empty {
+              @if (auth.isSuperAdmin()) {
+                <a mat-menu-item routerLink="/plataforma/tiendas">
+                  <mat-icon aria-hidden="true">add_business</mat-icon>
+                  <span>Crear o gestionar tiendas</span>
+                </a>
+              }
+            </mat-menu>
+          } @else {
             <p class="hint">Aún no tienes tiendas.</p>
           }
         }
       }
-    </div>
+    </section>
 
+    <!-- Qué hacer en ella: bloques separados. -->
     @if (stores.active(); as store) {
       @for (g of groupedSections(); track g.group) {
-        <div class="group">
-          <h2 class="group-title">{{ g.group }}</h2>
+        <section class="block" [attr.aria-labelledby]="'grupo-' + $index">
+          <h2 class="group-title" [id]="'grupo-' + $index">{{ g.group }}</h2>
           @for (section of g.sections; track section.path) {
             <a class="link" [routerLink]="['/tienda', store.id, section.path]" routerLinkActive="active">
               <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
@@ -101,20 +118,38 @@
               }
             </a>
           }
-        </div>
+        </section>
       }
     }
 
-    <div class="account">
-      <span class="os-muted email">{{ auth.me()?.email }}</span>
-      <button type="button" class="link" (click)="theme.toggle()">
-        <mat-icon aria-hidden="true">{{ theme.mode() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
-        {{ theme.mode() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro' }}
-      </button>
-      <button type="button" class="link" (click)="signOut()">
-        <mat-icon aria-hidden="true">logout</mat-icon>
-        Cerrar sesión
-      </button>
+    <div class="foot">
+      @if (auth.isSuperAdmin()) {
+        <section class="block" aria-labelledby="grupo-plataforma">
+          <h2 class="group-title" id="grupo-plataforma">Plataforma</h2>
+          <a class="link" routerLink="/plataforma/tiendas" routerLinkActive="active">
+            <mat-icon aria-hidden="true">storefront</mat-icon>
+            <span class="label">Gestionar tiendas</span>
+          </a>
+        </section>
+      }
+
+      <section class="block account" aria-label="Tu cuenta">
+        <span class="email" [title]="auth.me()?.email ?? ''">{{ auth.me()?.email }}</span>
+        <div class="account-actions">
+          <button
+            type="button"
+            class="icon-link"
+            (click)="theme.toggle()"
+            [attr.aria-label]="theme.mode() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'"
+            [title]="theme.mode() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'"
+          >
+            <mat-icon aria-hidden="true">{{ theme.mode() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+          </button>
+          <button type="button" class="icon-link" (click)="signOut()" aria-label="Cerrar sesión" title="Cerrar sesión">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+          </button>
+        </div>
+      </section>
     </div>
   </nav>
 

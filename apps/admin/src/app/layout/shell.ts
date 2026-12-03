@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AttentionService } from '../core/attention.service';
@@ -23,7 +24,7 @@ const PROGRESS_DELAY_MS = 150;
  */
 @Component({
   selector: 'os-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIcon, OsToaster],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIcon, MatMenuModule, OsToaster],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.scss',

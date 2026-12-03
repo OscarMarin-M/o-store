@@ -84,17 +84,107 @@
   font-variant-numeric: tabular-nums;
 }
 
-.group {
+.nav {
+  gap: 0;
+}
+
+// Cada bloque del menú, separado del siguiente por aire y una línea.
+.block {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: var(--os-space-4) 0;
+  border-top: 1px solid var(--os-color-line);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+}
+
+.store-block {
+  padding-top: var(--os-space-3);
+  border-top: 0;
 }
 
 .group-title {
-  padding: 0 var(--os-space-3) var(--os-space-1);
-  font-size: var(--os-text-sm);
+  margin: 0;
+  padding: 0 var(--os-space-3) var(--os-space-2);
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--os-color-text-muted);
+}
+
+// Tarjeta de la tienda activa: su inicial sobre sus dos colores.
+.store-card {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+  width: 100%;
+  padding: var(--os-space-2);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-panel);
+  background: var(--os-color-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--os-color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.store-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--mark, var(--os-color-line)) 50%, var(--mark-2, var(--mark, var(--os-color-line))) 50%);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.store-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.store-card-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.store-card-hint {
+  color: var(--os-color-text-muted);
+  font-size: var(--os-text-sm);
+}
+
+.store-card-chevron {
+  flex: none;
+  color: var(--os-color-text-muted);
+}
+
+// Plataforma y cuenta, abajo.
+.foot {
+  margin-top: auto;
+  border-top: 1px solid var(--os-color-line);
+
+  .block:first-child {
+    border-top: 0;
+  }
 }
 
 .link {
@@ -116,8 +206,19 @@
   }
 
   &.active {
+    position: relative;
     background: var(--os-color-surface-raised);
     font-weight: 600;
+
+    // Franja con el color de la tienda: dónde estás.
+    &::before {
+      position: absolute;
+      inset: 6px auto 6px 0;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--os-store-color, var(--os-color-accent));
+      content: '';
+    }
   }
 
   .mat-icon {
@@ -161,16 +262,43 @@
 }
 
 .account {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--os-space-2);
+  padding: var(--os-space-3) var(--os-space-3) var(--os-space-1);
 }
 
 .email {
-  padding: 0 var(--os-space-3) var(--os-space-1);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--os-color-text-muted);
   font-size: var(--os-text-sm);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.icon-link {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--os-color-surface-raised);
+    color: var(--os-color-text);
+  }
 }
 
 .content {
