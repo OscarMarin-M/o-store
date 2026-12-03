@@ -60,7 +60,7 @@
         }
         @if (o.status === 'pending_payment' && o.paymentProof; as proof) {
           <os-notice class="message" kind="warning">
-            El cliente subió su comprobante el {{ when(proof.at) }}. Revísalo en Pago y, si el dinero llegó a tu cuenta, confirma el pago.
+            El cliente subió su comprobante ({{ when(proof.at) }}). Revísalo en Pago y, si el dinero llegó a tu cuenta, confirma el pago.
             @if (!panel()) {
               <button mat-button type="button" (click)="act('paid')"><mat-icon>check</mat-icon>Confirmar pago</button>
             }
