@@ -62,7 +62,7 @@
         <os-form-section
           heading="Añadir emblemas"
           icon="upload_file"
-          description="Archivos .svg o su código. El nombre sale de su <title> y la idea de su <desc>; los colores se cambian por el del emblema."
+          description="Archivos .svg o su código. El nombre sale de su <title> y la idea de su <desc>. Sus colores se respetan; lo dibujado con currentColor toma el color de tinta."
         >
           <div class="files">
             <input #files type="file" accept=".svg,image/svg+xml" multiple hidden (change)="addFiles(files)" />
@@ -117,7 +117,7 @@
       <os-field label="Tela" span="half">
         <os-color-input [(value)]="fabric" />
       </os-field>
-      <os-field label="Emblema" span="half">
+      <os-field label="Tinta" span="half" hint="Líneas del emblema que cambian con la tela">
         <os-color-input [(value)]="ink" />
       </os-field>
       <div class="os-segmented">

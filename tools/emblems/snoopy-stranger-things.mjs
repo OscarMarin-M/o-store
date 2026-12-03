@@ -115,4 +115,79 @@ function doghouse({ cx, top, eave, wallTop, bottom, half, wallHalf, door }, seed
   );
 }
 
+// ---- 3. Tormenta en el tejado (a color) ----
+// La caseta roja a plumilla, pero en el «otro lado»: cielo violeta, un rayo rojo,
+// enredaderas que trepan por las paredes y esporas. Luces de colores en el alero
+// y un pajarito amarillo en la cumbrera mirando la tormenta. La línea de tinta
+// (currentColor) cambia con la tela; el resto es la paleta del emblema.
+{
+  const sky = '#211a38';
+  const ground = '#3a2236';
+  const red = '#d23a2c';
+  const roofRed = '#9e2a22';
+  const vine = '#5a1f2e';
+  const bulbColors = ['#e8392f', '#f2c230', '#3fa34d', '#3b7fd9'];
+  const R = 44;
+  // Suelo: segmento del círculo bajo y = 72.
+  const half = Math.sqrt(R * R - 22 * 22);
+  const body = [
+    `<circle cx="50" cy="50" r="${R}" fill="${sky}"/>`,
+    // Rayo rojo y su eco.
+    `<path d="M33 12 L25 29 L32 29 L22 46 L39 25 L31 25 L38 12 Z" fill="#e8392f"/>`,
+    `<path d="M70 15 L66 24 L70 24 L65 33" fill="none" stroke="#e8392f" stroke-width="1.6" stroke-linejoin="round"/>`,
+    `<path d="M${(50 + half).toFixed(1)} 72 L${(50 - half).toFixed(1)} 72 A${R} ${R} 0 0 0 ${(50 + half).toFixed(1)} 72 Z" fill="${ground}"/>`,
+    // Caseta: tejado y paredes en color, puerta oscura.
+    `<path d="M33 55 L67 55 L67 76 L33 76 Z" fill="${red}"/>`,
+    `<path d="M25 57 L50 34 L75 57 Z" fill="${roofRed}"/>`,
+    `<path d="M44 76 L44 67 A6 6 0 0 1 56 67 L56 76 Z" fill="#140f1e"/>`,
+    // Línea a plumilla encima del color.
+    inkStroke([[24, 57.5], [50, 33.5]], { thin: 1.5, thick: 3, nib: 30, seed: 51 }),
+    inkStroke([[50, 33.5], [76, 57.5]], { thin: 1.5, thick: 3, nib: 30, seed: 52 }),
+    inkStroke([[33, 56], [33, 76.5]], { thin: 1.3, thick: 2.4, nib: 30, seed: 53 }),
+    inkStroke([[67, 56], [67, 76.5]], { thin: 1.3, thick: 2.4, nib: 30, seed: 54 }),
+    inkStroke([[43.5, 76.5], [43.5, 67], ...arc(50, 67, 6.5, 6.5, 180, 360), [56.5, 76.5]], {
+      thin: 1.1, thick: 2, nib: 30, taper: 0.08, seed: 55,
+    }),
+    // Enredaderas del otro lado trepando por las paredes.
+    inkStroke([[30, 79], ...quad([30, 79], [36, 72], [34, 64]), ...quad([34, 64], [31, 60], [36, 58])], { thin: 1.6, thick: 2.6, wobble: 0.3, seed: 61 }).replace('<path', `<path fill="${vine}"`),
+    inkStroke([[66, 79], ...quad([66, 79], [61, 73], [64, 66]), ...quad([64, 66], [68, 63], [65, 60])], { thin: 1.6, thick: 2.6, wobble: 0.3, seed: 62 }).replace('<path', `<path fill="${vine}"`),
+    inkStroke([[52, 80], ...quad([52, 80], [58, 77], [60, 72])], { thin: 1.2, thick: 2, wobble: 0.2, seed: 63 }).replace('<path', `<path fill="${vine}"`),
+  ];
+  // Luces de colores bajo el alero.
+  const roofY = (x) => (x < 50 ? 57 - ((x - 25) * 23) / 25 : 57 - ((75 - x) * 23) / 25) + 3;
+  const anchors = [29, 37, 45, 55, 63, 71].map((x) => [x, roofY(x)]);
+  let c = 0;
+  for (let i = 0; i < anchors.length - 1; i++) {
+    if (i === 2) continue;
+    const [a, b] = [anchors[i], anchors[i + 1]];
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 4];
+    body.push(inkStroke(quad(a, mid, b), { thin: 0.7, thick: 1, wobble: 0.1, taper: 0.05, seed: 70 + i }));
+    const low = quad(a, mid, b, 2)[1];
+    body.push(`<ellipse cx="${low[0].toFixed(1)}" cy="${(low[1] + 2.2).toFixed(1)}" rx="1.5" ry="2" fill="${bulbColors[c++ % 4]}"/>`);
+  }
+  // Pajarito amarillo en la cumbrera, mirando hacia el rayo.
+  body.push(
+    `<ellipse cx="50.5" cy="30.6" rx="3.4" ry="2.6" fill="#f2c230"/>`,
+    `<circle cx="47.6" cy="27.8" r="2.3" fill="#f2c230"/>`,
+    `<path d="M45.6 27.4 L43.4 27 L45.5 28.4 Z" fill="#e8892f"/>`,
+    `<circle cx="47.1" cy="27.3" r="0.55" fill="#140f1e"/>`,
+    `<path d="M48.3 25.6 L47.6 23.4 M49.3 25.9 L49.6 23.6 M47.4 25.7 L45.9 24" fill="none" stroke="#f2c230" stroke-width="0.9" stroke-linecap="round"/>`,
+    `<path d="M53.5 31 L56.4 29.8" fill="none" stroke="#f2c230" stroke-width="1.4" stroke-linecap="round"/>`,
+  );
+  // Esporas flotando.
+  for (const [x, y, r] of [[60, 20, 1], [79, 34, 1.3], [20, 58, 1.1], [82, 62, 0.9], [56, 44, 0.7], [73, 47, 1], [28, 50, 0.8], [64, 86, 1], [40, 87, 0.8]]) {
+    body.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="#d9cfee"/>`);
+  }
+  // Borde de la placa en tinta.
+  body.push(`<circle cx="50" cy="50" r="${R}" fill="none" stroke="currentColor" stroke-width="2.6"/>`);
+  writeFileSync(
+    join(out, '3-tormenta-en-el-tejado.svg'),
+    svg(
+      'Tormenta en el tejado',
+      'La caseta roja de siempre, dibujada a plumilla, pero del otro lado: cielo violeta, un rayo rojo, enredaderas en las paredes y luces de colores en el alero. Arriba, un pajarito amarillo mira la tormenta.',
+      body,
+    ),
+  );
+}
+
 console.log('Emblemas en', out);
