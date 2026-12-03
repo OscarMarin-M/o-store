@@ -51,6 +51,9 @@
                       <span class="sp-muted small">Enviado el {{ when(proof.at) }}</span>
                     </p>
                   </div>
+                  @if (contact(); as wa) {
+                    <a class="sp-link-button" [href]="wa" target="_blank" rel="noopener">Avisar por WhatsApp que ya pagaste</a>
+                  }
                 }
                 <label class="sp-button upload" [class.sp-button-buy]="!o.proof" [attr.aria-busy]="progress() !== null">
                   <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="sendProof($any($event.target))" [disabled]="progress() !== null" />
@@ -68,6 +71,9 @@
             <section class="next">
               <h2>Qué pasa ahora</h2>
               <p>La tienda te escribirá por WhatsApp para confirmar tu pedido y enviarte el QR de pago.</p>
+              @if (contact(); as wa) {
+                <a class="sp-button sp-button-buy wa" [href]="wa" target="_blank" rel="noopener"><sp-icon name="chat" /> Escribir ahora a la tienda</a>
+              }
               @if (o.expiresAt) {
                 <p class="sp-muted">Te guardamos los productos hasta el {{ when(o.expiresAt) }}; si no se paga hasta entonces, el pedido se cancela solo.</p>
               }
@@ -124,6 +130,9 @@
         <div class="keep">
           <p>Guarda este enlace para ver cómo va tu pedido.</p>
           <button type="button" class="sp-button" (click)="copyLink()">{{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}</button>
+          @if (contact(); as wa) {
+            <a class="sp-link-button" [href]="wa" target="_blank" rel="noopener">¿Dudas? Escribe a la tienda</a>
+          }
           <a class="sp-link-button" routerLink="/productos">Seguir mirando la tienda</a>
         </div>
       } @else {

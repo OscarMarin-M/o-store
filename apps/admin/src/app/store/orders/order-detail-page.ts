@@ -20,7 +20,7 @@ import {
   PAYMENT_METHOD_LABELS,
   canTransition,
   formatOrderNumber,
-  whatsappNumber,
+  whatsappLink,
   type OrderDto,
   type OrderEventDto,
   type OrderStatus,
@@ -166,10 +166,8 @@ export class OrderDetailPage {
   protected readonly whatsapp = computed(() => {
     const o = this.order();
     const store = this.store();
-    const number = whatsappNumber(o?.customerPhone ?? null);
-    if (!o || !store || !number) return null;
-    const text = `Hola ${o.customerName}, te escribimos de ${store.name} por tu pedido ${formatOrderNumber(o.number)}.`;
-    return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+    if (!o || !store) return null;
+    return whatsappLink(o.customerPhone, `Hola ${o.customerName}, te escribimos de ${store.name} por tu pedido ${formatOrderNumber(o.number)}.`);
   });
 
   constructor() {

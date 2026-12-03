@@ -265,3 +265,8 @@ h2 {
 .error {
   color: var(--sp-danger);
 }
+
+.next .wa {
+  align-self: flex-start;
+  margin-top: var(--sp-space-2);
+}

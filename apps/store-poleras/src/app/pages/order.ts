@@ -2,7 +2,9 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatOrderNumber, type OrderStatus } from '@o-stores/contracts';
-import { CatalogApi, DesignUploader, formatBs } from '@o-stores/storefront-core';
+import { whatsappLink } from '@o-stores/contracts/contact';
+import { CatalogApi, DesignUploader, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { SpIcon } from '../ui/icon';
 
 /** Cómo llama el cliente a cada estado (el admin usa sus propios nombres). */
 const CUSTOMER_STATUS: Record<OrderStatus, string> = {
@@ -25,7 +27,7 @@ const dateTime = new Intl.DateTimeFormat('es-BO', {
 
 @Component({
   selector: 'sp-order',
-  imports: [RouterLink],
+  imports: [RouterLink, SpIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order.html',
   styleUrl: './order.scss',
@@ -35,6 +37,7 @@ export class OrderPage {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly uploader = inject(DesignUploader);
+  private readonly context = inject(StoreContext);
 
   readonly token = input.required<string>();
 
@@ -48,6 +51,21 @@ export class OrderPage {
   protected readonly proofError = signal<string | null>(null);
 
   protected readonly order = resource({ params: () => this.token(), loader: ({ params }) => this.catalog.order(params) });
+
+  /** Chat con la tienda, con un mensaje que ya dice de qué pedido se trata. */
+  protected readonly contact = computed(() => {
+    const o = this.order.value();
+    const phone = this.context.store()?.whatsapp ?? null;
+    if (!o) return null;
+    const n = formatOrderNumber(o.number);
+    const text =
+      o.status !== 'pending_payment'
+        ? `Hola, te escribo por mi pedido ${n}.`
+        : o.proof
+          ? `Hola, ya pagué mi pedido ${n} (${formatBs(o.total)}) y subí el comprobante.`
+          : `Hola, hice el pedido ${n} a nombre de ${o.customerName}. Total: ${formatBs(o.total)}.`;
+    return whatsappLink(phone, text);
+  });
 
   protected readonly steps = computed(() => {
     const o = this.order.value();
