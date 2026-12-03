@@ -178,3 +178,41 @@ export function neonTube(points, { width = 3.4, line = 1 } = {}) {
   ];
   return `<path d="M${ring.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z" fill="none" stroke="#000" stroke-width="${line}" stroke-linejoin="round"/>`;
 }
+
+/**
+ * Curva suave cerrada que pasa por los puntos (Catmull-Rom convertida a Bézier
+ * cúbicas). Devuelve el atributo `d` y la misma forma muestreada como polígono
+ * (para calcular cortes con `offsetPolygon`). `sharp` marca índices que quedan
+ * como esquina (puntas de pelo, dedos).
+ */
+export function smooth(points, { sharp = [], tension = 1, steps = 6 } = {}) {
+  const n = points.length;
+  const at = (i) => points[((i % n) + n) % n];
+  const corner = new Set(sharp.map((i) => ((i % n) + n) % n));
+  let d = `M${r1(at(0)[0])} ${r1(at(0)[1])}`;
+  const sampled = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+    const k = tension / 6;
+    const c1 = corner.has(i) ? p1 : [p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k];
+    const c2 = corner.has((i + 1) % n) ? p2 : [p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k];
+    d += ` C${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(p2[0])} ${r1(p2[1])}`;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const u = 1 - t;
+      sampled.push([
+        u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0],
+        u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1],
+      ]);
+    }
+  }
+  return { d: d + ' Z', points: sampled };
+}
+
+/** Polígono como `d` de un path. */
+export function ringPath(points) {
+  return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z`;
+}

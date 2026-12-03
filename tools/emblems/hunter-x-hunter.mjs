@@ -3,7 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { offsetPolygon, svg } from './ink.mjs';
+import { HAIR_STREAKS, gonParts, toEmblem } from './gon-figure.mjs';
+import { offsetPolygon, ringPath, svg } from './ink.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '../../emblemas/hunter-x-hunter');
 mkdirSync(out, { recursive: true });
@@ -65,6 +66,72 @@ const mirror = (list) => list.map(([x, y]) => [Math.round((100 - x) * 10) / 10, 
       'Todo a cambio',
       'Una silueta de espaldas, hombros enormes y una melena que no se acaba. Lo que queda después de darlo todo.',
       [bodyPath, hairPath],
+    ),
+  );
+}
+
+// La figura en coordenadas de referencia, con la melena estriada (evenodd).
+function gonFigure(fill) {
+  const p = gonParts();
+  const paint = fill ? ` fill="${fill}"` : '';
+  const body = [p.backArm, p.backLeg, p.frontLeg, p.torso, p.shorts, p.head, p.frontArm]
+    .map((part) => `<path${paint} d="${part.d}"/>`)
+    .join('');
+  const hair = `<path${paint} fill-rule="evenodd" d="${p.hair.d} ${HAIR_STREAKS.map(ringPath).join(' ')}"/>`;
+  return body + hair;
+}
+
+// ---- 2. Por aquí (silueta pura) ----
+// Gon adulto de cuerpo entero, casi de perfil, con el puño alzado y la melena
+// subiendo en columna. Una sola tinta: la silueta lo dice todo.
+{
+  writeFileSync(
+    join(out, '2-por-aqui.svg'),
+    svg(
+      'Por aquí',
+      'Una figura de pie, casi de perfil, con el puño alzado y una melena que sube recta como una columna de humo.',
+      [`<g transform="${toEmblem(0.114, 49, 94)}">${gonFigure()}</g>`],
+    ),
+  );
+}
+
+// ---- 3. Contraluz (sello) ----
+// La misma figura en negro, recortada sobre un óvalo dorado; alrededor, un aura
+// de llamas negras que se come los bordes. La melena se funde con la oscuridad
+// de arriba. Borde del sello en tinta.
+{
+  const [cx, cy, rx, ry] = [50, 50, 36, 46];
+  const N = 240;
+  const outer = [];
+  const inner = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const ex = Math.cos(a);
+    const ey = Math.sin(a);
+    outer.push([cx + rx * ex, cy + ry * ey]);
+    // Grosor del aura: fino abajo (suelo iluminado), grueso a los lados y arriba.
+    const low = Math.max(0, ey); // 1 abajo, 0 arriba y a los lados
+    const base = 0.3 - 0.24 * low ** 1.5;
+    // Lenguas de llama: picos agudos que se meten hacia dentro y suben.
+    const wave = Math.abs(Math.sin(a * 7 + 0.6)) ** 3 * 0.14 + Math.abs(Math.sin(a * 13 + 2.1)) ** 4 * 0.06;
+    const f = 1 - base - wave * (1 - 0.8 * low);
+    inner.push([cx + rx * f * ex, cy + ry * f * ey - wave * 6 * (1 - low)]);
+  }
+  const body = [
+    `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#d59f1f"/>`,
+    // Resplandor detrás de la figura.
+    `<ellipse cx="${cx}" cy="${cy + 6}" rx="${rx * 0.5}" ry="${ry * 0.62}" fill="#e6b43a"/>`,
+    `<ellipse cx="${cx}" cy="${cy + 8}" rx="${rx * 0.3}" ry="${ry * 0.44}" fill="#f0c95a"/>`,
+    `<g transform="${toEmblem(0.108, 49, 89)}">${gonFigure('#111116')}</g>`,
+    `<path fill="#111116" fill-rule="evenodd" d="${ringPath(outer)} ${ringPath(inner)}"/>`,
+    `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="currentColor" stroke-width="2.4"/>`,
+  ];
+  writeFileSync(
+    join(out, '3-contraluz.svg'),
+    svg(
+      'Contraluz',
+      'Una figura negra de pie, puño alzado, recortada contra un óvalo dorado y rodeada de llamas oscuras. La melena sube hasta perderse en la sombra.',
+      body,
     ),
   );
 }
