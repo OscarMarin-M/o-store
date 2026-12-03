@@ -116,6 +116,11 @@ export class StoresService {
         fieldError('logoPath', 'El logo debe estar en la carpeta de la tienda'),
       );
     }
+    if (input.iconPath && !input.iconPath.startsWith(`${storeId}/`)) {
+      throw new BadRequestException(
+        fieldError('iconPath', 'El icono debe estar en la carpeta de la tienda'),
+      );
+    }
     const row = await this.db
       .updateTable('platform.stores')
       .set({ ...input, updatedAt: new Date() })
@@ -393,6 +398,7 @@ export class StoresService {
         primary?.domain ?? `${row.slug}.${this.config.platformDomain}`,
       modules: row.modules,
       logoUrl: this.config.publicAssetUrl(row.logoPath),
+      ...identity(row, this.config),
       colorPrimary: row.colorPrimary,
       colorAccent: row.colorAccent,
       colorBackground: row.colorBackground,
@@ -424,6 +430,8 @@ export class StoresService {
       platformDomain: `${row.slug}.${this.config.platformDomain}`,
       logoPath: row.logoPath,
       logoUrl: this.config.publicAssetUrl(row.logoPath),
+      iconPath: row.iconPath ?? null,
+      ...identity(row, this.config),
       colorPrimary: row.colorPrimary,
       colorAccent: row.colorAccent,
       colorBackground: row.colorBackground,
@@ -440,5 +448,19 @@ function toDomainDto(row: DomainRow, secret: string): StoreDomainDto {
     verificationName: verificationRecordName(row.domain),
     verificationValue: verificationToken(secret, row.id),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Lema, redes, WhatsApp e icono. Con `?? null`: sin la migración platform/0005
+ * las columnas aún no existen y la tienda sigue funcionando sin ellos.
+ */
+function identity(row: StoreRow, config: AppConfig) {
+  return {
+    iconUrl: config.publicAssetUrl(row.iconPath ?? null),
+    tagline: row.tagline ?? null,
+    instagram: row.instagram ?? null,
+    tiktok: row.tiktok ?? null,
+    whatsapp: row.whatsapp ?? null,
   };
 }

@@ -43,9 +43,26 @@ export const createStoreSchema = z.strictObject({
 });
 export type CreateStoreInput = z.infer<typeof createStoreSchema>;
 
+/** Usuario de una red social, sin @: o.store. Vacío = sin red. */
+const socialHandle = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim().replace(/^@/, '') || null : v),
+  z.string().regex(/^[A-Za-z0-9._]{1,30}$/, 'Solo letras, números, punto y guion bajo. Ej.: o.store').nullable(),
+);
+
 export const updateStoreSchema = z.strictObject({
   name: z.string().trim().min(1).max(80).optional(),
   logoPath: z.string().max(300).nullable().optional(),
+  /** Icono cuadrado de la pestaña del navegador. */
+  iconPath: z.string().max(300).nullable().optional(),
+  /** Frase corta que acompaña al nombre: "Guiños para los que entienden". */
+  tagline: z.preprocess((v) => (typeof v === 'string' ? v.trim() || null : v), z.string().max(120).nullable()).optional(),
+  instagram: socialHandle.optional(),
+  tiktok: socialHandle.optional(),
+  /** WhatsApp de la tienda: el cliente le escribe desde su pedido. */
+  whatsapp: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim() || null : v),
+    z.string().regex(/^\+?[0-9][0-9 ()-]{5,19}$/, 'Solo números, espacios y +. Ej.: 71234567').nullable(),
+  ).optional(),
   colorPrimary: brandColor.optional(),
   colorAccent: brandColor.optional(),
   colorBackground: hexColor.optional(),
@@ -109,6 +126,12 @@ export interface StoreDto {
   platformDomain: string;
   logoPath: string | null;
   logoUrl: string | null;
+  iconPath: string | null;
+  iconUrl: string | null;
+  tagline: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+  whatsapp: string | null;
   colorPrimary: string;
   colorAccent: string;
   colorBackground: string;
@@ -175,6 +198,13 @@ export interface PublicStoreDto {
   primaryDomain: string;
   modules: string[];
   logoUrl: string | null;
+  /** Favicon; si no hay, la tienda usa el logo. */
+  iconUrl: string | null;
+  tagline: string | null;
+  /** Usuarios sin @. */
+  instagram: string | null;
+  tiktok: string | null;
+  whatsapp: string | null;
   colorPrimary: string;
   colorAccent: string;
   colorBackground: string;

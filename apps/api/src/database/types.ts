@@ -20,6 +20,11 @@ export interface StoresTable {
   schemaName: string;
   dbUrl: string | null;
   logoPath: string | null;
+  iconPath: string | null;
+  tagline: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+  whatsapp: string | null;
   colorPrimary: Generated<string>;
   colorAccent: Generated<string>;
   colorBackground: Generated<string>;

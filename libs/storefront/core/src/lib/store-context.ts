@@ -69,7 +69,23 @@ export class StoreContext {
     root.style.setProperty('--sf-store-color', store.colorPrimary);
     root.style.setProperty('--sf-store-color-2', store.colorAccent);
     root.style.setProperty('--sf-on-store-color', readableOn(store.colorPrimary));
+    // El logo como máscara CSS: la tienda lo pinta del color que quiera (tema claro u oscuro).
+    if (store.logoUrl) root.style.setProperty('--sf-logo', `url("${store.logoUrl}")`);
     this.document.title = store.name;
+    this.setFavicon(store.iconUrl ?? store.logoUrl);
+  }
+
+  /** Icono de la pestaña: el de la tienda o, si no tiene, su logo. */
+  private setFavicon(url: string | null): void {
+    if (!url) return;
+    let link = this.document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = this.document.createElement('link');
+      link.rel = 'icon';
+      this.document.head.appendChild(link);
+    }
+    link.href = url;
+    link.type = url.endsWith('.png') ? 'image/png' : '';
   }
 }
 

@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { whatsappNumber } from '@o-stores/contracts/contact';
 import { Cart, CatalogApi, StoreContext } from '@o-stores/storefront-core';
 import { SpCartPanel } from './ui/cart-panel';
 import { SpIcon } from './ui/icon';
@@ -40,6 +41,11 @@ export class App {
   /** Rebote del contador al añadir algo. */
   protected readonly bump = computed(() => this.cart.lastAdded()?.at ?? 0);
   protected readonly year = new Date().getFullYear();
+  /** Enlace a WhatsApp de la tienda, si lo configuró. */
+  protected readonly whatsapp = computed(() => {
+    const number = whatsappNumber(this.store()?.whatsapp ?? null);
+    return number ? `https://wa.me/${number}` : null;
+  });
 
   constructor() {
     if (this.browser) {

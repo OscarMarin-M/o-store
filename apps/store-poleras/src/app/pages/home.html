@@ -1,0 +1,90 @@
+@let latest = news.value()?.items ?? [];
+
+<section class="hero sp-page">
+  <div class="copy">
+    <h1>{{ tagline() }}</h1>
+    <p class="lead">
+      Poleras y sudaderas con un emblema pequeño, del lado del corazón. Anime, música, series y memes, sin gritarlo:
+      quien sabe, sabe.
+    </p>
+    <div class="actions">
+      <a class="sp-button sp-button-buy" routerLink="/productos">Ver la colección <sp-icon name="arrow" /></a>
+      <a class="sp-button" href="#como-comprar">Cómo comprar</a>
+    </div>
+  </div>
+
+  @if (featured(); as f) {
+    <a class="feature" [routerLink]="['/producto', f.slug]" [attr.aria-label]="f.name + ', ' + money(f.priceFrom)">
+      <span class="frame">
+        <img [src]="f.coverUrl" alt="" fetchpriority="high" />
+      </span>
+      <span class="feature-label">
+        <span>{{ f.name }}</span>
+        <span class="sp-price">{{ money(f.priceFrom) }}</span>
+      </span>
+    </a>
+  } @else {
+    <div class="feature placeholder" aria-hidden="true"></div>
+  }
+</section>
+
+<div class="ribbon" aria-hidden="true">
+  <div class="ribbon-track">
+    @for (name of ribbon(); track $index) {
+      <span class="ribbon-item">{{ name }}</span>
+      <span class="ribbon-mark"></span>
+    }
+  </div>
+</div>
+
+@if (collections.value(); as list) {
+  @if (list.length) {
+    <section class="sp-page collections" aria-labelledby="col-title">
+      <h2 id="col-title">Colecciones</h2>
+      <div class="col-grid">
+        @for (c of list; track c.id) {
+          <a class="col sp-reveal" [routerLink]="['/categoria', c.slug]">
+            @if (c.image) {
+              <img [src]="c.image" alt="" loading="lazy" />
+            }
+            <span class="col-text">
+              <span class="col-name">{{ c.name }}</span>
+              <span class="col-count">{{ c.productCount }} {{ c.productCount === 1 ? 'prenda' : 'prendas' }}</span>
+            </span>
+            <span class="col-go" aria-hidden="true"><sp-icon name="arrow" /></span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+}
+
+@if (latest.length) {
+  <section class="sp-page news" aria-labelledby="news-title">
+    <div class="head">
+      <h2 id="news-title">Lo nuevo</h2>
+      <a class="more" routerLink="/productos">Ver todo <sp-icon name="arrow" /></a>
+    </div>
+    <div class="grid">
+      @for (p of latest; track p.id) {
+        <sp-product-card class="sp-reveal" [product]="p" />
+      }
+    </div>
+  </section>
+} @else if (news.status() === 'resolved') {
+  <p class="sp-page sp-muted">Pronto habrá emblemas nuevos por aquí.</p>
+}
+
+<section class="sp-page values" aria-label="Por qué comprar aquí">
+  <sp-value-band />
+</section>
+
+<section class="sp-page how" id="como-comprar" aria-labelledby="how-title">
+  <h2 id="how-title">Cómo comprar</h2>
+  <ol>
+    <li class="sp-reveal"><span class="n">1</span><strong>Elige emblema y talla.</strong> La guía de medidas está en cada prenda.</li>
+    <li class="sp-reveal"><span class="n">2</span><strong>Haz tu pedido.</strong> Sin crear cuenta: tu nombre y tu celular bastan.</li>
+    <li class="sp-reveal"><span class="n">3</span><strong>Paga con QR.</strong> Te escribimos por WhatsApp para confirmar y te mandamos el QR.</li>
+    <li class="sp-reveal"><span class="n">4</span><strong>Recíbelo.</strong> Recógelo en La Paz o en la terminal de tu ciudad.</li>
+  </ol>
+</section>

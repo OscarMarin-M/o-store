@@ -1,33 +1,38 @@
-// Tienda de poleras: "el taller de estampado" (plan aprobado en la skill ui-design).
-// Tinta índigo, telar, costura, algodón crudo y gris jaspe; el color de la tienda
-// (--sf-store-color, del admin) solo en comprar y en la talla elegida.
-@use '@fontsource-variable/archivo/wdth.css';
+// O-store: "para los que entienden". Una galería tranquila donde el emblema es
+// el protagonista (plan en la skill ui-design). Noche ciruela, hueso y humo;
+// el color de la tienda (--sf-store-color, del admin) solo en comprar y en lo
+// elegido.
+@use '@fontsource-variable/bricolage-grotesque/opsz.css';
+@use '@fontsource-variable/instrument-sans/wdth.css';
 
 :root {
   color-scheme: dark;
 
-  --sp-ink: #171a2b; // Tinta índigo: fondo
-  --sp-loom: #21263b; // Telar: paneles y tarjetas
-  --sp-loom-raised: #2a3048;
-  --sp-seam: #363d5a; // Costura: bordes
-  --sp-cotton: #f1ede4; // Algodón crudo: texto
-  --sp-heather: #a9abba; // Gris jaspe: texto secundario
+  --sp-ink: #15121a; // Noche ciruela: fondo
+  --sp-loom: #1d1924; // Terciopelo: paneles
+  --sp-loom-raised: #26212f;
+  --sp-seam: #2f2a38; // Hilo: bordes
+  --sp-cotton: #eee8dc; // Hueso: texto
+  --sp-heather: #a29bab; // Humo: secundario
+  --sp-studio: #d8d2c8; // Fondo de estudio de las fotos
   --sp-danger: #ff8f80;
   --sp-ok: #8fd3a8;
-  --sp-focus: #f1ede4;
+  --sp-focus: #eee8dc;
 
   // El color de la tienda llega del admin; este es el de respaldo.
-  --sf-store-color: #3f8f84;
-  --sf-store-color-2: #4c9c90;
+  --sf-store-color: #8a7cf0;
+  --sf-store-color-2: #9d91f4;
   --sf-on-store-color: #ffffff;
 
-  --sp-font: 'Archivo Variable', system-ui, sans-serif;
-  --sp-condensed: 68%; // font-stretch de títulos y precios
+  --sp-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;
+  --sp-font: 'Instrument Sans Variable', system-ui, sans-serif;
+  // Estilos antiguos piden ancho condensado: ahora, ancho normal.
+  --sp-condensed: 100%;
   --sp-text-sm: 0.875rem;
   --sp-text-base: 1rem;
-  --sp-text-lg: 1.25rem;
-  --sp-text-xl: 1.75rem;
-  --sp-text-2xl: clamp(2.5rem, 9vw, 5.5rem);
+  --sp-text-lg: 1.1875rem;
+  --sp-text-xl: 1.625rem;
+  --sp-text-2xl: clamp(2.75rem, 7.5vw, 5.75rem);
 
   --sp-space-1: 4px;
   --sp-space-2: 8px;
@@ -35,24 +40,25 @@
   --sp-space-4: 16px;
   --sp-space-5: 24px;
   --sp-space-6: 40px;
-  --sp-space-7: 64px;
+  --sp-space-7: 72px;
 
-  --sp-radius: 6px;
-  --sp-radius-lg: 12px;
-  --sp-page: 1200px;
+  --sp-radius: 10px;
+  --sp-radius-lg: 18px;
+  --sp-page: 1240px;
+  --sp-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --sp-ink: #f4f1ea;
-  --sp-loom: #ffffff;
-  --sp-loom-raised: #ece8de;
-  --sp-seam: #cfc9bc;
-  --sp-cotton: #171a2b;
-  --sp-heather: #565a6e;
+  --sp-ink: #f3efe8;
+  --sp-loom: #fbf9f5;
+  --sp-loom-raised: #ebe5db;
+  --sp-seam: #d9d1c4;
+  --sp-cotton: #1a1620;
+  --sp-heather: #5d5666;
   --sp-danger: #b3261e;
   --sp-ok: #2e7d55;
-  --sp-focus: #171a2b;
+  --sp-focus: #1a1620;
 }
 
 *,
@@ -66,8 +72,10 @@ html {
   color: var(--sp-cotton);
   font-family: var(--sp-font);
   font-size: var(--sp-text-base);
-  line-height: 1.5;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -75,14 +83,17 @@ body {
   min-height: 100dvh;
 }
 
+// Títulos ligeros y amplios, en minúscula de frase: la elegancia está en el
+// peso fino y el aire, no en gritar.
 h1,
 h2,
 h3 {
   margin: 0;
-  font-stretch: var(--sp-condensed);
-  font-weight: 750;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-family: var(--sp-display);
+  font-weight: 380;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
 }
 
 p {
@@ -106,9 +117,14 @@ textarea {
   color: inherit;
 }
 
+::selection {
+  background: var(--sf-store-color);
+  color: var(--sf-on-store-color);
+}
+
 :focus-visible {
   outline: 2px solid var(--sp-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -124,37 +140,55 @@ textarea {
   color: var(--sp-heather);
 }
 
-// Precio: condensado y con cifras alineadas, como en una etiqueta.
+// Precio: cifras alineadas, sin aspavientos.
 .sp-price {
-  font-stretch: var(--sp-condensed);
-  font-weight: 700;
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 .sp-page {
-  width: min(var(--sp-page), 100% - 2 * var(--sp-space-4));
+  width: min(var(--sp-page), 100% - 2 * var(--sp-space-5));
   margin-inline: auto;
+
+  @media (max-width: 560px) {
+    width: calc(100% - 2 * var(--sp-space-4));
+  }
 }
 
 // ---- Botones ----
 
 .sp-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--sp-space-2);
   min-height: 48px;
   padding: 0 var(--sp-space-5);
+  overflow: hidden;
   border: 1px solid var(--sp-seam);
-  border-radius: var(--sp-radius);
-  background: var(--sp-loom);
-  font-weight: 600;
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 560;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 120ms ease, background-color 120ms ease;
+  isolation: isolate;
+  transition: border-color 200ms ease, color 200ms ease, transform 150ms ease;
 
-  &:hover:not(:disabled) {
+  // Relleno que sube desde abajo al pasar el cursor.
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: var(--sp-loom-raised);
+    transform: translateY(101%);
+    transition: transform 380ms var(--sp-ease);
+    content: '';
+  }
+
+  &:hover:not(:disabled)::before {
+    transform: translateY(0);
   }
 
   &:active:not(:disabled) {
@@ -178,8 +212,8 @@ textarea {
   background: var(--sf-store-color);
   color: var(--sf-on-store-color);
 
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--sf-store-color) 85%, #000);
+  &::before {
+    background: color-mix(in srgb, var(--sf-store-color) 80%, #fff);
   }
 }
 
@@ -188,7 +222,8 @@ textarea {
   border: 0;
   background: none;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -201,7 +236,7 @@ textarea {
 
   label {
     font-size: var(--sp-text-sm);
-    font-weight: 600;
+    font-weight: 560;
   }
 
   .sp-hint {
@@ -222,6 +257,11 @@ textarea {
   border: 1px solid var(--sp-seam);
   border-radius: var(--sp-radius);
   background: var(--sp-ink);
+  transition: border-color 150ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--sp-heather) 50%, var(--sp-seam));
+  }
 
   &[aria-invalid='true'] {
     border-color: var(--sp-danger);
@@ -239,40 +279,60 @@ textarea.sp-input {
   resize: vertical;
 }
 
+// ---- Aparición al desplazar: sube y se aclara, una vez por elemento ----
+@supports (animation-timeline: view()) {
+  .sp-reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+}
+
 // ---- Transiciones entre páginas (View Transitions del router) ----
-// La página nueva entra como la pasada de una racleta de serigrafía: de
-// izquierda a derecha; la anterior se aparta apenas. La foto de un producto
-// viaja de su tarjeta a la ficha (view-transition-name foto-<id>).
+// La página nueva se abre como un iris desde arriba; la anterior se aleja
+// apenas. La foto de un producto viaja de su tarjeta a la ficha.
 ::view-transition-old(root) {
-  animation: 200ms ease-in both page-out;
+  animation: 240ms ease-in both page-out;
 }
 
 ::view-transition-new(root) {
-  animation: 460ms cubic-bezier(0.65, 0, 0.35, 1) both squeegee;
+  animation: 620ms var(--sp-ease) both iris;
 }
 
 ::view-transition-group(*) {
-  animation-duration: 380ms;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-duration: 520ms;
+  animation-timing-function: var(--sp-ease);
 }
 
 @keyframes page-out {
   to {
     opacity: 0;
-    transform: scale(0.99);
+    transform: scale(0.985);
+    filter: blur(2px);
   }
 }
 
-@keyframes squeegee {
+@keyframes iris {
   from {
-    clip-path: inset(0 100% 0 0);
+    clip-path: circle(0% at 50% 20%);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    clip-path: circle(150% at 50% 20%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -284,38 +344,5 @@ textarea.sp-input {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
-  }
-}
-
-// ---- Prueba de impresión: marcas de registro en las esquinas de una foto ----
-// Cuatro escuadras finas, fuera de la imagen, como en un pliego de imprenta.
-.sp-proof {
-  --mark: 18px;
-  --gap: 8px;
-  position: relative;
-  padding: calc(var(--mark) + var(--gap));
-
-  &::before,
-  &::after {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: '';
-    // Dos escuadras por pseudo-elemento: arriba-izquierda y abajo-derecha…
-    background:
-      linear-gradient(var(--sp-heather), var(--sp-heather)) top left / var(--mark) 1px no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) top left / 1px var(--mark) no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom right / var(--mark) 1px no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom right / 1px var(--mark) no-repeat;
-    opacity: 0.7;
-  }
-
-  // …y arriba-derecha y abajo-izquierda.
-  &::after {
-    background:
-      linear-gradient(var(--sp-heather), var(--sp-heather)) top right / var(--mark) 1px no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) top right / 1px var(--mark) no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom left / var(--mark) 1px no-repeat,
-      linear-gradient(var(--sp-heather), var(--sp-heather)) bottom left / 1px var(--mark) no-repeat;
   }
 }

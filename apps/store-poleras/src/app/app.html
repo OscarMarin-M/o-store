@@ -6,26 +6,32 @@
         <div class="sp-page bar">
           <a class="brand" routerLink="/" [attr.aria-label]="s.name + ', inicio'">
             @if (s.logoUrl) {
-              <img [src]="s.logoUrl" [alt]="s.name" />
-            } @else {
-              {{ s.name }}
+              <span class="mark" aria-hidden="true"></span>
             }
+            <span class="name">{{ s.name }}</span>
           </a>
-          <nav aria-label="Categorías">
+          <nav aria-label="Colecciones">
             <a routerLink="/productos" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Todo</a>
             @for (c of menu.value() ?? []; track c.id) {
               <a [routerLink]="['/categoria', c.slug]" routerLinkActive="active">{{ c.name }}</a>
             }
           </nav>
-          <button type="button" class="cart-button" (click)="cart.open.set(true)" [attr.aria-label]="'Carrito, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">
-            <sp-icon name="bag" />
-            @if (cart.count()) {
-              @let n = cart.count();
-              @for (b of [bump()]; track b) {
-                <span class="count">{{ n }}</span>
-              }
+          <div class="tools">
+            @if (s.instagram) {
+              <a class="tool social" [href]="'https://instagram.com/' + s.instagram" target="_blank" rel="noopener" [attr.aria-label]="'Instagram @' + s.instagram">
+                <sp-icon name="instagram" />
+              </a>
             }
-          </button>
+            <button type="button" class="tool cart-button" (click)="cart.open.set(true)" [attr.aria-label]="'Carrito, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">
+              <sp-icon name="bag" />
+              @if (cart.count()) {
+                @let n = cart.count();
+                @for (b of [bump()]; track b) {
+                  <span class="count">{{ n }}</span>
+                }
+              }
+            </button>
+          </div>
         </div>
       </header>
 
@@ -35,13 +41,30 @@
 
       <footer class="foot">
         <div class="sp-page foot-inner">
-          <p class="foot-name">{{ s.name }}</p>
-          <p class="sp-muted">Pagos con QR. Envíos y recojo según la zona.</p>
-          <button type="button" class="sp-link-button theme" (click)="toggleTheme()">
-            <sp-icon [name]="theme() === 'dark' ? 'sun' : 'moon'" />
-            {{ theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
-          </button>
-          <p class="sp-muted small">© {{ year }} {{ s.name }}</p>
+          <div class="foot-brand">
+            <p class="foot-name">{{ s.name }}</p>
+            @if (s.tagline) {
+              <p class="sp-muted">{{ s.tagline }}</p>
+            }
+          </div>
+          <ul class="foot-links">
+            @if (s.instagram) {
+              <li><a [href]="'https://instagram.com/' + s.instagram" target="_blank" rel="noopener"><sp-icon name="instagram" /> &#64;{{ s.instagram }}</a></li>
+            }
+            @if (s.tiktok) {
+              <li><a [href]="'https://www.tiktok.com/@' + s.tiktok" target="_blank" rel="noopener"><sp-icon name="tiktok" /> &#64;{{ s.tiktok }}</a></li>
+            }
+            @if (whatsapp(); as wa) {
+              <li><a [href]="wa" target="_blank" rel="noopener"><sp-icon name="chat" /> Escríbenos por WhatsApp</a></li>
+            }
+          </ul>
+          <div class="foot-meta">
+            <button type="button" class="sp-link-button theme" (click)="toggleTheme()">
+              <sp-icon [name]="theme() === 'dark' ? 'sun' : 'moon'" />
+              {{ theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
+            </button>
+            <p class="sp-muted small">© {{ year }} {{ s.name }}. Pagos con QR, recojo en La Paz y envíos a todo el país.</p>
+          </div>
         </div>
       </footer>
 
