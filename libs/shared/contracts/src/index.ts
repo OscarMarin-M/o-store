@@ -76,6 +76,24 @@ export type SetStoreEnabledInput = z.infer<typeof setStoreEnabledSchema>;
 export const setStoreModulesSchema = z.strictObject({ modules });
 export type SetStoreModulesInput = z.infer<typeof setStoreModulesSchema>;
 
+/**
+ * Opciones de una tienda que activa la plataforma (no son módulos de producto).
+ * 'team': Equipo, para que el dueño dé acceso a más personas.
+ */
+export const STORE_FEATURES = ['team'] as const;
+export type StoreFeature = (typeof STORE_FEATURES)[number];
+export const STORE_FEATURE_INFO: Record<StoreFeature, { label: string; description: string }> = {
+  team: {
+    label: 'Equipo',
+    description: 'El dueño puede invitar a más personas (dueños o personal). Sin esto, solo administran quienes asignes tú.',
+  },
+};
+
+export const setStoreFeaturesSchema = z.strictObject({
+  features: z.array(z.enum(STORE_FEATURES)).transform((list) => [...new Set(list)]),
+});
+export type SetStoreFeaturesInput = z.infer<typeof setStoreFeaturesSchema>;
+
 const domain = z
   .string()
   .trim()
@@ -121,6 +139,8 @@ export interface StoreDto {
   name: string;
   enabled: boolean;
   modules: string[];
+  /** Opciones activadas por la plataforma (ver STORE_FEATURES). */
+  features: StoreFeature[];
   schemaName: string;
   /** Subdominio incluido: <slug>.<dominio de la plataforma>. Siempre activo. */
   platformDomain: string;
@@ -157,6 +177,8 @@ export interface MemberDto {
   userId: string;
   email: string | null;
   role: StoreRole;
+  /** Aún no ha entrado nunca (invitación sin aceptar). */
+  pending: boolean;
   createdAt: string;
 }
 

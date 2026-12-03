@@ -1,4 +1,4 @@
-import type { Role, StoreModule } from '@o-stores/contracts';
+import type { Role, StoreFeature, StoreModule } from '@o-stores/contracts';
 
 export interface StoreSection {
   path: string;
@@ -11,6 +11,8 @@ export interface StoreSection {
   module?: StoreModule;
   /** Bloque del menú. */
   group: StoreSectionGroup;
+  /** Solo si la tienda tiene esta opción activada (el super_admin la ve siempre). */
+  feature?: StoreFeature;
 }
 
 export const STORE_SECTION_GROUPS = ['Catálogo', 'Ventas', 'Tienda'] as const;
@@ -29,7 +31,7 @@ export const STORE_SECTIONS: StoreSection[] = [
   { path: 'entregas', label: 'Entregas', icon: 'local_shipping', roles: everyone, group: 'Ventas' },
   { path: 'pagos', label: 'Pagos', icon: 'account_balance', roles: ownerOnly, group: 'Ventas' },
   { path: 'clientes', label: 'Clientes', icon: 'group', roles: ownerOnly, group: 'Ventas' },
-  { path: 'equipo', label: 'Equipo', icon: 'badge', roles: ownerOnly, group: 'Tienda' },
+  { path: 'equipo', label: 'Equipo', icon: 'badge', roles: ownerOnly, group: 'Tienda', feature: 'team' },
   { path: 'apariencia', label: 'Logo y colores', icon: 'palette', roles: ownerOnly, group: 'Tienda' },
   { path: 'dominios', label: 'Dominios', icon: 'language', roles: ownerOnly, group: 'Tienda' },
   { path: 'ajustes', label: 'Ajustes', icon: 'settings', roles: ownerOnly, group: 'Tienda' },

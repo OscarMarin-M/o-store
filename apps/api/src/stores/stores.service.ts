@@ -19,7 +19,7 @@ import type {
   UpdateDomainInput,
   UpdateStoreInput,
 } from '@o-stores/contracts';
-import { DEFAULT_STORE_PRIMARY, similarShade } from '@o-stores/contracts';
+import { DEFAULT_STORE_PRIMARY, STORE_FEATURES, similarShade, type StoreFeature } from '@o-stores/contracts';
 import type { Selectable } from 'kysely';
 import { MembershipLookup } from '../auth/membership-lookup';
 import { isUniqueViolation } from '../common/pg-errors';
@@ -146,6 +146,17 @@ export class StoresService {
    * Activa o desactiva módulos. Activar aplica sus migraciones; desactivar no
    * borra tablas ni datos, solo deja de ofrecer el módulo.
    */
+  async setFeatures(storeId: string, features: StoreFeature[]): Promise<StoreDto> {
+    const row = await this.db
+      .updateTable('platform.stores')
+      .set({ features, updatedAt: new Date() })
+      .where('id', '=', storeId)
+      .returningAll()
+      .executeTakeFirst();
+    if (!row) throw new NotFoundException('Tienda no encontrada');
+    return this.toDto(row);
+  }
+
   async setModules(storeId: string, modules: string[]): Promise<StoreDto> {
     const store = await this.getRow(storeId);
     const set = (db: typeof this.db) =>
@@ -426,6 +437,8 @@ export class StoresService {
       name: row.name,
       enabled: row.enabled,
       modules: row.modules,
+      // Sin la migración platform/0006 la columna no existe: ninguna opción.
+      features: ((row as { features?: string[] }).features ?? []).filter(isStoreFeature),
       schemaName: row.schemaName,
       platformDomain: `${row.slug}.${this.config.platformDomain}`,
       logoPath: row.logoPath,
@@ -463,4 +476,8 @@ function identity(row: StoreRow, config: AppConfig) {
     tiktok: row.tiktok ?? null,
     whatsapp: row.whatsapp ?? null,
   };
+}
+
+function isStoreFeature(value: string): value is StoreFeature {
+  return (STORE_FEATURES as readonly string[]).includes(value);
 }
