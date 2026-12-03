@@ -123,7 +123,7 @@ export const logoUploadSchema = z.strictObject({
 export type LogoUploadInput = z.infer<typeof logoUploadSchema>;
 
 export const addMemberSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: z.string().trim().toLowerCase().pipe(z.email({ error: 'Escribe un correo válido. Ej.: ana@gmail.com' })),
   role: z.enum(STORE_ROLES),
 });
 export type AddMemberInput = z.infer<typeof addMemberSchema>;
