@@ -17,16 +17,71 @@
 }
 
 .nav {
+  // Fijo al hacer scroll: el menú y la cuenta siempre a la vista.
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: var(--os-space-5);
+  height: calc(100dvh - 4px);
   padding: var(--os-space-5) var(--os-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-right: 1px solid var(--os-color-line);
   background: var(--os-color-surface);
 }
 
-.nav-brand {
+.nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0 var(--os-space-3);
+}
+
+.close-button {
+  display: none;
+}
+
+// Al navegar a una página que tarda: una franja fina arriba, con el color de la tienda.
+.progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 70;
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--os-store-color) 25%, transparent);
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: var(--os-store-color);
+    animation: progress 1.1s ease-in-out infinite;
+    content: '';
+  }
+}
+
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+// Pendientes de Pedidos.
+.label {
+  flex: 1;
+}
+
+.count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .group {
@@ -129,17 +184,25 @@
     grid-template-rows: auto 1fr;
   }
 
+  // Barra de arriba fija: el menú siempre a mano.
   .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
     display: flex;
     align-items: center;
     gap: var(--os-space-3);
-    padding: var(--os-space-3) var(--os-space-4);
+    padding: var(--os-space-2) var(--os-space-4) var(--os-space-2) var(--os-space-2);
     border-bottom: 1px solid var(--os-color-line);
     background: var(--os-color-surface);
   }
 
   .topbar-store {
+    display: flex;
     flex: 1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--os-space-2);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -147,33 +210,75 @@
     color: var(--os-color-text-muted);
   }
 
-  .menu-button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--os-space-1);
-    padding: 6px var(--os-space-3);
-    border: 1px solid var(--os-color-line);
+  .menu-button,
+  .close-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
     border-radius: var(--os-radius-field);
     background: none;
     color: inherit;
-    font: inherit;
-  }
+    cursor: pointer;
 
-  .nav {
-    display: none;
-    border-right: 0;
-    border-bottom: 1px solid var(--os-color-line);
-
-    &.open {
-      display: flex;
+    &:hover {
+      background: var(--os-color-surface-raised);
     }
   }
 
-  .nav-brand {
-    display: none;
+  // Hay pedidos pendientes: un punto en el botón del menú.
+  .dot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--os-color-accent);
+  }
+
+  // El menú es un panel que se superpone a la página, desde la izquierda.
+  .nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(320px, 86vw);
+    height: 100dvh;
+    border-right: 1px solid var(--os-color-line);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
+
+    &.open {
+      transform: none;
+      visibility: visible;
+      transition: transform 220ms ease;
+    }
+  }
+
+  .close-button {
+    display: grid;
+    margin-right: calc(-1 * var(--os-space-2));
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    border: 0;
+    background: rgb(0 0 0 / 0.5);
   }
 
   .content {
     padding: var(--os-space-5) var(--os-space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    animation: none;
+    width: 100%;
   }
 }

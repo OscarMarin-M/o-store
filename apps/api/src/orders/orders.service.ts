@@ -27,6 +27,7 @@ import {
   type OrderStatus,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type OrderAttentionDto,
   type OrderSummaryDto,
   type PaymentProofDto,
   type PublicOrderDto,
@@ -377,6 +378,18 @@ export class OrdersService {
   async publicOrder(storeId: string, token: string): Promise<PublicOrderDto> {
     const { db } = await this.tenants.forStore(storeId, { public: true });
     return this.publicLoad(db, { hash: tokenHash(token) });
+  }
+
+  async attention(storeId: string): Promise<OrderAttentionDto> {
+    const { db } = await this.tenants.forStore(storeId);
+    const row = await db
+      .selectFrom('orders')
+      .select([
+        sql<string>`count(*) filter (where status = 'pending_payment' and payment_proof_at is not null)`.as('toReview'),
+        sql<string>`count(*) filter (where status in ('paid', 'preparing'))`.as('toPrepare'),
+      ])
+      .executeTakeFirstOrThrow();
+    return { toReview: Number(row.toReview), toPrepare: Number(row.toPrepare) };
   }
 
   /**

@@ -23,6 +23,8 @@ import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { OrdersApi, STATUS_TONES } from '../orders/orders-api';
 import { CustomersApi } from './customers-api';
+import { ListMemory } from '../../core/list-memory';
+import { AdminTitleStrategy } from '../../core/title.strategy';
 
 @Component({
   selector: 'os-customer-detail-page',
@@ -33,6 +35,8 @@ import { CustomersApi } from './customers-api';
 })
 export class CustomerDetailPage {
   private readonly api = inject(CustomersApi);
+  private readonly pageTitle = inject(AdminTitleStrategy);
+  protected readonly lists = inject(ListMemory);
   private readonly ordersApi = inject(OrdersApi);
   private readonly stores = inject(StoresService);
 
@@ -58,6 +62,11 @@ export class CustomerDetailPage {
   });
 
   constructor() {
+    // La pestaña lleva el nombre del cliente.
+    effect(() => {
+      const c = this.customer();
+      if (c) untracked(() => this.pageTitle.setPage(c.name));
+    });
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();

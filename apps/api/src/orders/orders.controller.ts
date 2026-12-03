@@ -30,6 +30,13 @@ export class OrdersController {
     return this.orders.list(storeId, query);
   }
 
+  /** Cuántos pedidos piden algo al equipo (para el menú). Antes que ':orderId'. */
+  @Get('attention')
+  @Roles('store_owner', 'store_staff')
+  attention(@Param('storeId', ParseUUIDPipe) storeId: string) {
+    return this.orders.attention(storeId);
+  }
+
   /** Antes que ':orderId' para que 'sellable' no se tome como id. */
   @Get('sellable')
   @Roles('store_owner', 'store_staff')

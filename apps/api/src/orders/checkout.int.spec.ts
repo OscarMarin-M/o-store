@@ -253,6 +253,8 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(sent.status).toBe('pending_payment');
     const note = await store.tenant.db.selectFrom('orderEvents').select('message').where('type', '=', 'note').orderBy('createdAt', 'desc').executeTakeFirstOrThrow();
     expect(note.message).toBe('El cliente envió el comprobante de pago');
+    // El menú del admin lo cuenta como comprobante por revisar.
+    expect(await orders.attention(storeId)).toMatchObject({ toReview: 1 });
   });
 
   it('cancela solo los pedidos online sin pagar que vencieron y devuelve su stock', async () => {

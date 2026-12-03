@@ -7,6 +7,8 @@ import { apiFields, apiMessage } from '../../core/api-error';
 import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
+import { ToastService } from '../../core/toast.service';
+import { warnBeforeUnload } from '../../core/unsaved';
 
 const QR_TYPES: Record<string, 'png' | 'jpg' | 'webp'> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 const QR_MAX_BYTES = 2 * 1024 * 1024;
@@ -37,10 +39,12 @@ interface QrUpload {
           confirmas el pago.
         </p>
       </div>
-      <button mat-flat-button class="os-primary" type="button" [disabled]="!dirty() || saving() || qr()?.state === 'uploading'" (click)="save()">
-        <mat-icon>check</mat-icon>
-        {{ saving() ? 'Guardando…' : 'Guardar' }}
-      </button>
+      <div class="actions">
+        <button mat-flat-button class="os-primary" type="button" [disabled]="!dirty() || saving() || qr()?.state === 'uploading'" (click)="save()">
+          <mat-icon>check</mat-icon>
+          {{ saving() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
     </header>
 
     @if (message(); as m) {
@@ -139,6 +143,7 @@ interface QrUpload {
 })
 export class PaymentsPage {
   private readonly http = inject(HttpClient);
+  private readonly toast = inject(ToastService);
   private readonly stores = inject(StoresService);
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
@@ -169,7 +174,12 @@ export class PaymentsPage {
     return this.qrPath() !== s.qrPath || this.instructions().trim() !== (s.instructions ?? '');
   });
 
+  hasUnsavedChanges(): boolean {
+    return (this.dirty() && !this.saving()) || this.qr()?.state === 'uploading';
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.stores.active()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -244,7 +254,8 @@ export class PaymentsPage {
       const body: UpdatePaymentSettingsInput = { qrPath: this.qrPath(), instructions: this.instructions().trim() || null };
       const saved = await firstValueFrom(this.http.put<PaymentSettingsDto>(`/api/stores/${store.id}/payments`, body));
       this.apply(saved);
-      this.message.set({ kind: 'ok', text: saved.qrPath ? 'Listo. Tus clientes ya ven el QR en sus pedidos sin pagar.' : 'Guardado. Sin QR, los pedidos dicen que les escribirás por WhatsApp.' });
+      this.message.set(null);
+      this.toast.ok(saved.qrPath ? 'Listo. Tus clientes ya ven el QR en sus pedidos sin pagar.' : 'Guardado. Sin QR, los pedidos dicen que les escribirás por WhatsApp.');
     } catch (error) {
       const fields = apiFields(error);
       this.instructionsError.set(fields['instructions'] ?? null);

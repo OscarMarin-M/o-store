@@ -5,6 +5,7 @@ import { apiFields, apiMessage } from '../../core/api-error';
 import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
+import { ToastService } from '../../core/toast.service';
 
 const ICON_TYPES: Record<string, LogoUploadInput['extension']> = {
   'image/png': 'png',
@@ -130,6 +131,7 @@ interface Values {
 })
 export class OsIdentitySection {
   private readonly stores = inject(StoresService);
+  private readonly toast = inject(ToastService);
   private readonly store = computed(() => this.stores.active());
 
   protected readonly values = signal<Values>({ name: '', tagline: '', instagram: '', tiktok: '', whatsapp: '' });
@@ -220,7 +222,8 @@ export class OsIdentitySection {
     try {
       await this.stores.update(store.id, parsed.data);
       this.iconState.set('idle');
-      this.message.set({ kind: 'ok', text: 'Guardado. La tienda ya lo muestra.' });
+      this.message.set(null);
+      this.toast.ok('Nombre y redes guardados. La tienda ya los muestra.');
     } catch (error) {
       const fields = apiFields(error, 1);
       if (Object.keys(fields).length) this.errors.set(fields);

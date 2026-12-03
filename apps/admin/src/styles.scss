@@ -166,17 +166,70 @@ a {
 }
 
 // Cabecera de página: título a la izquierda, acción principal a la derecha.
+// Cabecera de página (título y acciones). Acompaña el scroll: en escritorio se
+// queda arriba; en móvil, sus acciones (.actions) bajan a una barra fija.
 .os-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--os-space-3);
-  margin-bottom: var(--os-space-5);
+  margin: calc(-1 * var(--os-space-3)) 0 var(--os-space-5);
+  padding: var(--os-space-3) 0;
+  background: var(--os-color-bg);
 
   h1 {
     font-size: var(--os-text-xl);
     font-weight: 600;
+  }
+
+  > .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--os-space-2);
+  }
+}
+
+// Una línea bajo la cabecera en cuanto la página empieza a desplazarse.
+@supports (animation-timeline: scroll()) {
+  .os-page-header {
+    animation: os-header-stuck linear both;
+    animation-timeline: scroll();
+    animation-range: 0 48px;
+  }
+}
+
+@keyframes os-header-stuck {
+  to {
+    box-shadow: 0 1px 0 var(--os-color-line);
+  }
+}
+
+@media (max-width: 767px) {
+  .os-page-header {
+    position: static;
+    margin-top: 0;
+    padding: 0;
+    animation: none;
+
+    > .actions {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 30;
+      justify-content: flex-end;
+      padding: var(--os-space-2) var(--os-space-4) calc(var(--os-space-2) + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--os-color-line);
+      background: var(--os-color-surface);
+    }
+  }
+
+  // Espacio para que la barra de acciones no tape lo último de la página.
+  .content:has(.os-page-header > .actions) {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
 

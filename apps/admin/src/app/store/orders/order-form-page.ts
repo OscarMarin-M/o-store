@@ -33,6 +33,9 @@ import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from '../customers/customers-api';
 import { DeliveryApi, priceSummary } from '../delivery/delivery-api';
 import { OrdersApi } from './orders-api';
+import { ListMemory } from '../../core/list-memory';
+import { ToastService } from '../../core/toast.service';
+import { trackUnsaved, warnBeforeUnload } from '../../core/unsaved';
 
 /** Una línea del pedido en el formulario. */
 interface Line {
@@ -98,6 +101,8 @@ function debounced<T>(load: (q: string) => Promise<T>, apply: (value: T) => void
 })
 export class OrderFormPage {
   private readonly api = inject(OrdersApi);
+  private readonly toast = inject(ToastService);
+  protected readonly lists = inject(ListMemory);
   private readonly customersApi = inject(CustomersApi);
   private readonly deliveryApi = inject(DeliveryApi);
   private readonly router = inject(Router);
@@ -185,7 +190,19 @@ export class OrderFormPage {
     (rows) => this.productResults.set(rows),
   );
 
+  /** Cambios sin guardar: se pregunta antes de salir. */
+  private readonly unsaved = trackUnsaved(
+    () => this.loadState() === 'ready',
+    () => this.draft(),
+    () => this.saving(),
+  );
+
+  hasUnsavedChanges(): boolean {
+    return this.unsaved.changed();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -297,13 +314,8 @@ export class OrderFormPage {
     this.clearError('deliveryMethodId');
   }
 
-  // ---- Guardar ----
-
-  protected async save(): Promise<void> {
-    const store = this.store();
-    if (!store || this.saving()) return;
-    this.message.set(null);
-
+  /** Lo que se guardaría: datos del pedido y sus productos. */
+  private draft() {
     const base = {
       customerId: this.customerId(),
       customerName: this.customerName(),
@@ -328,6 +340,17 @@ export class OrderFormPage {
       quantity: this.quantity(l),
       notes: l.notes,
     }));
+    return { base, items };
+  }
+
+  // ---- Guardar ----
+
+  protected async save(): Promise<void> {
+    const store = this.store();
+    if (!store || this.saving()) return;
+    this.message.set(null);
+
+    const { base, items } = this.draft();
 
     const order = this.order();
     const parsed = order
@@ -356,6 +379,7 @@ export class OrderFormPage {
       const saved = order
         ? await this.api.update(store.id, order.id, parsed.data as Parameters<OrdersApi['update']>[2])
         : await this.api.create(store.id, parsed.data as Parameters<OrdersApi['create']>[1]);
+      this.toast.ok(order ? 'Cambios del pedido guardados.' : `Pedido ${formatOrderNumber(saved.number)} registrado.`);
       await this.router.navigate(['/tienda', store.id, 'pedidos', saved.id]);
     } catch (error) {
       const fields = apiFields(error);

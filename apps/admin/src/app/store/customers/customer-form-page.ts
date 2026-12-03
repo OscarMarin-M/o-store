@@ -15,6 +15,8 @@ import { apiFields, apiMessage, formErrors } from '../../core/api-error';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from './customers-api';
+import { ToastService } from '../../core/toast.service';
+import { trackUnsaved, warnBeforeUnload } from '../../core/unsaved';
 
 const FIELDS = ['name', 'phone', 'email', 'documentNumber', 'businessName', 'notes'] as const;
 type Field = (typeof FIELDS)[number];
@@ -41,6 +43,12 @@ type Field = (typeof FIELDS)[number];
         @default {
           <header class="os-page-header">
             <h1>{{ customerId() ? 'Editar cliente' : 'Nuevo cliente' }}</h1>
+            <div class="actions">
+              <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+                <mat-icon>check</mat-icon>
+                {{ saving() ? 'Guardando…' : customerId() ? 'Guardar cambios' : 'Crear cliente' }}
+              </button>
+            </div>
           </header>
           @if (message(); as m) {
             <os-notice class="message" kind="error">{{ m }}</os-notice>
@@ -71,12 +79,6 @@ type Field = (typeof FIELDS)[number];
               <os-field label="Nota" optional hint="Solo la ve tu equipo. Ej.: Prefiere que le escriban por la tarde." [error]="errors()['notes']">
                 <textarea osControl rows="3" maxlength="1000" [value]="values().notes" (input)="set('notes', $any($event.target).value)"></textarea>
               </os-field>
-              <div osFormActions class="os-form-actions">
-                <button mat-flat-button class="os-primary" type="submit" [disabled]="saving()">
-                  <mat-icon>check</mat-icon>
-                  {{ saving() ? 'Guardando…' : customerId() ? 'Guardar cambios' : 'Crear cliente' }}
-                </button>
-              </div>
             </os-form-section>
           </form>
         }
@@ -97,6 +99,7 @@ type Field = (typeof FIELDS)[number];
 })
 export class CustomerFormPage {
   private readonly api = inject(CustomersApi);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly stores = inject(StoresService);
 
@@ -110,7 +113,19 @@ export class CustomerFormPage {
   protected readonly saving = signal(false);
   protected readonly loadState = signal<'loading' | 'ready' | 'error'>('ready');
 
+  /** Cambios sin guardar: se pregunta antes de salir. */
+  private readonly unsaved = trackUnsaved(
+    () => this.loadState() === 'ready',
+    () => this.values(),
+    () => this.saving(),
+  );
+
+  hasUnsavedChanges(): boolean {
+    return this.unsaved.changed();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -139,6 +154,7 @@ export class CustomerFormPage {
       const saved = id
         ? await this.api.update(store.id, id, parsed.data)
         : await this.api.create(store.id, parsed.data);
+      this.toast.ok(id ? 'Cliente guardado.' : `${saved.name} añadido a tus clientes.`);
       await this.router.navigate(['/tienda', store.id, 'clientes', saved.id]);
     } catch (error) {
       const fields = apiFields(error, 1);

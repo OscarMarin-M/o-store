@@ -3,9 +3,12 @@ import { Router, type CanActivateFn } from '@angular/router';
 import type { Role } from '@o-stores/contracts';
 import { AuthService } from './auth.service';
 
-export const authGuard: CanActivateFn = () => {
+/** Sin sesión, a entrar; recordando adónde se quería ir para volver ahí. */
+export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  return auth.me() ? true : inject(Router).createUrlTree(['/entrar']);
+  if (auth.me()) return true;
+  const volver = state.url === '/' ? undefined : state.url;
+  return inject(Router).createUrlTree(['/entrar'], { queryParams: volver ? { volver } : {} });
 };
 
 export const guestGuard: CanActivateFn = () => {
@@ -19,9 +22,16 @@ export const superAdminGuard: CanActivateFn = () => {
 };
 
 /** Lleva al inicio que corresponde al rol: plataforma o la primera tienda. */
+/** Clave de la última tienda abierta: al entrar se vuelve a ella. */
+export const LAST_STORE_KEY = 'os:last-store';
+
 export const homeRedirectGuard: CanActivateFn = () => {
   const me = inject(AuthService).me();
   const router = inject(Router);
+  const last = lastStore();
+  if (last && (me?.isSuperAdmin || me?.memberships.some((m) => m.storeId === last))) {
+    return router.createUrlTree(['/tienda', last]);
+  }
   if (me?.isSuperAdmin) return router.createUrlTree(['/plataforma/tiendas']);
   const storeId = me?.memberships.find((m) => m.storeId)?.storeId;
   return storeId ? router.createUrlTree(['/tienda', storeId]) : true;
@@ -36,4 +46,12 @@ export function storeRoleGuard(roles: Role[]): CanActivateFn {
     if (role === 'super_admin' || (role && roles.includes(role))) return true;
     return inject(Router).createUrlTree(['/tienda', storeId]);
   };
+}
+
+function lastStore(): string | null {
+  try {
+    return localStorage.getItem(LAST_STORE_KEY);
+  } catch {
+    return null;
+  }
 }

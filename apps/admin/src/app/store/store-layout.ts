@@ -7,6 +7,7 @@ import {
   input,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { LAST_STORE_KEY } from '../core/guards';
 import { StoresService } from '../core/stores.service';
 
 /** Marca la tienda de la URL como activa para que el layout tome su color. */
@@ -29,6 +30,15 @@ export class StoreLayout implements OnDestroy {
 
   constructor() {
     effect(() => this.stores.activeId.set(this.storeId()));
+    // Al volver a entrar, se abre esta tienda (si existe y hay acceso).
+    effect(() => {
+      if (!this.stores.active()) return;
+      try {
+        localStorage.setItem(LAST_STORE_KEY, this.storeId());
+      } catch {
+        // Sin localStorage, se entra a la primera tienda.
+      }
+    });
   }
 
   ngOnDestroy(): void {

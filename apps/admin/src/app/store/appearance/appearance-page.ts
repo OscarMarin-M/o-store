@@ -16,6 +16,8 @@ import { StoresService } from '../../core/stores.service';
 import { reservedColorIssue } from '@o-stores/contracts';
 import { readableTextOn, themeWarnings, type ThemeColors } from './contrast';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
+import { ToastService } from '../../core/toast.service';
+import { warnBeforeUnload } from '../../core/unsaved';
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const LOGO_TYPES: Record<string, LogoUploadInput['extension']> = {
@@ -44,6 +46,7 @@ interface LogoUpload {
 })
 export class AppearancePage implements OnDestroy {
   protected readonly stores = inject(StoresService);
+  private readonly toast = inject(ToastService);
   protected readonly store = computed(() => this.stores.active());
 
   protected readonly colorFields: { key: ColorKey; label: string; hint: string }[] = [
@@ -98,7 +101,12 @@ export class AppearancePage implements OnDestroy {
     );
   });
 
+  hasUnsavedChanges(): boolean {
+    return this.dirty() && !this.saving();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     // Al cambiar de tienda, cargar sus colores y olvidar lo no guardado.
     effect(() => {
       const store = this.store();
@@ -197,7 +205,8 @@ export class AppearancePage implements OnDestroy {
         ...(logo?.state === 'done' ? { logoPath: logo.path } : {}),
       });
       this.discardLogo();
-      this.message.set({ kind: 'ok', text: 'Cambios guardados. La tienda ya los muestra.' });
+      this.message.set(null);
+      this.toast.ok('Cambios guardados. La tienda ya los muestra.');
     } catch {
       this.message.set({ kind: 'error', text: 'No se pudieron guardar los cambios. Inténtalo de nuevo.' });
     } finally {

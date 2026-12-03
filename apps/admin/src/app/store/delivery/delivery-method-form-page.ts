@@ -21,6 +21,9 @@ import { ConfirmService } from '../../core/confirm.service';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { DeliveryApi } from './delivery-api';
+import { ListMemory } from '../../core/list-memory';
+import { ToastService } from '../../core/toast.service';
+import { trackUnsaved, warnBeforeUnload } from '../../core/unsaved';
 
 interface ZoneDraft {
   id?: string;
@@ -39,6 +42,8 @@ const amount = (text: string) => (text.trim() === '' ? NaN : Number(text.trim().
 })
 export class DeliveryMethodFormPage {
   private readonly api = inject(DeliveryApi);
+  private readonly toast = inject(ToastService);
+  protected readonly lists = inject(ListMemory);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly stores = inject(StoresService);
@@ -66,7 +71,31 @@ export class DeliveryMethodFormPage {
   protected readonly message = signal<string | null>(null);
   protected readonly saving = signal(false);
 
+  /** Cambios sin guardar: se pregunta antes de salir. */
+  private readonly unsaved = trackUnsaved(
+    () => this.loadState() === 'ready',
+    () => ({
+      name: this.name(),
+      type: this.type(),
+      description: this.description(),
+      pickupAddress: this.pickupAddress(),
+      price: this.price(),
+      freeFrom: this.freeFrom(),
+      asksCity: this.asksCity(),
+      asksCarrier: this.asksCarrier(),
+      active: this.active(),
+      useZones: this.useZones(),
+      zones: this.zones(),
+    }),
+    () => this.saving(),
+  );
+
+  hasUnsavedChanges(): boolean {
+    return this.unsaved.changed();
+  }
+
   constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -144,6 +173,7 @@ export class DeliveryMethodFormPage {
       const id = this.methodId();
       if (id) await this.api.update(store.id, id, parsed.data);
       else await this.api.create(store.id, parsed.data);
+      this.toast.ok(id ? `«${parsed.data.name}» guardada.` : `«${parsed.data.name}» creada. Ya se ofrece en la tienda.`);
       await this.router.navigate(['/tienda', store.id, 'entregas']);
     } catch (error) {
       const fields = apiFields(error);
@@ -167,6 +197,7 @@ export class DeliveryMethodFormPage {
     if (!ok) return;
     try {
       await this.api.remove(store.id, method.id);
+      this.toast.ok(`«${method.name}» borrada.`);
       await this.router.navigate(['/tienda', store.id, 'entregas']);
     } catch (error) {
       this.message.set(apiMessage(error, 'No se pudo borrar.'));

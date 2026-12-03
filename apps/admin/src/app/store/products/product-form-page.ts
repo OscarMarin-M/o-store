@@ -41,6 +41,10 @@ import {
 } from './module-fields';
 import { ProductImages, type ImageItem, type RequestUpload } from './product-images';
 import { ProductsApi, STATUS_LABELS } from './products-api';
+import { ListMemory } from '../../core/list-memory';
+import { ToastService } from '../../core/toast.service';
+import { snapshot, warnBeforeUnload } from '../../core/unsaved';
+import { AdminTitleStrategy } from '../../core/title.strategy';
 
 interface OptionDraft {
   name: string;
@@ -93,6 +97,9 @@ function formKeys(fields: Record<string, string>): Record<string, string> {
 })
 export class ProductFormPage {
   private readonly api = inject(ProductsApi);
+  private readonly pageTitle = inject(AdminTitleStrategy);
+  private readonly toast = inject(ToastService);
+  protected readonly lists = inject(ListMemory);
   private readonly categoriesApi = inject(CategoriesApi);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
@@ -189,6 +196,12 @@ export class ProductFormPage {
   });
 
   constructor() {
+    // La pestaña lleva el nombre del producto.
+    effect(() => {
+      const name = this.product()?.name ?? (this.isNew() ? 'Nuevo producto' : null);
+      if (name) untracked(() => this.pageTitle.setPage(name));
+    });
+    warnBeforeUnload(() => this.hasUnsavedChanges());
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -290,6 +303,14 @@ export class ProductFormPage {
     this.variantData.update((data) => ({ ...data, [key]: { ...this.variant(key), [field]: value } }));
   }
 
+  /** Foto del formulario tal como se cargó o guardó, para saber si hay cambios. */
+  private baseline = '';
+
+  hasUnsavedChanges(): boolean {
+    if (this.loadState() !== 'ready' || this.saving()) return false;
+    return this.uploading() || snapshot(this.buildInput()) !== this.baseline;
+  }
+
   // ---- Guardar ----
 
   protected async save(): Promise<void> {
@@ -316,7 +337,8 @@ export class ProductFormPage {
         ? await this.api.create(store.id, parsed.data)
         : await this.api.update(store.id, this.productId() as string, parsed.data);
       this.fill(saved);
-      this.message.set({ kind: 'ok', text: `Producto guardado con el código ${saved.code}.` });
+      this.message.set(null);
+      this.toast.ok(`Producto guardado con el código ${saved.code}.`);
       if (this.isNew()) {
         await this.router.navigate(['/tienda', store.id, 'productos', saved.id], { replaceUrl: true });
       }
@@ -356,10 +378,8 @@ export class ProductFormPage {
       const saved = await this.api.setStatus(store.id, product.id, status);
       this.product.set(saved);
       this.status.set(saved.status);
-      this.message.set({
-        kind: 'ok',
-        text: status === 'archived' ? 'Producto archivado.' : status === 'active' ? 'Producto publicado.' : 'Producto pasado a borrador.',
-      });
+      this.message.set(null);
+      this.toast.ok(status === 'archived' ? 'Producto archivado.' : status === 'active' ? 'Producto publicado.' : 'Producto pasado a borrador.');
     } catch (error) {
       this.message.set({ kind: 'error', text: apiMessage(error, 'No se pudo cambiar el estado.') });
     }
@@ -404,6 +424,7 @@ export class ProductFormPage {
       Object.fromEntries(this.modules().map((m) => [m.id, moduleDraft(m, emptyModuleData(m))])),
     );
     this.errors.set({});
+    this.baseline = snapshot(this.buildInput());
   }
 
   private fill(p: ProductDto): void {
@@ -441,6 +462,7 @@ export class ProductFormPage {
         this.modules().map((m) => [m.id, moduleDraft(m, p.modules[m.id as StoreModule])]),
       ),
     );
+    this.baseline = snapshot(this.buildInput());
   }
 
   private buildInput() {

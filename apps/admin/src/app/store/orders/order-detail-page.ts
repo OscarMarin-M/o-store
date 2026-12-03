@@ -34,6 +34,10 @@ import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { OrdersApi, STATUS_TONES } from './orders-api';
+import { ListMemory } from '../../core/list-memory';
+import { AttentionService } from '../../core/attention.service';
+import { ToastService } from '../../core/toast.service';
+import { AdminTitleStrategy } from '../../core/title.strategy';
 
 /** Texto del botón que lleva a cada estado. */
 const ACTION_LABELS: Record<OrderStatus, string> = {
@@ -68,6 +72,10 @@ type PanelAction = 'paid' | 'delivered' | 'cancelled';
 })
 export class OrderDetailPage {
   private readonly api = inject(OrdersApi);
+  private readonly pageTitle = inject(AdminTitleStrategy);
+  private readonly toast = inject(ToastService);
+  private readonly attention = inject(AttentionService);
+  protected readonly lists = inject(ListMemory);
   private readonly stores = inject(StoresService);
   private readonly confirm = inject(ConfirmService);
   private readonly auth = inject(AuthService);
@@ -171,6 +179,11 @@ export class OrderDetailPage {
   });
 
   constructor() {
+    // La pestaña lleva el número del pedido.
+    effect(() => {
+      const o = this.order();
+      if (o) untracked(() => this.pageTitle.setPage(`Pedido ${formatOrderNumber(o.number)}`));
+    });
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
@@ -229,7 +242,9 @@ export class OrderDetailPage {
     try {
       const saved = await this.api.setStatus(store.id, o.id, { status: to, version: o.version, note: extra.note ?? null, ...(extra.paymentMethod ? { paymentMethod: extra.paymentMethod } : {}) });
       this.order.set(saved);
-      this.message.set({ kind: 'ok', text: `Pedido ${ORDER_STATUS_LABELS[saved.status].toLowerCase()}.` });
+      this.message.set(null);
+      this.toast.ok(`Pedido ${ORDER_STATUS_LABELS[saved.status].toLowerCase()}.`);
+      void this.attention.refresh(store.id, true);
       return true;
     } catch (error) {
       this.showError(error, 'No se pudo cambiar el estado.');
