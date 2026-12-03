@@ -12,7 +12,7 @@ export const VALUES: Value[] = [
   {
     icon: 'needle',
     title: 'Pequeño, del lado del corazón',
-    text: 'Emblemas de unos 7 cm en el pecho izquierdo. No se gritan: se reconocen de cerca, como un guiño.',
+    text: 'Emblemas de unos 7 cm en el pecho izquierdo, discretos, para mirar de cerca.',
   },
   {
     icon: 'tape',

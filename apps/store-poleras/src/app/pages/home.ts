@@ -5,7 +5,7 @@ import { SpIcon } from '../ui/icon';
 import { SpProductCard } from '../ui/product-card';
 import { SpValueBand } from '../ui/value-band';
 
-const DEFAULT_TAGLINE = 'Guiños para los que entienden.';
+const DEFAULT_TAGLINE = 'Lo que te gusta, en pequeño.';
 
 @Component({
   selector: 'sp-home',

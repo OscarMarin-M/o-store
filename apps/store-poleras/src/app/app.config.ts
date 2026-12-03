@@ -38,7 +38,8 @@ export const appConfig: ApplicationConfig = {
           }
         },
       }),
-      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      // anchorScrolling: un enlace con fragmento (#como-comprar) baja hasta esa sección.
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
     // En desarrollo, http://localhost:4300 muestra la tienda poleras (su subdominio).
     ...provideStorefront({ fallbackHost: 'poleras.localhost' }),
