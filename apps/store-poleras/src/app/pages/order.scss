@@ -159,3 +159,109 @@ h2 {
     flex: 1 1 100%;
   }
 }
+
+// Pagar: el QR a un lado y el total con los pasos al otro; en móvil, el QR arriba.
+.pay {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: var(--sp-space-5);
+  padding: var(--sp-space-5);
+  border: 1px solid var(--sf-store-color);
+  border-radius: var(--sp-radius-lg);
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-space-2);
+
+  // Fondo claro: un QR sobre fondo oscuro no siempre se lee.
+  img {
+    width: 100%;
+    max-width: 240px;
+    padding: var(--sp-space-2);
+    border-radius: var(--sp-radius);
+    background: #fff;
+  }
+}
+
+.pay-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-3);
+  min-width: 0;
+}
+
+.amount {
+  font-size: var(--sp-text-xl);
+  font-weight: 700;
+}
+
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-1);
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.proof {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-space-3);
+  padding: var(--sp-space-3);
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius);
+
+  a {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border: 1px dashed var(--sp-seam);
+    border-radius: 4px;
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  p {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// El input de archivo va dentro de la etiqueta con aspecto de botón.
+.upload {
+  position: relative;
+  align-self: flex-start;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--sp-focus);
+    outline-offset: 2px;
+  }
+}
+
+.error {
+  color: var(--sp-danger);
+}

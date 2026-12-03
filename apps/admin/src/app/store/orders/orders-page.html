@@ -67,7 +67,12 @@
                         <span class="os-muted os-mono">{{ o.customerPhone }}</span>
                       }
                     </td>
-                    <td><os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge></td>
+                    <td>
+                      <os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge>
+                      @if (o.proofToReview) {
+                        <os-badge tone="warning" title="El cliente subió el comprobante: revísalo y confirma el pago">Comprobante</os-badge>
+                      }
+                    </td>
                     <td data-label="Entrega">
                       {{ deliveryLabels[o.deliveryType] }}@if (o.deliveryCity) {<span class="os-muted">, {{ o.deliveryCity }}</span>}
                     </td>

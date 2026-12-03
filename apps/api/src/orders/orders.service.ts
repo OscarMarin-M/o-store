@@ -14,7 +14,9 @@ import {
   fieldError,
   type CheckoutInput,
   type CheckoutResultDto,
+  type DesignExtension,
   type DesignFile,
+  type DesignUploadDto,
   type DeliveryType,
   type OrderDto,
   type OrderInput,
@@ -25,6 +27,7 @@ import {
   type OrderStatus,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type PaymentProofDto,
   type PublicOrderDto,
   type SellableDto,
 } from '@o-stores/contracts';
@@ -123,6 +126,7 @@ export class OrdersService {
             'o.deliveryType',
             'o.deliveryCity',
             'o.total',
+            'o.paymentProofAt',
             'o.createdAt',
           ])
           .select((eb) =>
@@ -154,6 +158,7 @@ export class OrdersService {
         deliveryCity: r.deliveryCity,
         total: Number(r.total),
         itemCount: Number(r.itemCount ?? 0),
+        proofToReview: r.status === 'pending_payment' && r.paymentProofAt !== null,
         createdAt: r.createdAt.toISOString(),
       }),
     );
@@ -373,6 +378,58 @@ export class OrdersService {
     return this.publicLoad(db, { hash: tokenHash(token) });
   }
 
+  /** URL firmada para que el cliente suba su comprobante (solo mientras espera el pago). */
+  async proofUpload(storeId: string, token: string, extension: DesignExtension): Promise<DesignUploadDto> {
+    const { db } = await this.tenants.forStore(storeId, { public: true });
+    const o = await this.waitingForPayment(db, token);
+    return this.designs.createProofUpload(storeId, o.id, extension);
+  }
+
+  /** Guarda el comprobante subido; se puede reemplazar mientras el pedido espera el pago. */
+  async submitProof(storeId: string, token: string, path: string): Promise<PublicOrderDto> {
+    const tenant = await this.tenants.forStore(storeId, { public: true });
+    const o = await this.waitingForPayment(tenant.db, token);
+    const prefix = DesignFilesService.proofPrefix(storeId, o.id);
+    if (!path.startsWith(prefix) || path.includes('..') || !/\.(png|jpe?g|webp|pdf)$/.test(path)) {
+      throw new BadRequestException(fieldError('path', 'Ese archivo no es de este pedido. Vuelve a subir el comprobante'));
+    }
+    await tenant.conn.transaction().execute(async (trx) => {
+      const db = trx.withSchema(tenant.schema);
+      const current = await db.selectFrom('orders').select(['status', 'version', 'paymentProofAt']).where('id', '=', o.id).forUpdate().executeTakeFirstOrThrow();
+      if (current.status !== 'pending_payment') throw new ConflictException('Este pedido ya no espera el pago');
+      await db
+        .updateTable('orders')
+        .set({ paymentProofPath: path, paymentProofAt: new Date(), version: current.version + 1, updatedAt: new Date() })
+        .where('id', '=', o.id)
+        .execute();
+      await this.event(db, o.id, null, {
+        type: 'note',
+        message: current.paymentProofAt ? 'El cliente cambió el comprobante de pago' : 'El cliente envió el comprobante de pago',
+      });
+    });
+    return this.publicLoad(tenant.db, { id: o.id });
+  }
+
+  private async waitingForPayment(db: Db, token: string) {
+    const o = await db
+      .selectFrom('orders')
+      .select(['id', 'status'])
+      .where('accessTokenHash', '=', tokenHash(token.slice(0, 64)))
+      .executeTakeFirst();
+    if (!o) throw new NotFoundException('Pedido no encontrado; revisa el enlace');
+    if (o.status !== 'pending_payment') throw new ConflictException('Este pedido ya no espera el pago');
+    return o;
+  }
+
+  private async proofDto(o: { paymentProofPath: string | null; paymentProofAt: Date | null }): Promise<PaymentProofDto | null> {
+    if (!o.paymentProofPath || !o.paymentProofAt) return null;
+    return {
+      url: await this.designs.readUrl(o.paymentProofPath),
+      isImage: !o.paymentProofPath.endsWith('.pdf'),
+      at: o.paymentProofAt.toISOString(),
+    };
+  }
+
   /**
    * Cancela los pedidos de la tienda online que no se pagaron a tiempo y devuelve
    * su stock. Los registrados desde el admin no vencen. Devuelve cuántos canceló.
@@ -391,6 +448,8 @@ export class OrdersService {
       .where('status', '=', 'pending_payment')
       .where('channel', '=', 'online')
       .where('createdAt', '<', limit)
+      // Un pedido con comprobante espera a que la tienda lo revise.
+      .where('paymentProofAt', 'is', null)
       .execute();
     let cancelled = 0;
     for (const { id } of due) {
@@ -398,7 +457,7 @@ export class OrdersService {
         const db = trx.withSchema(tenant.schema);
         const current = await db.selectFrom('orders').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
         // Pudo pagarse o cancelarse mientras tanto.
-        if (!current || current.status !== 'pending_payment') return;
+        if (!current || current.status !== 'pending_payment' || current.paymentProofAt) return;
         await this.releaseStock(db, await this.itemRows(db, id));
         await db
           .updateTable('orders')
@@ -796,7 +855,10 @@ export class OrdersService {
         .orderBy('id')
         .execute(),
     ]);
-    const designs = await Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs))));
+    const [designs, paymentProof] = await Promise.all([
+      Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
+      this.proofDto(o),
+    ]);
     return {
       id: o.id,
       number: o.number,
@@ -823,6 +885,7 @@ export class OrdersService {
       exchangeRate: o.exchangeRate === null ? null : Number(o.exchangeRate),
       paymentMethod: o.paymentMethod,
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
+      paymentProof,
       customerNote: o.customerNote,
       notes: o.notes,
       items: items.map((i, n) => ({
@@ -879,14 +942,23 @@ export class OrdersService {
         .orderBy('createdAt')
         .orderBy('id')
         .execute(),
-      db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow(),
+      db
+        .selectFrom('settings')
+        .select(['unpaidOrderHours', 'paymentQrPath', 'paymentInstructions'])
+        .executeTakeFirstOrThrow(),
     ]);
     const hours = settings.unpaidOrderHours;
-    const designs = await Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs))));
+    const [designs, proof] = await Promise.all([
+      Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
+      this.proofDto(o),
+    ]);
+    const waiting = o.status === 'pending_payment';
+    // Con comprobante enviado ya no vence: la tienda tiene que revisarlo.
     const expires =
-      o.status === 'pending_payment' && o.channel === 'online' && hours
+      waiting && o.channel === 'online' && hours && !o.paymentProofAt
         ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString()
         : null;
+    const qrUrl = this.config.publicAssetUrl(settings.paymentQrPath);
     return {
       number: o.number,
       status: o.status,
@@ -912,6 +984,8 @@ export class OrdersService {
       deliveryCost: Number(o.deliveryCost),
       total: Number(o.total),
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
+      payment: waiting && qrUrl ? { qrUrl, instructions: settings.paymentInstructions } : null,
+      proof,
       expiresAt: expires,
       history: events.map((e) => ({ status: e.toStatus as OrderStatus, at: e.createdAt.toISOString() })),
       createdAt: o.createdAt.toISOString(),

@@ -58,6 +58,14 @@
         @if (o.status === 'cancelled') {
           <os-notice class="message" kind="warning">Pedido cancelado. El stock de sus productos volvió al catálogo.</os-notice>
         }
+        @if (o.status === 'pending_payment' && o.paymentProof; as proof) {
+          <os-notice class="message" kind="warning">
+            El cliente subió su comprobante ({{ when(proof.at) }}). Revísalo en Pago y, si el dinero llegó a tu cuenta, confirma el pago.
+            @if (!panel()) {
+              <button mat-button type="button" (click)="act('paid')"><mat-icon>check</mat-icon>Confirmar pago</button>
+            }
+          </os-notice>
+        }
         @if (message(); as m) {
           <os-notice class="message" [kind]="m.kind">
             {{ m.text }}
@@ -252,6 +260,16 @@
                 <p class="os-muted">No se llegó a pagar.</p>
               } @else {
                 <p>Aún no se ha pagado.</p>
+              }
+              @if (o.paymentProof; as proof) {
+                <a class="proof" [href]="proof.url" target="_blank" rel="noopener">
+                  @if (proof.isImage && proof.url) {
+                    <img [src]="proof.url" alt="Comprobante de pago" />
+                  } @else {
+                    <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+                  }
+                  <span>Comprobante del {{ when(proof.at) }}</span>
+                </a>
               }
             </os-card>
 

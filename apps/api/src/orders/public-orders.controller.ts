@@ -1,9 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
   checkoutInputSchema,
   designUploadSchema,
+  paymentProofSchema,
+  paymentProofUploadSchema,
   type CheckoutInput,
   type DesignUploadInput,
+  type PaymentProofInput,
+  type PaymentProofUploadInput,
 } from '@o-stores/contracts';
 import { Public } from '../auth/decorators';
 import { TenantDbService } from '../catalog/tenant-db.service';
@@ -54,5 +58,27 @@ export class PublicOrdersController {
   @Get('orders/:token')
   order(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('token') token: string) {
     return this.orders.publicOrder(storeId, token.slice(0, 64));
+  }
+
+  /** URL firmada para subir el comprobante de pago del pedido. */
+  @Post('orders/:token/proof-upload')
+  @HttpCode(200)
+  proofUpload(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('token') token: string,
+    @Body(new ZodBody(paymentProofUploadSchema)) body: PaymentProofUploadInput,
+  ) {
+    return this.orders.proofUpload(storeId, token, body.extension);
+  }
+
+  /** Guarda el comprobante ya subido; la tienda lo revisa antes de marcar el pago. */
+  @Post('orders/:token/proof')
+  @HttpCode(200)
+  proof(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('token') token: string,
+    @Body(new ZodBody(paymentProofSchema)) body: PaymentProofInput,
+  ) {
+    return this.orders.submitProof(storeId, token, body.path);
   }
 }

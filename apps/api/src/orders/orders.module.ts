@@ -10,11 +10,13 @@ import { OrdersExpiryJob } from './orders-expiry.job';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { PublicOrdersController } from './public-orders.controller';
+import { PaymentsController } from '../payments/payments.controller';
+import { PaymentsService } from '../payments/payments.service';
 
-/** Pedidos, clientes y entregas: todo pedido queda ligado a un cliente y a una forma de entrega. */
+/** Pedidos, clientes, entregas y cobros: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
 @Module({
   imports: [AuthModule, CatalogModule],
-  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController],
-  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob],
+  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController],
+  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService],
 })
 export class OrdersModule {}

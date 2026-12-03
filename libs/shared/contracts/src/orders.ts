@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { documentSchema, emailSchema, optionalText, phoneSchema } from './customers';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
+import type { PaymentProofDto } from './payments';
 
 // ---- Estados ----
 
@@ -262,6 +263,8 @@ export interface OrderListItemDto {
   total: number;
   /** Unidades, sumando las cantidades. */
   itemCount: number;
+  /** Espera el pago y el cliente ya subió el comprobante: hay que revisarlo. */
+  proofToReview: boolean;
   createdAt: string;
 }
 
@@ -333,6 +336,8 @@ export interface OrderDto {
   exchangeRate: number | null;
   paymentMethod: PaymentMethod | null;
   paidAt: string | null;
+  /** Comprobante de pago que subió el cliente (pago con QR). */
+  paymentProof: PaymentProofDto | null;
   customerNote: string | null;
   notes: string | null;
   items: OrderItemDto[];
@@ -393,7 +398,11 @@ export interface PublicOrderDto {
   deliveryCost: number;
   total: number;
   paidAt: string | null;
-  /** Hasta cuándo se guarda sin pagar; null si ya se pagó o la tienda no lo vence. */
+  /** QR e instrucciones para pagar; solo mientras espera el pago y si la tienda tiene QR. */
+  payment: { qrUrl: string; instructions: string | null } | null;
+  /** Comprobante enviado por el cliente. */
+  proof: PaymentProofDto | null;
+  /** Hasta cuándo se guarda sin pagar; null si ya se pagó, envió comprobante o la tienda no lo vence. */
   expiresAt: string | null;
   /** Cambios de estado, del más antiguo al más reciente. */
   history: { status: OrderStatus; at: string }[];
