@@ -8,6 +8,8 @@ import {
 import { RouterLink } from '@angular/router';
 import {
   MODULES,
+  STORE_FEATURES,
+  STORE_FEATURE_INFO,
   STORE_MODULES,
   DEFAULT_STORE_PRIMARY,
   isStoreModule,
@@ -16,6 +18,7 @@ import {
   similarShade,
   slugify,
   type StoreDto,
+  type StoreFeature,
   type StoreModule,
 } from '@o-stores/contracts';
 import { apiFields, apiMessage, formErrors } from '../core/api-error';
@@ -38,6 +41,9 @@ export class PlatformStores {
   private readonly confirm = inject(ConfirmService);
   protected readonly modules = STORE_MODULES;
   protected readonly moduleDefs = MODULES;
+  protected readonly features = STORE_FEATURES;
+  protected readonly featureInfo = STORE_FEATURE_INFO;
+  protected readonly featureDraft = signal<Set<StoreFeature>>(new Set());
 
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
@@ -86,6 +92,7 @@ export class PlatformStores {
 
   protected editModules(store: StoreDto): void {
     this.moduleDraft.set(new Set(store.modules.filter(isStoreModule)));
+    this.featureDraft.set(new Set(store.features));
     this.modulesError.set(null);
     this.editingModules.set(store.id);
   }
@@ -95,6 +102,15 @@ export class PlatformStores {
       const next = new Set(set);
       if (checked) next.add(module);
       else next.delete(module);
+      return next;
+    });
+  }
+
+  protected toggleFeature(feature: StoreFeature, checked: boolean): void {
+    this.featureDraft.update((set) => {
+      const next = new Set(set);
+      if (checked) next.add(feature);
+      else next.delete(feature);
       return next;
     });
   }
@@ -117,10 +133,12 @@ export class PlatformStores {
     this.savingModules.set(true);
     this.modulesError.set(null);
     try {
-      await this.stores.setModules(store.id, modules);
+      const features = STORE_FEATURES.filter((f) => this.featureDraft().has(f));
+      if (modules.join() !== store.modules.filter(isStoreModule).join()) await this.stores.setModules(store.id, modules);
+      if (features.join() !== store.features.join()) await this.stores.setFeatures(store.id, features);
       this.editingModules.set(null);
     } catch (error) {
-      this.modulesError.set(apiMessage(error, 'No se pudieron cambiar las funciones extra. Inténtalo de nuevo.'));
+      this.modulesError.set(apiMessage(error, 'No se pudieron guardar las funciones y opciones. Inténtalo de nuevo.'));
     } finally {
       this.savingModules.set(false);
     }

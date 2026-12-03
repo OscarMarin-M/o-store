@@ -16,6 +16,7 @@ import {
   createStoreSchema,
   logoUploadSchema,
   setStoreEnabledSchema,
+  setStoreFeaturesSchema,
   setStoreModulesSchema,
   updateDomainSchema,
   updateStoreSchema,
@@ -23,6 +24,7 @@ import {
   type CreateStoreInput,
   type LogoUploadInput,
   type SetStoreEnabledInput,
+  type SetStoreFeaturesInput,
   type SetStoreModulesInput,
   type UpdateDomainInput,
   type UpdateStoreInput,
@@ -70,6 +72,15 @@ export class StoresController {
     @Body(new ZodBody(setStoreEnabledSchema)) body: SetStoreEnabledInput,
   ) {
     return this.stores.setEnabled(storeId, body.enabled);
+  }
+
+  @Put(':storeId/features')
+  @Roles('super_admin')
+  setFeatures(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(setStoreFeaturesSchema)) body: SetStoreFeaturesInput,
+  ) {
+    return this.stores.setFeatures(storeId, body.features);
   }
 
   @Put(':storeId/modules')

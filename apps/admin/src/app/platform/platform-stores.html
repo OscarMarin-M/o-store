@@ -105,6 +105,9 @@
                       } @empty {
                         Ninguna
                       }
+                      @for (feature of store.features; track feature) {
+                        <os-badge tone="neutral">{{ featureInfo[feature].label }}</os-badge>
+                      }
                     </span>
                     @if (editingModules() !== store.id) {
                       <button mat-button type="button" (click)="editModules(store)" [attr.aria-label]="'Cambiar funciones extra de ' + store.name">
@@ -137,6 +140,18 @@
                         }
                       </div>
                     </fieldset>
+                    <fieldset class="os-fieldset">
+                      <legend class="os-field-label">Opciones de {{ store.name }}</legend>
+                      <div class="os-choices">
+                        @for (feature of features; track feature) {
+                          <label class="os-choice">
+                            <input type="checkbox" [checked]="featureDraft().has(feature)" (change)="toggleFeature(feature, $any($event.target).checked)" />
+                            <strong>{{ featureInfo[feature].label }}</strong>
+                            <small>{{ featureInfo[feature].description }}</small>
+                          </label>
+                        }
+                      </div>
+                    </fieldset>
                     @if (modulesError(); as message) {
                       <os-notice kind="error">{{ message }}</os-notice>
                     }
@@ -144,7 +159,7 @@
                       <button mat-button type="button" (click)="editingModules.set(null)">Cancelar</button>
                       <button mat-flat-button class="os-primary" type="button" [disabled]="savingModules()" (click)="saveModules(store)">
                         <mat-icon>check</mat-icon>
-                        {{ savingModules() ? 'Guardando…' : 'Guardar funciones' }}
+                        {{ savingModules() ? 'Guardando…' : 'Guardar funciones y opciones' }}
                       </button>
                     </div>
                   </td>

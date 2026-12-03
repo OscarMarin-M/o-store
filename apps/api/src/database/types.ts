@@ -17,6 +17,7 @@ export interface StoresTable {
   name: string;
   enabled: Generated<boolean>;
   modules: Generated<string[]>;
+  features: Generated<string[]>;
   schemaName: string;
   dbUrl: string | null;
   logoPath: string | null;
@@ -54,6 +55,7 @@ export interface MembershipsTable {
 export interface AuthUsersTable {
   id: string;
   email: string | null;
+  lastSignInAt: Date | null;
 }
 
 export interface DB {

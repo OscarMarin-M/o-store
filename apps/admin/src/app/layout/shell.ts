@@ -50,6 +50,7 @@ export class Shell {
     const visible = STORE_SECTIONS.filter(
       (s) =>
         (!s.module || store.modules.includes(s.module)) &&
+        (!s.feature || role === 'super_admin' || store.features.includes(s.feature)) &&
         (role === 'super_admin' || (role !== null && s.roles.includes(role))),
     );
     return STORE_SECTION_GROUPS.map((group) => ({ group, sections: visible.filter((s) => s.group === group) })).filter(

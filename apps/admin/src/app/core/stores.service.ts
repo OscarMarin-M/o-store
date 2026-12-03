@@ -7,6 +7,7 @@ import type {
   StoreDto,
   StoreModule,
   UpdateStoreInput,
+  StoreFeature
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
 
@@ -53,6 +54,12 @@ export class StoresService {
     const store = await firstValueFrom(
       this.http.put<StoreDto>(`/api/stores/${id}/modules`, { modules }),
     );
+    this.replace(store);
+    return store;
+  }
+
+  async setFeatures(id: string, features: StoreFeature[]): Promise<StoreDto> {
+    const store = await firstValueFrom(this.http.put<StoreDto>(`/api/stores/${id}/features`, { features }));
     this.replace(store);
     return store;
   }
