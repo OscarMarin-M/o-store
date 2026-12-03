@@ -14,6 +14,7 @@ import {
   EMBLEM_APPROACHES,
   EMBLEM_APPROACH_LABELS,
   detailViewBox,
+  emblemDocument,
   garmentSvg,
   type DrawnGarment,
   type EmblemApproach,
@@ -96,7 +97,6 @@ export class EmblemsPage {
   protected readonly pocket = signal(true);
   protected readonly fabric = signal<string>(FABRICS[0].fabric);
   protected readonly ink = signal<string>(FABRICS[0].ink);
-  protected readonly closeUp = signal(false);
 
   // ---- Ajustes y producto ----
   protected readonly adjusting = signal<string | null>(null);
@@ -133,26 +133,23 @@ export class EmblemsPage {
     ink: this.ink(),
   }));
 
-  /** Vista previa de cada propuesta sobre la prenda elegida (se recalcula al cambiarla). */
-  protected readonly previews = computed(() => {
-    const o = this.options();
-    const box = this.closeUp() ? detailViewBox(o) : '0 0 800 1000';
-    const map = new Map<string, string>();
-    for (const r of this.rounds()) {
-      r.proposals.forEach((p, i) =>
-        map.set(
-          this.key(r.id, i),
-          svgUrl(
-            garmentSvg({ ...o, emblem: p.svg }, box, {
-              width: 400,
-              height: 500,
-            }),
-          ),
-        ),
-      );
-    }
-    return map;
+  /** El emblema solo, grande, sobre el color de la tela: lo que más se mira. */
+  protected readonly emblemPreviews = computed(() => {
+    const { fabric, ink } = this.options();
+    return this.previewMap((svg) => svgUrl(emblemDocument(svg, ink, fabric, 400)));
   });
+
+  /** Miniatura de la prenda con el emblema, para ver su tamaño y lugar. */
+  protected readonly garmentPreviews = computed(() => {
+    const o = this.options();
+    return this.previewMap((svg) => svgUrl(garmentSvg({ ...o, emblem: svg }, '0 0 800 1000', { width: 240, height: 300 })));
+  });
+
+  private previewMap(render: (svg: string) => string): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const r of this.rounds()) r.proposals.forEach((p, i) => map.set(this.key(r.id, i), render(p.svg)));
+    return map;
+  }
 
   protected readonly canGenerate = computed(
     () =>
@@ -190,24 +187,39 @@ export class EmblemsPage {
 
   /** Añade los `<svg>` pegados como una tanda, con el mismo saneado que la API. */
   protected addPasted(): void {
+    if (this.addSvgText(this.pasted(), 'No se encontró ningún dibujo. Pega el código completo, desde <svg hasta </svg>')) {
+      this.pasted.set('');
+    }
+  }
+
+  /** Lee los .svg elegidos (uno o varios) y los añade como una tanda. */
+  protected async addFiles(input: HTMLInputElement): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+    const tooBig = files.filter((f) => f.size > 120_000);
+    const texts = await Promise.all(files.filter((f) => f.size <= 120_000).map((f) => f.text()));
+    this.addSvgText(texts.join('\n'), 'Esos archivos no tienen un dibujo SVG válido');
+    if (tooBig.length) {
+      this.pasteNote.set(`${tooBig.map((f) => f.name).join(', ')}: pesa más de 120 KB. Un emblema simple pesa mucho menos`);
+    }
+  }
+
+  private addSvgText(text: string, emptyMessage: string): boolean {
     const store = this.store();
-    if (!store) return;
-    const { proposals, skipped } = parsePastedSvgs(this.pasted());
+    if (!store) return false;
+    const { proposals, skipped } = parsePastedSvgs(text);
     this.pasteNote.set(null);
     if (!proposals.length) {
-      this.pasteError.set(
-        'No se encontró ningún dibujo. Pega el código completo, desde <svg hasta </svg>',
-      );
-      return;
+      this.pasteError.set(emptyMessage);
+      return false;
     }
     this.pasteError.set(null);
     this.api.addPasted(store.id, proposals);
-    this.pasted.set('');
     if (skipped) {
-      this.pasteNote.set(
-        `${skipped} ${skipped === 1 ? 'dibujo no tenía' : 'dibujos no tenían'} formas válidas y se omitieron`,
-      );
+      this.pasteNote.set(`${skipped} ${skipped === 1 ? 'dibujo no tenía' : 'dibujos no tenían'} formas válidas y se omitieron`);
     }
+    return true;
   }
 
   protected startAdjust(roundId: number, index: number): void {
@@ -253,9 +265,7 @@ export class EmblemsPage {
 
   protected pickedPreview(): string | null {
     const p = this.picked();
-    return p
-      ? (this.previews().get(this.key(p.roundId, p.index)) ?? null)
-      : null;
+    return p ? (this.garmentPreviews().get(this.key(p.roundId, p.index)) ?? null) : null;
   }
 
   /** Crea el producto en borrador con la foto de la prenda y el primer plano del emblema. */

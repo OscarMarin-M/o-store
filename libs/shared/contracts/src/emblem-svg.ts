@@ -58,9 +58,14 @@ export function sanitizeEmblemSvg(raw: string): string | null {
   return shapes ? out.join('') : null;
 }
 
-/** El `<svg>` completo de un emblema saneado, con su color. */
-export function emblemDocument(inner: string, color = '#000000', size = 100): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100" color="${color}" fill="currentColor">${inner}</svg>`;
+/**
+ * El `<svg>` completo de un emblema saneado, con su color. Con `background`, lo
+ * pinta sobre ese color con un margen alrededor (vista previa sobre la tela).
+ */
+export function emblemDocument(inner: string, color = '#000000', background?: string, size = 100): string {
+  const box = background ? '-14 -14 128 128' : '0 0 100 100';
+  const bg = background && /^#[0-9a-f]{3,8}$/i.test(background) ? `<rect x="-14" y="-14" width="128" height="128" fill="${background}"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${box}">${bg}<g color="${color}" fill="currentColor">${inner}</g></svg>`;
 }
 
 function cleanAttributes(attrs: string): string {

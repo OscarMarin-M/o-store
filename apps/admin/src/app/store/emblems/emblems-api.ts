@@ -69,10 +69,7 @@ export class EmblemsApi {
 
   /** Añade emblemas pegados a mano (ya saneados) como una tanda más. */
   addPasted(storeId: string, proposals: EmblemProposalDto[]): EmblemRound {
-    const label =
-      proposals.length === 1
-        ? `Pegado: ${proposals[0].title}`
-        : `Pegados: ${proposals.length} emblemas`;
+    const label = `Añadidos: ${proposals.map((p) => p.title).join(', ')}`.slice(0, 140);
     return this.add(storeId, { id: 0, label, request: null, proposals });
   }
 

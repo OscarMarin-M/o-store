@@ -24,7 +24,7 @@ export interface GarmentOptions {
   ink: string;
   /** Contenido SVG del emblema en una caja de 100×100 (ya saneado). */
   emblem: string;
-  /** Tamaño del emblema en la prenda: 1 = unos 7 cm de ancho. */
+  /** Tamaño del emblema en la prenda: 1 = unos 9 cm de ancho. */
   emblemScale?: number;
 }
 
@@ -50,7 +50,7 @@ export function garmentSvg(o: GarmentOptions, viewBox = '0 0 800 1000', size = {
   const thread = dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.13)';
   const rib = mix(o.fabric, dark ? '#ffffff' : '#000000', 0.06);
   const c = emblemCenter(o);
-  const s = 0.6 * (o.emblemScale ?? 1);
+  const s = 0.78 * (o.emblemScale ?? 1);
   // Ids propios: varias ilustraciones en la misma página no comparten recortes.
   const id = `g${++drawings}`;
   const hoodShift = g.neckY - 160;
