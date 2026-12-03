@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import {
@@ -19,7 +26,13 @@ import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
-import { EmblemsApi, svgToJpeg, svgUrl, type EmblemRound } from './emblems-api';
+import {
+  EmblemsApi,
+  parsePastedSvgs,
+  svgToJpeg,
+  svgUrl,
+  type EmblemRound,
+} from './emblems-api';
 
 /** Telas habituales con la tinta que mejor contrasta. */
 const FABRICS = [
@@ -62,6 +75,14 @@ export class EmblemsPage {
   protected readonly garmentLabels = DRAWN_GARMENT_LABELS;
   protected readonly fabrics = FABRICS;
 
+  /** null mientras se pregunta a la API si hay clave de Claude. */
+  protected readonly generator = signal<boolean | null>(null);
+
+  // ---- Pegar SVG ----
+  protected readonly pasted = signal('');
+  protected readonly pasteError = signal<string | null>(null);
+  protected readonly pasteNote = signal<string | null>(null);
+
   // ---- Pedido ----
   protected readonly references = signal(['', '', '']);
   protected readonly brief = signal('');
@@ -87,6 +108,18 @@ export class EmblemsPage {
   protected readonly creating = signal<string | null>(null);
   protected readonly createError = signal<string | null>(null);
 
+  constructor() {
+    effect(() => {
+      const store = this.store();
+      if (!store) return;
+      this.generator.set(null);
+      this.api.status(store.id).then(
+        (on) => this.generator.set(on),
+        () => this.generator.set(false),
+      );
+    });
+  }
+
   protected readonly rounds = computed(() => {
     const store = this.store();
     return store ? this.api.history(store.id)() : [];
@@ -107,14 +140,23 @@ export class EmblemsPage {
     const map = new Map<string, string>();
     for (const r of this.rounds()) {
       r.proposals.forEach((p, i) =>
-        map.set(this.key(r.id, i), svgUrl(garmentSvg({ ...o, emblem: p.svg }, box, { width: 400, height: 500 }))),
+        map.set(
+          this.key(r.id, i),
+          svgUrl(
+            garmentSvg({ ...o, emblem: p.svg }, box, {
+              width: 400,
+              height: 500,
+            }),
+          ),
+        ),
       );
     }
     return map;
   });
 
   protected readonly canGenerate = computed(
-    () => !this.working() && this.references().some((r) => r.trim().length >= 2),
+    () =>
+      !this.working() && this.references().some((r) => r.trim().length >= 2),
   );
 
   protected key(roundId: number, index: number): string {
@@ -130,17 +172,42 @@ export class EmblemsPage {
     this.ink.set(f.ink);
   }
 
-  protected roundLabel(r: EmblemRound): string {
-    const refs = r.request.references.join(' + ');
-    return r.request.base ? `Ajuste de «${r.request.base.title}»: ${r.request.base.feedback}` : refs;
+  protected generate(): Promise<void> {
+    const references = this.references()
+      .map((r) => r.trim())
+      .filter((r) => r.length >= 2);
+    return this.run(
+      {
+        references,
+        brief: this.brief().trim() || null,
+        approach: this.approach(),
+        base: null,
+      },
+      'Dibujando 4 propuestas…',
+      references.join(' + '),
+    );
   }
 
-  protected generate(): Promise<void> {
-    const references = this.references().map((r) => r.trim()).filter((r) => r.length >= 2);
-    return this.run(
-      { references, brief: this.brief().trim() || null, approach: this.approach(), base: null },
-      'Dibujando 4 propuestas…',
-    );
+  /** Añade los `<svg>` pegados como una tanda, con el mismo saneado que la API. */
+  protected addPasted(): void {
+    const store = this.store();
+    if (!store) return;
+    const { proposals, skipped } = parsePastedSvgs(this.pasted());
+    this.pasteNote.set(null);
+    if (!proposals.length) {
+      this.pasteError.set(
+        'No se encontró ningún dibujo. Pega el código completo, desde <svg hasta </svg>',
+      );
+      return;
+    }
+    this.pasteError.set(null);
+    this.api.addPasted(store.id, proposals);
+    this.pasted.set('');
+    if (skipped) {
+      this.pasteNote.set(
+        `${skipped} ${skipped === 1 ? 'dibujo no tenía' : 'dibujos no tenían'} formas válidas y se omitieron`,
+      );
+    }
   }
 
   protected startAdjust(roundId: number, index: number): void {
@@ -155,9 +222,15 @@ export class EmblemsPage {
       return Promise.resolve();
     }
     this.adjusting.set(null);
+    const request = round.request ?? {
+      references: [p.title],
+      brief: p.concept || null,
+      approach: 'any' as const,
+    };
     return this.run(
-      { ...round.request, base: { title: p.title, svg: p.svg, feedback } },
+      { ...request, base: { title: p.title, svg: p.svg, feedback } },
       `Ajustando «${p.title}»…`,
+      `Ajuste de «${p.title}»: ${feedback}`,
     );
   }
 
@@ -174,11 +247,15 @@ export class EmblemsPage {
     this.productName.set(p.title);
     this.productDescription.set(p.concept);
     this.createError.set(null);
+    // El formulario aparece arriba de las tandas: llevarlo a la vista (en móvil queda lejos).
+    setTimeout(() => document.querySelector('.product')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   protected pickedPreview(): string | null {
     const p = this.picked();
-    return p ? (this.previews().get(this.key(p.roundId, p.index)) ?? null) : null;
+    return p
+      ? (this.previews().get(this.key(p.roundId, p.index)) ?? null)
+      : null;
   }
 
   /** Crea el producto en borrador con la foto de la prenda y el primer plano del emblema. */
@@ -187,21 +264,30 @@ export class EmblemsPage {
     const picked = this.picked();
     if (!store || !picked) return;
     const price = Number(this.productPrice().replace(',', '.'));
-    if (!this.productName().trim()) return this.createError.set('Escribe el nombre del producto');
+    if (!this.productName().trim())
+      return this.createError.set('Escribe el nombre del producto');
     if (!this.productPrice().trim() || !Number.isFinite(price) || price <= 0) {
       return this.createError.set('Escribe el precio en bolivianos. Ej.: 180');
     }
     this.createError.set(null);
     try {
-      const o: GarmentOptions = { ...this.options(), emblem: picked.proposal.svg };
+      const o: GarmentOptions = {
+        ...this.options(),
+        emblem: picked.proposal.svg,
+      };
       const size = { width: 1080, height: 1350 };
-      const shots = [garmentSvg(o, '0 0 800 1000', size), garmentSvg(o, detailViewBox(o), size)];
+      const shots = [
+        garmentSvg(o, '0 0 800 1000', size),
+        garmentSvg(o, detailViewBox(o), size),
+      ];
       const images: string[] = [];
       for (const [i, svg] of shots.entries()) {
         this.creating.set(`Subiendo foto ${i + 1} de ${shots.length}…`);
         const blob = await svgToJpeg(svg, size.width, size.height);
         const target = await this.products.requestImageUpload(store.id, 'jpg');
-        const file = new File([blob], `emblema-${i + 1}.jpg`, { type: 'image/jpeg' });
+        const file = new File([blob], `emblema-${i + 1}.jpg`, {
+          type: 'image/jpeg',
+        });
         await uploadWithProgress(target.signedUrl, file, () => undefined).done;
         images.push(target.path);
       }
@@ -219,25 +305,43 @@ export class EmblemsPage {
         images,
         optionNames: [],
         variants: [],
-        modules: { apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex' } },
+        modules: {
+          apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex' },
+        },
       });
-      await this.router.navigate(['/tienda', store.id, 'productos', product.id]);
+      await this.router.navigate([
+        '/tienda',
+        store.id,
+        'productos',
+        product.id,
+      ]);
     } catch (e) {
-      this.createError.set(apiMessage(e, 'No se pudo crear el producto. Inténtalo otra vez'));
+      this.createError.set(
+        apiMessage(e, 'No se pudo crear el producto. Inténtalo otra vez'),
+      );
     } finally {
       this.creating.set(null);
     }
   }
 
-  private async run(request: EmblemRequest, label: string): Promise<void> {
+  private async run(
+    request: EmblemRequest,
+    label: string,
+    roundLabel: string,
+  ): Promise<void> {
     const store = this.store();
     if (!store) return;
     this.working.set(label);
     this.error.set(null);
     try {
-      await this.api.generate(store.id, request);
+      await this.api.generate(store.id, request, roundLabel);
     } catch (e) {
-      this.error.set(apiMessage(e, 'No se pudieron generar los emblemas. Inténtalo otra vez'));
+      this.error.set(
+        apiMessage(
+          e,
+          'No se pudieron generar los emblemas. Inténtalo otra vez',
+        ),
+      );
     } finally {
       this.working.set(null);
     }

@@ -1,178 +1,348 @@
 @if (store(); as store) {
-  <header class="os-page-header">
-    <div>
-      <h1>Emblemas</h1>
-      <p class="os-muted lead">
-        Claude propone emblemas pequeños para el pecho: guiños a lo que le gusta a quien la lleva, sin mostrarlo de frente.
-        Elige uno, ajústalo y conviértelo en producto.
-      </p>
-    </div>
-  </header>
+<header class="os-page-header">
+  <div>
+    <h1>Emblemas</h1>
+    <p class="os-muted lead">
+      Emblemas pequeños para el pecho: guiños a lo que le gusta a quien la
+      lleva, sin mostrarlo de frente. Míralos sobre la prenda, elige uno y
+      conviértelo en producto.
+    </p>
+  </div>
+</header>
 
-  <div class="setup">
-    <form class="ask" (submit)="$event.preventDefault(); canGenerate() && generate()" novalidate>
+<div class="setup">
+  <div class="sources">
+    @if (generator()) {
+    <form
+      class="ask"
+      (submit)="$event.preventDefault(); canGenerate() && generate()"
+      novalidate
+    >
       <os-form-section
         heading="Qué evocar"
         icon="lightbulb"
         description="Una referencia basta; con dos o tres, se buscan puentes entre ellas."
       >
         @for (r of references(); track $index; let i = $index) {
-          <os-field
-            span="third"
-            [label]="i === 0 ? 'Referencia' : 'Cruzar con'"
-            [optional]="i > 0"
-            [hint]="i === 0 ? 'Ej.: Hunter x Hunter' : i === 1 ? 'Ej.: Radiohead' : 'Ej.: un meme'"
-          >
-            <input osControl maxlength="80" autocomplete="off" [value]="r" (input)="setReference(i, $any($event.target).value)" />
-          </os-field>
+        <os-field
+          span="third"
+          [label]="i === 0 ? 'Referencia' : 'Cruzar con'"
+          [optional]="i > 0"
+          [hint]="i === 0 ? 'Ej.: Hunter x Hunter' : i === 1 ? 'Ej.: Radiohead' : 'Ej.: un meme'"
+        >
+          <input
+            osControl
+            maxlength="80"
+            autocomplete="off"
+            [value]="r"
+            (input)="setReference(i, $any($event.target).value)"
+          />
+        </os-field>
         }
         <os-field
           label="Idea"
           optional
           hint="Lo que tengas en mente. Ej.: Gon adulto de espaldas, que solo lo reconozca quien vio el arco de las Hormigas"
         >
-          <textarea osControl rows="2" maxlength="600" [value]="brief()" (input)="brief.set($any($event.target).value)"></textarea>
+          <textarea
+            osControl
+            rows="2"
+            maxlength="600"
+            [value]="brief()"
+            (input)="brief.set($any($event.target).value)"
+          ></textarea>
         </os-field>
         <fieldset class="os-fieldset">
           <legend class="os-field-label">Enfoque</legend>
           <div class="os-segmented">
             @for (a of approaches; track a) {
-              <button type="button" [attr.aria-pressed]="approach() === a" (click)="approach.set(a)">{{ approachLabels[a] }}</button>
+            <button
+              type="button"
+              [attr.aria-pressed]="approach() === a"
+              (click)="approach.set(a)"
+            >
+              {{ approachLabels[a] }}
+            </button>
             }
           </div>
         </fieldset>
         <div osFormActions class="os-form-actions">
-          <button mat-flat-button class="os-primary" type="submit" [disabled]="!canGenerate()">
+          <button
+            mat-flat-button
+            class="os-primary"
+            type="submit"
+            [disabled]="!canGenerate()"
+          >
             <mat-icon>draw</mat-icon>
             {{ working() ?? 'Generar 4 propuestas' }}
           </button>
         </div>
       </os-form-section>
     </form>
+    } @else if (generator() === false) {
+    <os-notice kind="info">
+      El generador con Claude necesita una clave de la API (ANTHROPIC_API_KEY en
+      el .env de la API). Mientras tanto, pega aquí los emblemas que te dibuje
+      Claude en el chat o que hagas en Inkscape o Figma.
+    </os-notice>
+    }
 
-    <os-form-section class="garment" heading="Prenda" icon="apparel" description="Solo para ver las propuestas; se aplica a todas.">
-      <div class="os-segmented">
-        @for (g of garments; track g) {
-          <button type="button" [attr.aria-pressed]="kind() === g" (click)="kind.set(g)">{{ garmentLabels[g] }}</button>
+    <form
+      class="paste"
+      (submit)="$event.preventDefault(); addPasted()"
+      novalidate
+    >
+      <os-form-section
+        heading="Pegar SVG"
+        icon="content_paste"
+        description="Uno o varios dibujos. El nombre sale de su <title> y la idea de su <desc>; los colores se cambian por el del emblema."
+      >
+        <os-field
+          label="Código SVG"
+          hint='Ej.: <svg viewBox="0 0 100 100"><title>Anzuelo</title><path d="…"/></svg>'
+          [error]="pasteError()"
+        >
+          <textarea
+            osControl
+            class="code"
+            rows="5"
+            spellcheck="false"
+            [value]="pasted()"
+            (input)="pasted.set($any($event.target).value)"
+          ></textarea>
+        </os-field>
+        @if (pasteNote(); as note) {
+        <os-notice kind="warning">{{ note }}</os-notice>
         }
-      </div>
-      <div class="swatches" role="group" aria-label="Color de la tela">
-        @for (f of fabrics; track f.name) {
+        <div osFormActions class="os-form-actions">
           <button
-            type="button"
-            class="swatch"
-            [style.background]="f.fabric"
-            [attr.aria-pressed]="fabric() === f.fabric"
-            [attr.aria-label]="f.name"
-            [title]="f.name"
-            (click)="pickFabric(f)"
-          ></button>
-        }
-      </div>
-      <os-field label="Tela" span="half">
-        <os-color-input [(value)]="fabric" />
-      </os-field>
-      <os-field label="Emblema" span="half">
-        <os-color-input [(value)]="ink" />
-      </os-field>
-      <label class="os-check">
-        <input type="checkbox" [checked]="oversize()" (change)="oversize.set($any($event.target).checked)" />
-        <strong>Oversize</strong>
-        <small>Hombro caído, más ancha y larga.</small>
-      </label>
-      @if (kind() !== 'tshirt') {
-        <label class="os-check">
-          <input type="checkbox" [checked]="pocket()" (change)="pocket.set($any($event.target).checked)" />
-          <strong>Bolsillo canguro</strong>
-        </label>
-      }
-      <label class="os-check">
-        <input type="checkbox" [checked]="closeUp()" (change)="closeUp.set($any($event.target).checked)" />
-        <strong>Ver de cerca</strong>
-        <small>Primer plano del emblema, como la segunda foto del producto.</small>
-      </label>
-    </os-form-section>
+            mat-stroked-button
+            type="submit"
+            [disabled]="!pasted().trim()"
+          >
+            <mat-icon>add</mat-icon>
+            Añadir a las propuestas
+          </button>
+        </div>
+      </os-form-section>
+    </form>
   </div>
 
-  @if (working(); as w) {
-    <os-notice kind="info" class="status">{{ w }} Suele tardar entre 30 segundos y 2 minutos.</os-notice>
-  }
-  @if (error(); as e) {
-    <os-notice kind="error" class="status">{{ e }}</os-notice>
-  }
+  <os-form-section
+    class="garment"
+    heading="Prenda"
+    icon="apparel"
+    description="Solo para ver las propuestas; se aplica a todas."
+  >
+    <div class="os-segmented">
+      @for (g of garments; track g) {
+      <button
+        type="button"
+        [attr.aria-pressed]="kind() === g"
+        (click)="kind.set(g)"
+      >
+        {{ garmentLabels[g] }}
+      </button>
+      }
+    </div>
+    <div class="swatches" role="group" aria-label="Color de la tela">
+      @for (f of fabrics; track f.name) {
+      <button
+        type="button"
+        class="swatch"
+        [style.background]="f.fabric"
+        [attr.aria-pressed]="fabric() === f.fabric"
+        [attr.aria-label]="f.name"
+        [title]="f.name"
+        (click)="pickFabric(f)"
+      ></button>
+      }
+    </div>
+    <os-field label="Tela" span="half">
+      <os-color-input [(value)]="fabric" />
+    </os-field>
+    <os-field label="Emblema" span="half">
+      <os-color-input [(value)]="ink" />
+    </os-field>
+    <label class="os-check">
+      <input
+        type="checkbox"
+        [checked]="oversize()"
+        (change)="oversize.set($any($event.target).checked)"
+      />
+      <strong>Oversize</strong>
+      <small>Hombro caído, más ancha y larga.</small>
+    </label>
+    @if (kind() !== 'tshirt') {
+    <label class="os-check">
+      <input
+        type="checkbox"
+        [checked]="pocket()"
+        (change)="pocket.set($any($event.target).checked)"
+      />
+      <strong>Bolsillo canguro</strong>
+    </label>
+    }
+    <label class="os-check">
+      <input
+        type="checkbox"
+        [checked]="closeUp()"
+        (change)="closeUp.set($any($event.target).checked)"
+      />
+      <strong>Ver de cerca</strong>
+      <small
+        >Primer plano del emblema, como la segunda foto del producto.</small
+      >
+    </label>
+  </os-form-section>
+</div>
 
-  @if (picked(); as p) {
-    <os-form-section
-      class="product"
-      heading="Crear producto"
-      icon="add_shopping_cart"
-      description="Se crea en borrador, bajo pedido, con dos fotos: la prenda y el primer plano. Luego completas tallas y colores."
+@if (working(); as w) {
+<os-notice kind="info" class="status"
+  >{{ w }} Suele tardar entre 30 segundos y 2 minutos.</os-notice
+>
+} @if (error(); as e) {
+<os-notice kind="error" class="status">{{ e }}</os-notice>
+} @if (picked(); as p) {
+<os-form-section
+  class="product"
+  heading="Crear producto"
+  icon="add_shopping_cart"
+  description="Se crea en borrador, bajo pedido, con dos fotos: la prenda y el primer plano. Luego completas tallas y colores."
+>
+  <div class="product-body">
+    @if (pickedPreview(); as src) {
+    <img class="product-preview" [src]="src" alt="" />
+    }
+    <div class="product-fields">
+      <os-field label="Nombre" hint="Ej.: Anzuelo">
+        <input
+          osControl
+          maxlength="160"
+          autocomplete="off"
+          [value]="productName()"
+          (input)="productName.set($any($event.target).value)"
+        />
+      </os-field>
+      <os-field
+        label="Precio"
+        prefix="Bs"
+        hint="Ej.: 180"
+        [error]="createError()"
+      >
+        <input
+          osControl
+          inputmode="decimal"
+          autocomplete="off"
+          [value]="productPrice()"
+          (input)="productPrice.set($any($event.target).value)"
+        />
+      </os-field>
+      <os-field
+        label="Descripción"
+        optional
+        hint="La idea del emblema, tal como la verá el cliente."
+      >
+        <textarea
+          osControl
+          rows="3"
+          maxlength="5000"
+          [value]="productDescription()"
+          (input)="productDescription.set($any($event.target).value)"
+        ></textarea>
+      </os-field>
+    </div>
+  </div>
+  <div osFormActions class="os-form-actions">
+    <button mat-button type="button" (click)="picked.set(null)">
+      Cancelar
+    </button>
+    <button
+      mat-flat-button
+      class="os-primary"
+      type="button"
+      [disabled]="!!creating()"
+      (click)="createProduct()"
     >
-      <div class="product-body">
-        @if (pickedPreview(); as src) {
-          <img class="product-preview" [src]="src" alt="" />
-        }
-        <div class="product-fields">
-          <os-field label="Nombre" hint="Ej.: Anzuelo">
-            <input osControl maxlength="160" autocomplete="off" [value]="productName()" (input)="productName.set($any($event.target).value)" />
-          </os-field>
-          <os-field label="Precio" prefix="Bs" hint="Ej.: 180" [error]="createError()">
-            <input osControl inputmode="decimal" autocomplete="off" [value]="productPrice()" (input)="productPrice.set($any($event.target).value)" />
-          </os-field>
-          <os-field label="Descripción" optional hint="La idea del emblema, tal como la verá el cliente.">
-            <textarea osControl rows="3" maxlength="5000" [value]="productDescription()" (input)="productDescription.set($any($event.target).value)"></textarea>
-          </os-field>
-        </div>
+      <mat-icon>check</mat-icon>
+      {{ creating() ?? 'Crear borrador' }}
+    </button>
+  </div>
+</os-form-section>
+} @for (round of rounds(); track round.id) {
+<section class="round" [attr.aria-label]="round.label">
+  <div class="round-head">
+    <h2>{{ round.label }}</h2>
+    <button mat-button type="button" (click)="forget(round)">
+      <mat-icon>delete</mat-icon>Descartar
+    </button>
+  </div>
+  <div class="cards">
+    @for (p of round.proposals; track $index; let i = $index) {
+    <article
+      class="card"
+      [class.picked]="picked()?.roundId === round.id && picked()?.index === i"
+    >
+      <img
+        class="preview"
+        [src]="previews().get(key(round.id, i))"
+        [alt]="p.title"
+      />
+      <div class="card-text">
+        <h3>{{ p.title }}</h3>
+        <p class="os-muted">{{ p.concept }}</p>
       </div>
-      <div osFormActions class="os-form-actions">
-        <button mat-button type="button" (click)="picked.set(null)">Cancelar</button>
-        <button mat-flat-button class="os-primary" type="button" [disabled]="!!creating()" (click)="createProduct()">
-          <mat-icon>check</mat-icon>
-          {{ creating() ?? 'Crear borrador' }}
+      @if (adjusting() === key(round.id, i)) {
+      <form
+        class="adjust"
+        (submit)="$event.preventDefault(); adjust(round, p)"
+        novalidate
+      >
+        <os-field
+          label="Qué cambiar"
+          hint="Ej.: más simple, sin el círculo, la silueta más alta"
+        >
+          <textarea
+            osControl
+            rows="2"
+            maxlength="600"
+            [value]="feedback()"
+            (input)="feedback.set($any($event.target).value)"
+          ></textarea>
+        </os-field>
+        <div class="card-actions">
+          <button mat-button type="button" (click)="adjusting.set(null)">
+            Cancelar
+          </button>
+          <button mat-stroked-button type="submit" [disabled]="!!working()">
+            <mat-icon>autorenew</mat-icon>Pedir 3 variaciones
+          </button>
+        </div>
+      </form>
+      } @else {
+      <div class="card-actions">
+        @if (generator()) {
+        <button
+          mat-button
+          type="button"
+          [disabled]="!!working()"
+          (click)="startAdjust(round.id, i)"
+        >
+          <mat-icon>tune</mat-icon>Ajustar
+        </button>
+        }
+        <button mat-stroked-button type="button" (click)="pick(round, i)">
+          <mat-icon>add_shopping_cart</mat-icon>Usar
         </button>
       </div>
-    </os-form-section>
-  }
-
-  @for (round of rounds(); track round.id) {
-    <section class="round" [attr.aria-label]="roundLabel(round)">
-      <div class="round-head">
-        <h2>{{ roundLabel(round) }}</h2>
-        <button mat-button type="button" (click)="forget(round)"><mat-icon>delete</mat-icon>Descartar</button>
-      </div>
-      <div class="cards">
-        @for (p of round.proposals; track $index; let i = $index) {
-          <article class="card" [class.picked]="picked()?.roundId === round.id && picked()?.index === i">
-            <img class="preview" [src]="previews().get(key(round.id, i))" [alt]="p.title" />
-            <div class="card-text">
-              <h3>{{ p.title }}</h3>
-              <p class="os-muted">{{ p.concept }}</p>
-            </div>
-            @if (adjusting() === key(round.id, i)) {
-              <form class="adjust" (submit)="$event.preventDefault(); adjust(round, p)" novalidate>
-                <os-field label="Qué cambiar" hint="Ej.: más simple, sin el círculo, la silueta más alta">
-                  <textarea osControl rows="2" maxlength="600" [value]="feedback()" (input)="feedback.set($any($event.target).value)"></textarea>
-                </os-field>
-                <div class="card-actions">
-                  <button mat-button type="button" (click)="adjusting.set(null)">Cancelar</button>
-                  <button mat-stroked-button type="submit" [disabled]="!!working()"><mat-icon>autorenew</mat-icon>Pedir 3 variaciones</button>
-                </div>
-              </form>
-            } @else {
-              <div class="card-actions">
-                <button mat-button type="button" [disabled]="!!working()" (click)="startAdjust(round.id, i)"><mat-icon>tune</mat-icon>Ajustar</button>
-                <button mat-stroked-button type="button" (click)="pick(round, i)"><mat-icon>add_shopping_cart</mat-icon>Usar</button>
-              </div>
-            }
-          </article>
-        }
-      </div>
-    </section>
-  } @empty {
-    @if (!working()) {
-      <os-empty icon="draw" heading="Aún no hay propuestas">
-        Escribe una referencia y genera las primeras. Se guardan aquí mientras no cierres el admin.
-      </os-empty>
+      }
+    </article>
     }
-  }
-}
+  </div>
+</section>
+} @empty { @if (!working()) {
+<os-empty icon="draw" heading="Aún no hay propuestas">
+  {{ generator() ? 'Escribe una referencia y genera las primeras, o pega' :
+  'Pega' }} un SVG. Se guardan aquí mientras no cierres el admin.
+</os-empty>
+} } }
