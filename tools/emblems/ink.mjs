@@ -96,8 +96,11 @@ export function inkStroke(points, { thin = 1.6, thick = 3.6, nib = 35, wobble = 
   return `<path d="M${ring.map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' L')} Z"/>`;
 }
 
-/** Desplaza un polígono cerrado (sentido horario en pantalla) hacia fuera (+) o dentro (−). */
-export function offsetPolygon(poly, d) {
+/**
+ * Desplaza un polígono cerrado hacia fuera (+) o dentro (−). `miter` limita
+ * cuánto se alarga una esquina aguda (en múltiplos de `d`).
+ */
+export function offsetPolygon(poly, d, miter = 3.3) {
   const n = poly.length;
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -110,7 +113,7 @@ export function offsetPolygon(poly, d) {
     const by = n1[1] + n2[1];
     const bl = Math.hypot(bx, by) || 1;
     const cos = (n1[0] * bx + n1[1] * by) / bl;
-    const k = d / Math.max(0.3, cos);
+    const k = d / Math.max(1 / miter, cos);
     out.push([c[0] + (bx / bl) * k, c[1] + (by / bl) * k]);
   }
   return out;
