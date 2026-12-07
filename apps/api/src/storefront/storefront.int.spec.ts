@@ -181,6 +181,28 @@ describe('catálogo público (Postgres en memoria)', () => {
     expect(await products.refreshSlugs(storeId)).toBe(0);
   });
 
+  it('ofertas: «precio antes» en bolivianos, solo si es mayor, y filtro «en oferta»', async () => {
+    const products = new ProductsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
+    const sale = await products.create(storeId, productInputSchema.parse({ name: 'Polera rebajada', price: 10, compareAtPrice: 13, priceCurrency: 'USD', stock: 3, status: 'active' }));
+    expect(sale.compareAtPrice).toBe(13);
+
+    const page = await storefront.products(storeId, storefrontQuerySchema.parse({ sale: 'true' }));
+    expect(page.items.map((p) => p.name)).toEqual(['Polera rebajada']);
+    expect(page.items[0].compareAtBob).toBe(91);
+    expect((await storefront.product(storeId, sale.slug)).compareAtBob).toBe(91);
+    // Sin oferta, null en la lista.
+    const all = await storefront.products(storeId, storefrontQuerySchema.parse({ q: 'akatsuki' }));
+    expect(all.items[0].compareAtBob).toBeNull();
+
+    // Al guardar, debe superar el precio de cada variante.
+    const parsed = productInputSchema.safeParse({
+      name: 'X', price: 10, compareAtPrice: 12, optionNames: ['Talla'],
+      variants: [{ optionValues: ['M'] }, { optionValues: ['L'], price: 12 }],
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0].path).toEqual(['compareAtPrice']);
+  });
+
   it('categorías con productos publicados, contando subcategorías', async () => {
     const list = await storefront.categories(storeId);
     expect(list.map((c) => [c.name, c.productCount])).toEqual([

@@ -270,6 +270,8 @@ export const productInputSchema = z
     code: productCode.optional(),
     description: z.string().trim().max(5000).nullable().default(null),
     price: money,
+    /** Oferta: «precio antes», tachado en la tienda. Misma moneda que el precio; mayor que él y que el de cada variante. */
+    compareAtPrice: money.nullable().default(null),
     priceCurrency: z.enum(CURRENCIES).default('BOB'),
     /** Solo cuenta si el producto no tiene variantes ni es bajo pedido. */
     stock: stock.default(0),
@@ -302,6 +304,16 @@ export const productInputSchema = z
       }
       seen.add(key);
     });
+    if (p.compareAtPrice !== null) {
+      const highest = Math.max(p.price, ...p.variants.map((v) => v.price ?? p.price));
+      if (p.compareAtPrice <= highest) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['compareAtPrice'],
+          message: highest > p.price ? 'Debe ser mayor que el precio de cada variante' : 'Debe ser mayor que el precio',
+        });
+      }
+    }
     if (p.optionNames.length && !p.variants.length) {
       ctx.addIssue({ code: 'custom', path: ['variants'], message: 'Añade al menos una variante o quita las opciones' });
     }
@@ -366,6 +378,7 @@ export interface ProductDto {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice: number | null;
   priceCurrency: Currency;
   stock: number;
   madeToOrder: boolean;
@@ -388,6 +401,7 @@ export interface ProductListItemDto {
   name: string;
   status: ProductStatus;
   price: number;
+  compareAtPrice: number | null;
   priceCurrency: Currency;
   /** Stock del producto o suma de sus variantes. */
   totalStock: number;
@@ -466,3 +480,4 @@ export * from './emblem-svg';
 export * from './garments';
 export * from './payments';
 export * from './variants';
+export * from './offers';

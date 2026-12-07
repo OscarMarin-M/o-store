@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ProductCardDto } from '@o-stores/contracts';
+import { discountPercent } from '@o-stores/contracts/offers';
 import { formatBs } from '@o-stores/storefront-core';
 
 /**
@@ -25,11 +26,18 @@ import { formatBs } from '@o-stores/storefront-core';
         }
         @if (!p.available) {
           <span class="tag">Agotado</span>
+        } @else if (discount()) {
+          <span class="tag">−{{ discount() }} %</span>
         }
       </span>
       <span class="row">
         <span class="name">{{ p.name }}</span>
-        <span class="sp-price">{{ price() }}</span>
+        <span class="prices">
+          <span class="sp-price" [class.now]="discount()">{{ price() }}</span>
+          @if (discount()) {
+            <s class="was"><span class="visually-hidden">Antes </span>{{ was() }}</s>
+          }
+        </span>
       </span>
     </a>
   `,
@@ -106,11 +114,26 @@ import { formatBs } from '@o-stores/storefront-core';
     .sp-price {
       color: var(--sp-heather);
     }
+    /* Oferta: el precio que se paga sube al color del texto y el de antes queda tachado y menor. */
+    .prices {
+      display: flex;
+      align-items: baseline;
+      gap: var(--sp-space-2);
+    }
+    .sp-price.now {
+      color: var(--sp-cotton);
+    }
+    .was {
+      color: var(--sp-heather);
+      font-size: var(--sp-text-sm);
+    }
   `,
 })
 export class SpProductCard {
   readonly product = input.required<ProductCardDto>();
   protected readonly initial = computed(() => this.product().name.charAt(0));
+  protected readonly discount = computed(() => discountPercent(this.product().priceFrom, this.product().compareAtBob));
+  protected readonly was = computed(() => formatBs(this.product().compareAtBob ?? 0));
   protected readonly price = computed(() => {
     const p = this.product();
     return p.priceFrom === p.priceTo ? formatBs(p.priceFrom) : `Desde ${formatBs(p.priceFrom)}`;

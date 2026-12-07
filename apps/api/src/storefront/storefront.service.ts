@@ -84,6 +84,7 @@ export class StorefrontService {
         ]),
       );
     }
+    if (query.sale) q = q.where('p.compareAtPrice', 'is not', null);
     for (const condition of moduleFilterConditions(schema, modules, filters, 'p.id')) {
       q = q.where(condition);
     }
@@ -97,6 +98,7 @@ export class StorefrontService {
     const rows = await q
       .select(['p.id', 'p.slug', 'p.name', 'p.images', 'p.categoryId', 'p.createdAt'])
       .select([priceFrom.as('priceFrom'), priceTo.as('priceTo'), available.as('available'), sql<string>`${column}`.as('sortValue')])
+      .select(sql<string | null>`round(${sql.ref('p.compare_at_price')} * ${factor}, 2)`.as('compareAtBob'))
       .orderBy(sql`${column} ${sql.raw(dir)}`)
       .orderBy('p.id', dir)
       .limit(query.limit + 1)
@@ -113,6 +115,7 @@ export class StorefrontService {
         name: r.name,
         priceFrom: Number(r.priceFrom),
         priceTo: Number(r.priceTo),
+        compareAtBob: onSale(r.compareAtBob, Number(r.priceTo)),
         coverUrl: this.config.publicAssetUrl(r.images[0] ?? null),
         hoverUrl: this.config.publicAssetUrl(r.images[1] ?? null),
         available: r.available,
@@ -156,6 +159,7 @@ export class StorefrontService {
       ...this.publicImages(p.images, p.imageValues as Record<string, string>),
       priceBob: bob(base),
       price: base,
+      compareAtBob: onSale(p.compareAtPrice === null ? null : bob(Number(p.compareAtPrice)), Math.max(bob(base), ...variants.map((v) => bob(v.price === null ? base : Number(v.price))))),
       currency: p.priceCurrency,
       optionNames: p.optionNames,
       variants: variants.map((v) => ({
@@ -285,3 +289,11 @@ function details(modules: readonly string[], data: ProductModules): PublicModule
   return out;
 }
 
+/**
+ * «Precio antes» en BOB si de verdad es una oferta (mayor que el precio más
+ * alto del producto); la API ya lo exige al guardar, esto cubre datos viejos.
+ */
+function onSale(compareAtBob: string | number | null, highestBob: number): number | null {
+  const value = compareAtBob === null ? null : Number(compareAtBob);
+  return value !== null && value > highestBob ? value : null;
+}

@@ -122,6 +122,16 @@
             <input osControl name="price" inputmode="decimal" class="num" autocomplete="off" placeholder="0,00" [ngModel]="price()" (ngModelChange)="price.set($event)" />
           </os-field>
 
+          <os-field
+            label="Precio antes (oferta)"
+            span="third"
+            [prefix]="currency() === 'BOB' ? 'Bs' : 'US$'"
+            [hint]="discount() ? 'La tienda lo tacha: −' + discount() + ' %.' : 'Opcional. Para terminar la oferta, déjalo vacío.'"
+            [error]="errors()['compareAtPrice']"
+          >
+            <input osControl name="compareAtPrice" inputmode="decimal" class="num" autocomplete="off" placeholder="Sin oferta" [ngModel]="compareAtPrice()" (ngModelChange)="compareAtPrice.set($event)" />
+          </os-field>
+
           @if (!hasVariants() && !madeToOrder()) {
             <os-field label="Stock" span="third" hint="Unidades disponibles. Con 0 se muestra agotado." [error]="errors()['stock']">
               <input osControl name="stock" inputmode="numeric" class="num" autocomplete="off" [ngModel]="stock()" (ngModelChange)="stock.set($event)" />

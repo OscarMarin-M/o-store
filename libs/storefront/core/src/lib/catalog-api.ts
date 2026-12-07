@@ -19,6 +19,8 @@ export interface CatalogQuery {
   q?: string;
   category?: string;
   sort?: StorefrontSort;
+  /** Solo productos en oferta. */
+  sale?: boolean;
   cursor?: string;
   limit?: number;
   /** Filtros de módulo con su clave de API: { 'apparel.fit': 'unisex' }. */

@@ -13,6 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import {
   CURRENCIES,
+  discountPercent,
   activeModules,
   emptyModuleData,
   photoOptionIndex,
@@ -71,7 +72,7 @@ function combinations(lists: string[][]): string[][] {
 }
 
 /** Campos del formulario que muestran su propio error; el resto va al aviso general. */
-const PRODUCT_FIELDS = ['name', 'code', 'price', 'stock', 'optionNames', 'variants'] as const;
+const PRODUCT_FIELDS = ['name', 'code', 'price', 'compareAtPrice', 'stock', 'optionNames', 'variants'] as const;
 
 /** Nombres de opción que se proponen si ningún módulo sugiere otros. */
 const GENERIC_OPTIONS = ['Talla', 'Color', 'Material'];
@@ -126,6 +127,8 @@ export class ProductFormPage {
   protected readonly code = signal('');
   protected readonly description = signal('');
   protected readonly price = signal('');
+  /** «Precio antes»: vacío = sin oferta. */
+  protected readonly compareAtPrice = signal('');
   protected readonly currency = signal<Currency>('BOB');
   protected readonly stock = signal('0');
   protected readonly madeToOrder = signal(false);
@@ -186,6 +189,11 @@ export class ProductFormPage {
   });
 
   protected readonly tooManyVariants = computed(() => this.variantRows().length > MAX_VARIANTS);
+
+  /** Descuento que verá el cliente (0 = sin oferta o «precio antes» no mayor que el precio). */
+  protected readonly discount = computed(() =>
+    discountPercent(Number(this.price().replace(',', '.')) || 0, Number(this.compareAtPrice().replace(',', '.')) || null),
+  );
 
   /** Precio en la otra moneda, al tipo oficial. */
   protected readonly equivalent = computed(() => {
@@ -429,6 +437,7 @@ export class ProductFormPage {
     this.code.set('');
     this.description.set('');
     this.price.set('');
+    this.compareAtPrice.set('');
     this.currency.set('BOB');
     this.stock.set('0');
     this.madeToOrder.set(false);
@@ -451,6 +460,7 @@ export class ProductFormPage {
     this.code.set(p.code);
     this.description.set(p.description ?? '');
     this.price.set(String(p.price));
+    this.compareAtPrice.set(p.compareAtPrice === null ? '' : String(p.compareAtPrice));
     this.currency.set(p.priceCurrency);
     this.stock.set(String(p.stock));
     this.madeToOrder.set(p.madeToOrder);
@@ -491,6 +501,7 @@ export class ProductFormPage {
       code: this.code().trim() ? this.code().trim().toUpperCase() : undefined,
       description: this.description().trim() || null,
       price: number(this.price()),
+      compareAtPrice: this.compareAtPrice().trim() === '' ? null : number(this.compareAtPrice()),
       priceCurrency: this.currency(),
       stock: variants || this.madeToOrder() ? 0 : number(this.stock()),
       madeToOrder: this.madeToOrder(),

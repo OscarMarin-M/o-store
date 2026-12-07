@@ -199,6 +199,19 @@ h1 {
   font-weight: 450;
 }
 
+// Oferta: el precio de antes, tachado y en segundo plano; el ahorro dicho en claro.
+.was {
+  margin-left: var(--sp-space-2);
+  color: var(--sp-heather);
+  font-size: var(--sp-text-lg);
+  font-weight: 400;
+}
+
+.saving {
+  color: var(--sp-heather);
+  font-size: var(--sp-text-sm);
+}
+
 .small {
   font-size: var(--sp-text-sm);
 }
