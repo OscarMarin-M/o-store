@@ -33,7 +33,7 @@ Cuidado con el modo oscuro: "fondo casi negro con un único acento ácido" es un
   - Elevación por superficies más claras, sin sombras. Radio 4 px en campos, 8 px en paneles. Sin animación decorativa.
 - Tienda TCG: _pendiente_
 - Tienda poleras, ahora "O-store" (encargo de Oscar 2026-12-02; sustituye al plan "taller de estampado"):
-  - Producto: poleras y sudaderas con emblemas pequeños y sutiles en el pecho izquierdo (del lado del corazón), guiños a anime, música, series y memes; nunca la imagen directa de un personaje. El diseño propio del cliente queda para más adelante.
+  - Producto: poleras y sudaderas con emblemas pequeños y sutiles en el pecho izquierdo (del lado del corazón), guiños a anime, música, series y memes; desde el 2026-12-07 pueden ser el personaje reconocible, simplificado en formas planas. El diseño propio del cliente queda para más adelante.
   - Concepto: "para los que entienden". Galería tranquila; el emblema es el protagonista y se *descubre*: la portada arranca ampliada sobre el emblema y se aleja hasta la prenda; la ficha tiene lupa (móvil: botón "Ver el emblema de cerca"); la tarjeta funde a la foto de cerca del emblema al pasar el cursor.
   - Oscuro: Noche ciruela `#15121A` (fondo), Terciopelo `#1D1924` (paneles), Hilo `#2F2A38` (bordes), Hueso `#EEE8DC` (texto), Humo `#A29BAB` (secundario), Estudio `#D8D2C8` (fondo de fotos). Color de la tienda (violeta apagado `#8A7CF0`) solo en comprar y en lo elegido. Claro: mismos tokens invertidos.
   - Tipografía: Bricolage Grotesque (títulos, pesos 300 a 450, minúscula de frase, tamaño óptico) e Instrument Sans (texto e interfaz). Sin mayúsculas forzadas.
