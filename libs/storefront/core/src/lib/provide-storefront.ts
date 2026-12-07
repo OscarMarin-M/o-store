@@ -13,7 +13,7 @@ import {
   type EnvironmentProviders,
   type Provider,
 } from '@angular/core';
-import { Router, TitleStrategy } from '@angular/router';
+import { TitleStrategy } from '@angular/router';
 import { Seo, SeoTitleStrategy } from './seo';
 import { STOREFRONT_CONFIG, StoreContext, type StorefrontConfig } from './store-context';
 
@@ -38,7 +38,7 @@ export function provideStorefront(config: StorefrontConfig): (Provider | Environ
     provideHttpClient(withFetch(), withInterceptors([serverApiUrl])),
     provideAppInitializer(() => inject(StoreContext).load()),
     // Título, descripción y canónica de cada página (buscadores y enlaces compartidos).
-    provideEnvironmentInitializer(() => inject(Seo).watch(inject(Router))),
+    provideEnvironmentInitializer(() => inject(Seo).watch()),
     { provide: TitleStrategy, useClass: SeoTitleStrategy },
   ];
 }

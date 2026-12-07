@@ -40,12 +40,13 @@ export class Seo {
   private readonly request = inject(REQUEST, { optional: true });
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
+  private readonly router = inject(Router);
   /** Ruta de la página actual, sin filtros; null antes de la primera navegación. */
   private path: string | null = null;
 
   /** Lo arranca provideStorefront. Cambiar solo los filtros (?orden=) no es otra página. */
-  watch(router: Router): void {
-    router.events.subscribe((event) => {
+  watch(): void {
+    this.router.events.subscribe((event) => {
       if (!(event instanceof ResolveEnd)) return;
       const path = event.urlAfterRedirects.split(/[?#]/)[0] || '/';
       if (path === this.path) return;
@@ -84,6 +85,23 @@ export class Seo {
   notFound(): void {
     if (this.response) this.response.status = 404;
     this.set({ title: 'Página no encontrada', noindex: true });
+  }
+
+  /**
+   * La página vive en otra dirección (un producto renombrado). En el servidor
+   * responde 302 con Location (302 y no 301: si vuelve a cambiar de nombre, un
+   * 301 guardado en el navegador podría dar vueltas); en el navegador cambia la
+   * dirección sin dejar la vieja en el historial.
+   */
+  redirect(path: string): void {
+    if (this.response) {
+      this.response.status = 302;
+      const headers = new Headers(this.response.headers);
+      headers.set('Location', this.absolute(path));
+      this.response.headers = headers;
+    } else if (!this.server) {
+      void this.router.navigateByUrl(path, { replaceUrl: true });
+    }
   }
 
   /** Dirección completa de una ruta de la tienda, en su dominio principal. */

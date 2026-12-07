@@ -221,6 +221,8 @@ export class ProductPage {
       const p = this.p();
       const store = this.context.store();
       if (!p || !store) return;
+      // Dirección vieja de un producto renombrado: la API lo encontró por el código.
+      if (p.slug !== untracked(this.slug)) return this.seo.redirect(`/producto/${p.slug}`);
       const prices = p.variants.length ? p.variants.map((v) => v.priceBob) : [p.priceBob];
       const images = untracked(this.gallery).map((i) => p.images[i]);
       this.seo.set({
