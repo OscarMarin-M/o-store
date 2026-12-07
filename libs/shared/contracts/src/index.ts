@@ -403,7 +403,7 @@ export interface ExchangeRateDto {
   base: 'USD';
   quote: 'BOB';
   rate: number;
-  /** De dónde salió: 'manual' (variable de entorno) o 'bcb'. */
+  /** De dónde salió: 'bcb' (tipo oficial del Banco Central) o 'manual' (USD_BOB_RATE, respaldo). */
   source: string;
   fetchedAt: string;
 }
