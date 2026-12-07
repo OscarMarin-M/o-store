@@ -9,11 +9,15 @@ Convierte la imagen adjunta en un emblema pequeño para el pecho de una polera o
 - Que evoque, no que copie: una silueta u objeto reconocible, sin cara ni vestuario completo.
 - Máximo 3 colores planos, sin degradados ni sombras. Principal hueso #EFE9DF;
   acento opcional dorado viejo #C9A45C. Nada negro (se pierde en tela oscura).
-- PNG con fondo transparente real (sin fondo blanco ni cuadritos), 2048×2048 px,
-  centrado con margen, líneas de al menos 12 px. Sin texto ni mockup.
+- Fondo plano verde croma #00FF00, de un solo tono en toda la imagen, sin sombras
+  ni degradados. El verde no puede aparecer dentro del emblema.
+- Imagen cuadrada de 2048×2048 px, emblema centrado con margen, líneas de al menos
+  12 px. Sin texto ni mockup.
 
 Notas: [qué es y qué resaltar]
 ```
 
-Si sale con fondo de cuadritos pintados, pedir: «el fondo debe ser transparente de verdad, canal alfa».
+El admin (Emblemas › Subir) quita solo el fondo verde, sea JPG, PNG o WebP.
+Si entre las formas queda verde encerrado, marca «Quitar también los huecos».
+Si la IA no respeta el verde y pone otro fondo liso, también sirve; lo que no sirve es un degradado o una textura.
 Para telas claras, pedir la misma imagen con la tinta en gris carbón #1D1D20.

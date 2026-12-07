@@ -255,3 +255,13 @@ export function inkLuminance({ data }: Pixels): number {
   }
   return n ? sum / n : 255;
 }
+
+/**
+ * ¿Es un fondo croma (un solo color muy saturado, como el verde #00FF00 que pide
+ * emblemas/PROMPT.md)? Ese color no está en el emblema: sus huecos también son fondo.
+ */
+export function isChromaBackground({ colors }: Background): boolean {
+  if (colors.length !== 1) return false;
+  const [r, g, b] = colors[0];
+  return Math.max(r, g, b) - Math.min(r, g, b) > 150;
+}

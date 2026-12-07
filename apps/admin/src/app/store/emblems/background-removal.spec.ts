@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectBackground, hasTransparency, removeBackground, type Background, type Pixels, type Rgb } from './background-removal';
+import { detectBackground, hasTransparency, isChromaBackground, removeBackground, type Background, type Pixels, type Rgb } from './background-removal';
 
 const YELLOW: Rgb = [235, 180, 40];
 const INK: Rgb = [20, 20, 20];
@@ -94,6 +94,13 @@ describe('quitar el fondo de un emblema', () => {
     const out = removeBackground(src, bg, { holes: true });
     expect(alphaAt(out, 2, 2)).toBe(0);
     expect(alphaAt(out, 30, 30)).toBe(255);
+  });
+
+  it('un fondo muy saturado (verde croma, amarillo) es croma: sus huecos también se quitan', () => {
+    expect(isChromaBackground({ colors: [[0, 255, 1]], tolerance: 12 })).toBe(true);
+    expect(isChromaBackground({ colors: [YELLOW], tolerance: 12 })).toBe(true);
+    expect(isChromaBackground({ colors: [[255, 255, 255]], tolerance: 12 })).toBe(false);
+    expect(isChromaBackground({ colors: [[255, 255, 255], [204, 204, 204]], tolerance: 12 })).toBe(false);
   });
 
   it('no inventa un fondo en un degradado', () => {
