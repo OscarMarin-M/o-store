@@ -44,10 +44,13 @@ export class DomainsPage {
   protected readonly addError = signal<string | null>(null);
   protected newDomain = '';
 
-  /** El subdominio es el principal mientras no haya un dominio propio principal. */
-  protected readonly platformIsPrimary = computed(
-    () => !this.domains().some((d) => d.isPrimary && d.verified),
+  /** Dominio propio principal; sin él, el principal es el subdominio de la plataforma. */
+  protected readonly primaryDomain = computed(
+    () => this.domains().find((d) => d.isPrimary && d.verified) ?? null,
   );
+  protected readonly platformIsPrimary = computed(() => !this.primaryDomain());
+  /** Clave de la fila del subdominio en busyId y rowMessages. */
+  protected readonly PLATFORM = 'platform';
 
   constructor() {
     // Espera a que la tienda esté cargada (hace falta su subdominio) y recarga al cambiar de tienda.
@@ -111,7 +114,7 @@ export class DomainsPage {
   }
 
   protected check(domain: StoreDomainDto): Promise<void> {
-    return this.run(domain, async (storeId) => {
+    return this.run(domain.id, async (storeId) => {
       const updated = await this.api.check(storeId, domain.id);
       this.replace(updated);
       this.openInstructions.update((s) => {
@@ -124,17 +127,25 @@ export class DomainsPage {
   }
 
   protected markVerified(domain: StoreDomainDto): Promise<void> {
-    return this.run(domain, async (storeId) => {
+    return this.run(domain.id, async (storeId) => {
       this.replace(await this.api.update(storeId, domain.id, { verified: true }));
       return 'Marcado como verificado.';
     }, 'No se pudo marcar como verificado.');
   }
 
   protected makePrimary(domain: StoreDomainDto): Promise<void> {
-    return this.run(domain, async (storeId) => {
+    return this.run(domain.id, async (storeId) => {
       await this.api.update(storeId, domain.id, { isPrimary: true });
       await this.load(storeId);
       return 'Ahora es el dominio principal de la tienda.';
+    }, 'No se pudo hacer principal.');
+  }
+
+  /** Quita el principal al dominio propio: el subdominio vuelve a serlo. */
+  protected makePlatformPrimary(current: StoreDomainDto): Promise<void> {
+    return this.run(this.PLATFORM, async (storeId) => {
+      this.replace(await this.api.update(storeId, current.id, { isPrimary: false }));
+      return 'Ahora es la dirección principal de la tienda.';
     }, 'No se pudo hacer principal.');
   }
 
@@ -150,7 +161,7 @@ export class DomainsPage {
       destructive: true,
     });
     if (!ok) return;
-    await this.run(domain, async (storeId) => {
+    await this.run(domain.id, async (storeId) => {
       await this.api.remove(storeId, domain.id);
       this.domains.update((list) => list.filter((d) => d.id !== domain.id));
       return null;
@@ -168,19 +179,19 @@ export class DomainsPage {
   }
 
   private async run(
-    domain: StoreDomainDto,
+    id: string,
     action: (storeId: string) => Promise<string | null>,
     fallback: string,
   ): Promise<void> {
     const store = this.store();
     if (!store || this.busyId()) return;
-    this.busyId.set(domain.id);
-    this.setRowMessage(domain.id, null);
+    this.busyId.set(id);
+    this.setRowMessage(id, null);
     try {
       const text = await action(store.id);
-      if (text) this.setRowMessage(domain.id, { kind: 'ok', text });
+      if (text) this.setRowMessage(id, { kind: 'ok', text });
     } catch (error) {
-      this.setRowMessage(domain.id, { kind: 'error', text: apiMessage(error, fallback) });
+      this.setRowMessage(id, { kind: 'error', text: apiMessage(error, fallback) });
     } finally {
       this.busyId.set(null);
     }

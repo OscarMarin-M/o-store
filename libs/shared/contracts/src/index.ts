@@ -111,8 +111,9 @@ export const createDomainSchema = z.strictObject({
 export type CreateDomainInput = z.infer<typeof createDomainSchema>;
 
 export const updateDomainSchema = z.strictObject({
-  isPrimary: z.literal(true).optional(),
-  /** Solo lo aplica un super_admin. */
+  /** false: deja de ser el principal y el subdominio de la plataforma vuelve a serlo. */
+  isPrimary: z.boolean().optional(),
+  /** Solo lo aplica un super_admin. Quitar la verificación también le quita el principal. */
   verified: z.boolean().optional(),
 });
 export type UpdateDomainInput = z.infer<typeof updateDomainSchema>;

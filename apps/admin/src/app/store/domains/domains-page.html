@@ -48,6 +48,19 @@
         }
         <os-badge tone="ok">Activo</os-badge>
       </div>
+      @if (primaryDomain(); as current) {
+        <div class="actions">
+          <button mat-button type="button" [disabled]="busyId() !== null" (click)="makePlatformPrimary(current)">
+            <mat-icon>star</mat-icon>
+            {{ busyId() === PLATFORM ? 'Cambiando…' : 'Hacer principal' }}
+          </button>
+        </div>
+      }
+      @if (rowMessages()[PLATFORM]; as m) {
+        <p class="row-message" [class.os-error]="m.kind === 'error'" [class.done]="m.kind === 'ok'" role="status">
+          {{ m.text }}
+        </p>
+      }
     </li>
 
     @switch (status()) {

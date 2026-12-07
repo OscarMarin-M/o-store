@@ -267,9 +267,11 @@ export class StoresService {
     isSuperAdmin: boolean,
   ): Promise<StoreDomainDto> {
     const changes: { isPrimary?: boolean; verified?: boolean } = {};
-    if (input.isPrimary) changes.isPrimary = true;
+    if (input.isPrimary !== undefined) changes.isPrimary = input.isPrimary;
     if (input.verified !== undefined && isSuperAdmin) {
       changes.verified = input.verified;
+      // Un dominio sin verificar no puede ser el principal.
+      if (!input.verified) changes.isPrimary = false;
     }
 
     if (changes.isPrimary && !changes.verified) {
