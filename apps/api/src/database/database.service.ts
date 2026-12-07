@@ -1,19 +1,35 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import { Pool } from 'pg';
+import { rootCertificates } from 'node:tls';
+import { Pool, type PoolConfig } from 'pg';
 import { AppConfig } from '../config/app-config';
+import { SUPABASE_ROOT_CA } from './supabase-ca';
 import type { DB } from './types';
 
-function createPool(connectionString: string): Pool {
-  const host = new URL(connectionString).hostname;
-  const local = host === 'localhost' || host === '127.0.0.1';
-  return new Pool({
-    connectionString,
+/** CA en las que se confía: las públicas de Node más la raíz propia de Supabase. */
+const TRUSTED_CAS = [...rootCertificates, SUPABASE_ROOT_CA];
+
+/**
+ * Opciones de conexión. Fuera de localhost, TLS validando la cadena y el nombre
+ * del servidor (sin esto, alguien en medio de la red podría hacerse pasar por la
+ * base y recibir la contraseña). Los parámetros ssl* de la URL se quitan: pg los
+ * antepone a la opción `ssl` y un `sslmode` podría apagar la validación sin avisar.
+ */
+export function poolConfig(connectionString: string): PoolConfig {
+  const url = new URL(connectionString);
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.startsWith('ssl')) url.searchParams.delete(key);
+  }
+  return {
+    connectionString: url.toString(),
     max: 5,
-    // El pooler de Supabase usa un certificado de su propia CA: se cifra la
-    // conexión sin validar la cadena. Pendiente: cargar su CA para validarla.
-    ssl: local ? undefined : { rejectUnauthorized: false },
-  });
+    ssl: local ? undefined : { ca: TRUSTED_CAS, rejectUnauthorized: true },
+  };
+}
+
+function createPool(connectionString: string): Pool {
+  return new Pool(poolConfig(connectionString));
 }
 
 function createKysely<T>(connectionString: string): Kysely<T> {
