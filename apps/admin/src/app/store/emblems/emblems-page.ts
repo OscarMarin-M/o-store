@@ -31,7 +31,7 @@ import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
 import { SizeGuidesApi } from '../size-guides/size-guides-api';
-import { detectBackground, hasTransparency, inkLuminance, removeBackground, rgbHex } from './background-removal';
+import { detectBackground, hasTransparency, inkLuminance, isChromaBackground, removeBackground, rgbHex } from './background-removal';
 import {
   EMBLEM_IMAGE_MAX_BYTES,
   EMBLEM_IMAGE_MIN_SIDE,
@@ -67,11 +67,17 @@ async function prepareImage(name: string, original: EmblemImage): Promise<{ item
   if (!hasTransparency(pixels)) {
     const background = detectBackground(pixels);
     if (background) {
-      visible = removeBackground(pixels, background);
+      // Con un fondo croma (verde #00FF00) los huecos de ese color también son fondo.
+      const holes = isChromaBackground(background);
+      visible = removeBackground(pixels, background, { holes });
       const image = await pixelsToEmblem(visible, name);
-      item = { ...item, image, cleanup: { original, background, holes: false, applied: true } };
+      item = { ...item, image, cleanup: { original, background, holes, applied: true } };
       const what = background.colors.length > 1 ? 'los cuadritos del fondo' : `el fondo ${rgbHex(background.colors[0])}`;
-      notes.push(`${name}: le quitamos ${what}. Revísalo sobre la tela; si quedan restos entre las formas, marca «Quitar también los huecos»`);
+      notes.push(
+        holes
+          ? `${name}: le quitamos ${what}, también entre las formas. Revísalo sobre la tela`
+          : `${name}: le quitamos ${what}. Revísalo sobre la tela; si quedan restos entre las formas, marca «Quitar también los huecos»`,
+      );
     } else {
       notes.push(`${name}: no tiene fondo transparente y su fondo no es de un color liso, así que se verá su recuadro sobre la tela. Pide a la IA un fondo transparente o de un solo color`);
     }
