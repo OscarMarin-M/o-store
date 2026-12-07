@@ -27,7 +27,7 @@ export class DomainsApi {
   update(
     storeId: string,
     id: string,
-    changes: { isPrimary?: true; verified?: boolean },
+    changes: { isPrimary?: boolean; verified?: boolean },
   ): Promise<StoreDomainDto> {
     return firstValueFrom(
       this.http.patch<StoreDomainDto>(`${this.base(storeId)}/${id}`, changes),

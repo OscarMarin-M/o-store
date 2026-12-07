@@ -114,3 +114,21 @@ export async function createTestStore(
     close: () => db.destroy(),
   };
 }
+
+/**
+ * Base en memoria con el SQL que se le pase, para probar servicios de `platform`
+ * (sus migraciones dependen de esquemas de Supabase como auth y storage).
+ */
+export async function createTestDb<T>(sql: string): Promise<Kysely<T>> {
+  const pg = new PGlite();
+  await pg.exec(sql);
+  return new Kysely<T>({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createDriver: () => new PGliteDriver(pg),
+      createIntrospector: (k) => new PostgresIntrospector(k),
+      createQueryCompiler: () => new PostgresQueryCompiler(),
+    },
+    plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
+  });
+}
