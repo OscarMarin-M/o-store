@@ -12,12 +12,12 @@ import {
   linkedSignal,
   resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
-import { Cart, CatalogApi, MAX_LINE_QUANTITY, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, MAX_LINE_QUANTITY, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
 import { GARMENT_FABRICS } from '@o-stores/contracts/garments';
@@ -63,8 +63,7 @@ export class ProductPage {
   private readonly context = inject(StoreContext);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly title = inject(Title);
-  private readonly meta = inject(Meta);
+  private readonly seo = inject(Seo);
 
   readonly slug = input.required<string>();
 
@@ -216,12 +215,22 @@ export class ProductPage {
       );
       this.destroyRef.onDestroy(() => observer?.disconnect());
     });
+    // Buscadores y enlaces compartidos: foto del color de portada, precio y disponibilidad.
     effect(() => {
+      if (isNotFound(this.product.error())) return this.seo.notFound();
       const p = this.p();
       const store = this.context.store();
       if (!p || !store) return;
-      this.title.setTitle(`${p.name} | ${store.name}`);
-      this.meta.updateTag({ name: 'description', content: (p.description ?? `${p.name} en ${store.name}.`).slice(0, 160) });
+      const prices = p.variants.length ? p.variants.map((v) => v.priceBob) : [p.priceBob];
+      const images = untracked(this.gallery).map((i) => p.images[i]);
+      this.seo.set({
+        title: p.name,
+        description: p.description || `${p.name} en ${store.name}. Código ${p.code}.`,
+        image: images[0] ?? null,
+        type: 'product',
+        price: Math.min(...prices),
+        jsonLd: productJsonLd(p, store.name, this.seo.absolute(`/producto/${p.slug}`), images, prices),
+      });
     });
   }
 
@@ -306,4 +315,27 @@ export class ProductPage {
   protected id(p: PublicProductDto): string {
     return `foto-${p.id}`;
   }
+}
+
+/** Producto en schema.org: Google puede mostrar precio, disponibilidad y fotos. */
+function productJsonLd(p: PublicProductDto, storeName: string, url: string, images: string[], prices: number[]): object {
+  const available = p.variants.length ? p.variants.some((v) => v.available) : p.available;
+  const availability = `https://schema.org/${!available ? 'OutOfStock' : p.madeToOrder ? 'MadeToOrder' : 'InStock'}`;
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    sku: p.code,
+    url,
+    image: images.slice(0, 6).map((src) => new URL(src, url).href),
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.category ? { category: p.category.name } : {}),
+    brand: { '@type': 'Brand', name: storeName },
+    offers:
+      low === high
+        ? { '@type': 'Offer', url, price: low.toFixed(2), priceCurrency: 'BOB', availability }
+        : { '@type': 'AggregateOffer', url, lowPrice: low.toFixed(2), highPrice: high.toFixed(2), priceCurrency: 'BOB', offerCount: prices.length, availability },
+  };
 }

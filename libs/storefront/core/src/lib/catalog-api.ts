@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   CheckoutInput,
@@ -73,4 +73,13 @@ export class CatalogApi {
   private url(path: string): string {
     return `/api/public/stores/${this.context.id()}/${path}`;
   }
+}
+
+/**
+ * La API respondió 404 (producto o pedido que no existe). `resource` envuelve
+ * lo que no es un Error (HttpErrorResponse no lo es) y deja el original en `cause`.
+ */
+export function isNotFound(error: unknown): boolean {
+  const original = error instanceof HttpErrorResponse ? error : (error as { cause?: unknown } | undefined)?.cause;
+  return original instanceof HttpErrorResponse && original.status === 404;
 }

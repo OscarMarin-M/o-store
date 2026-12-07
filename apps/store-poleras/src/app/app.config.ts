@@ -13,6 +13,7 @@ import {
 } from '@angular/router';
 import { provideStorefront } from '@o-stores/storefront-core';
 import { appRoutes } from './app.routes';
+import { FALLBACK_HOST } from './fallback-host';
 
 function deepest(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
   while (route.firstChild) route = route.firstChild;
@@ -42,6 +43,6 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
     // En desarrollo, http://localhost:4300 muestra la tienda poleras (su subdominio).
-    ...provideStorefront({ fallbackHost: 'poleras.localhost' }),
+    ...provideStorefront({ fallbackHost: FALLBACK_HOST }),
   ],
 };
