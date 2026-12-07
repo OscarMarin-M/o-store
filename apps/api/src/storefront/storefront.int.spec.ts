@@ -129,6 +129,34 @@ describe('catálogo público (Postgres en memoria)', () => {
     expect(await storefront.product(storeId, gorra.slug)).toMatchObject({ priceBob: 70, price: 10, currency: 'USD', fewLeft: 1 });
   });
 
+  it('fotos por color: se guardan limpias y la ficha las da alineadas con sus fotos', async () => {
+    const tenants = store.tenants as unknown as TenantDbService;
+    const created = await new ProductsService(tenants, config, {} as SupabaseAdmin).create(
+      storeId,
+      productInputSchema.parse({
+        name: 'Polera Pergamino',
+        price: 160,
+        madeToOrder: true,
+        status: 'active',
+        images: [img('negro'), img('oliva'), img('original')],
+        imageValues: {
+          [img('negro')]: 'Negro',
+          [img('oliva')]: 'Oliva',
+          // Sobran: una foto que no está y un color sin variantes.
+          [img('borrada')]: 'Negro',
+          [img('original')]: 'Rosa',
+        },
+        optionNames: ['Color', 'Talla'],
+        variants: ['Negro', 'Oliva'].flatMap((color) => ['M', 'L'].map((size) => ({ optionValues: [color, size] }))),
+      }),
+    );
+    expect(created.imageValues).toEqual({ [img('negro')]: 'Negro', [img('oliva')]: 'Oliva' });
+
+    const p = await storefront.product(storeId, created.slug);
+    expect(p.images).toEqual([`https://cdn/${img('negro')}`, `https://cdn/${img('oliva')}`, `https://cdn/${img('original')}`]);
+    expect(p.imageValues).toEqual(['Negro', 'Oliva', null]);
+  });
+
   it('un borrador no tiene ficha pública', async () => {
     const slug = (await store.tenant.db.selectFrom('products').select('slug').where('status', '=', 'draft').executeTakeFirstOrThrow()).slug;
     await expect(storefront.product(storeId, slug)).rejects.toBeInstanceOf(NotFoundException);

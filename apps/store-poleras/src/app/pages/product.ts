@@ -20,6 +20,8 @@ import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVari
 import { Cart, CatalogApi, MAX_LINE_QUANTITY, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
+import { GARMENT_FABRICS } from '@o-stores/contracts/garments';
+import { isSizeOption, photoOptionIndex } from '@o-stores/contracts/variants';
 import { SpIcon } from '../ui/icon';
 
 /** Muestras de los colores más comunes; un color sin muestra se ve solo con su nombre. */
@@ -40,7 +42,13 @@ const SWATCHES: Record<string, string> = {
   celeste: '#8cc8ec',
 };
 
-const isSize = (name: string) => /^(talla|size)$/i.test(name.trim());
+const isSize = isSizeOption;
+
+/** Muestra de un color: primero las telas de los emblemas, luego las comunes. */
+function swatchOf(value: string): string | null {
+  const name = value.trim().toLowerCase();
+  return GARMENT_FABRICS.find((f) => f.name.toLowerCase() === name)?.fabric ?? SWATCHES[name] ?? null;
+}
 
 @Component({
   selector: 'sp-product',
@@ -67,8 +75,25 @@ export class ProductPage {
   protected readonly product = resource({ params: () => this.slug(), loader: ({ params }) => this.catalog.product(params) });
   protected readonly p = computed(() => this.product.value() ?? null);
 
-  /** Foto grande elegida. */
-  protected readonly photo = linkedSignal(() => (this.p() ? 0 : 0));
+  /**
+   * Fotos que se ven: si cada foto dice qué color muestra, las del color elegido
+   * (o, sin elegir, las del color de la portada) más las que valen para todos.
+   * Índices sobre p.images.
+   */
+  protected readonly gallery = computed(() => {
+    const p = this.p();
+    if (!p) return [];
+    const all = p.images.map((_, i) => i);
+    const index = photoOptionIndex(p.optionNames);
+    if (index < 0 || !p.imageValues.some((v) => v !== null)) return all;
+    const value = this.chosen()[index] ?? p.imageValues.find((v) => v !== null) ?? null;
+    const shown = all.filter((i) => p.imageValues[i] === null || p.imageValues[i] === value);
+    return shown.length ? shown : all;
+  });
+  /** Foto grande elegida: posición dentro de gallery(); vuelve a la primera al cambiar de color. */
+  protected readonly photo = linkedSignal({ source: computed(() => this.gallery().join()), computation: () => 0 });
+  /** Índice en p.images de la foto grande. */
+  protected readonly photoIndex = computed(() => this.gallery()[this.photo()] ?? 0);
   /** Valor elegido por opción (en el orden de optionNames); null = sin elegir. */
   protected readonly chosen = linkedSignal<(string | null)[]>(() => {
     const p = this.p();
@@ -110,7 +135,7 @@ export class ProductPage {
         size: isSize(name),
         values: values.map((value) => ({
           value,
-          swatch: SWATCHES[value.toLowerCase()] ?? null,
+          swatch: swatchOf(value),
           available: p.variants.some(
             (v) => v.available && v.optionValues[i] === value && v.optionValues.every((x, j) => j === i || chosen[j] === null || chosen[j] === x),
           ),
@@ -253,7 +278,8 @@ export class ProductPage {
         name: p.name,
         variantLabel: v ? v.optionValues.join(' / ') : null,
         priceBob: v?.priceBob ?? p.priceBob,
-        coverUrl: p.images[0] ?? null,
+        // La foto del color elegido, si cada color tiene la suya.
+        coverUrl: p.images[this.gallery()[0] ?? 0] ?? null,
         notes: this.notes().trim() || null,
         designs: this.customizable() ? this.designs() : [],
       },

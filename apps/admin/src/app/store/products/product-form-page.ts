@@ -15,6 +15,7 @@ import {
   CURRENCIES,
   activeModules,
   emptyModuleData,
+  photoOptionIndex,
   productInputSchema,
   variantCode,
   type CategoryDto,
@@ -39,7 +40,7 @@ import {
   type ModuleDraft,
   type ReferenceOptions,
 } from './module-fields';
-import { ProductImages, type ImageItem, type RequestUpload } from './product-images';
+import { ProductImages, type ImageItem, type PhotoOption, type RequestUpload } from './product-images';
 import { ProductsApi, STATUS_LABELS } from './products-api';
 import { ListMemory } from '../../core/list-memory';
 import { ToastService } from '../../core/toast.service';
@@ -193,6 +194,15 @@ export class ProductFormPage {
     if (!rate || !this.price() || !Number.isFinite(amount)) return null;
     const other: Currency = this.currency() === 'BOB' ? 'USD' : 'BOB';
     return formatMoney(convert(amount, this.currency(), other, rate), other);
+  });
+
+  /** Opción que siguen las fotos (la primera que no es talla), con sus valores. */
+  protected readonly photoOption = computed<PhotoOption | null>(() => {
+    if (!this.hasVariants()) return null;
+    const options = this.options();
+    const index = photoOptionIndex(options.map((o) => o.name));
+    const option = options[index];
+    return option && option.name.trim() && option.values.length ? { name: option.name.trim(), values: option.values } : null;
   });
 
   /** «12,09 Bs por dólar, oficial del BCB»: de dónde sale la conversión. */
@@ -447,7 +457,7 @@ export class ProductFormPage {
     this.status.set(p.status);
     this.categoryId.set(p.categoryId);
     this.images.set(
-      p.images.map((img) => ({ key: img.path, path: img.path, url: img.url, state: 'done', progress: 1 })),
+      p.images.map((img) => ({ key: img.path, path: img.path, url: img.url, state: 'done', progress: 1, value: p.imageValues[img.path] ?? null })),
     );
     this.hasVariants.set(p.optionNames.length > 0);
     this.options.set(
@@ -489,6 +499,11 @@ export class ProductFormPage {
       images: this.images()
         .filter((i) => i.state === 'done' && i.path)
         .map((i) => i.path as string),
+      imageValues: Object.fromEntries(
+        this.images()
+          .filter((i) => i.state === 'done' && i.path && i.value)
+          .map((i) => [i.path as string, i.value as string]),
+      ),
       optionNames: variants ? this.options().map((o) => o.name.trim()) : [],
       variants: variants
         ? this.variantRows().map((row) => {

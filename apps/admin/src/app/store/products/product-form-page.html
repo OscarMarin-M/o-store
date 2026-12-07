@@ -87,7 +87,7 @@
         </os-form-section>
 
         <os-form-section heading="Fotos" icon="photo_library" description="La primera es la portada. Arrastra las miniaturas para cambiar el orden.">
-          <os-product-images [(images)]="images" [requestUpload]="requestUpload" />
+          <os-product-images [(images)]="images" [requestUpload]="requestUpload" [photoOption]="photoOption()" />
         </os-form-section>
 
         @for (module of modules(); track module.id) {

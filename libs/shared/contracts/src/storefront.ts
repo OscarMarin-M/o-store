@@ -74,6 +74,8 @@ export interface PublicProductDto {
   name: string;
   description: string | null;
   images: string[];
+  /** Valor de la opción de fotos (p. ej. el color) de cada foto, en el orden de images; null = vale para todos. */
+  imageValues: (string | null)[];
   /** Precio base en BOB y el original (si era en dólares, para mostrarlo también). */
   priceBob: number;
   price: number;
