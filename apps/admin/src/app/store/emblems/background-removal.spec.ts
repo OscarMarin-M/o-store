@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { detectBackground, hasTransparency, removeBackground, type Background, type Pixels, type Rgb } from './background-removal';
+
+const YELLOW: Rgb = [235, 180, 40];
+const INK: Rgb = [20, 20, 20];
+
+/** Imagen de prueba: cada píxel lo decide `paint(x, y)` → [r, g, b, a]. */
+function image(width: number, height: number, paint: (x: number, y: number) => number[]): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(paint(x, y), (y * width + x) * 4);
+  return { data, width, height };
+}
+/** El fondo detectado; falla la prueba si no lo hay. */
+function backgroundOf(p: Pixels): Background {
+  const bg = detectBackground(p);
+  if (!bg) throw new Error('No se detectó fondo');
+  return bg;
+}
+const alphaAt = (p: Pixels, x: number, y: number) => p.data[(y * p.width + x) * 4 + 3];
+const rgbAt = (p: Pixels, x: number, y: number) => Array.from(p.data.slice((y * p.width + x) * 4, (y * p.width + x) * 4 + 3));
+
+/**
+ * Un aro negro (de 10 a 30 px del centro) sobre amarillo, con el hueco del centro
+ * también amarillo y una fila de borde suavizado (mitad negro, mitad amarillo).
+ */
+function ring(): Pixels {
+  return image(80, 80, (x, y) => {
+    const r = Math.hypot(x - 40, y - 40);
+    if (r >= 10 && r <= 30) return [...INK, 255];
+    if (r > 30 && r <= 31) return [...INK.map((c, i) => (c + YELLOW[i]) / 2), 255];
+    return [...YELLOW, 255];
+  });
+}
+
+describe('quitar el fondo de un emblema', () => {
+  it('detecta un fondo liso', () => {
+    const bg = backgroundOf(ring());
+    expect(bg.colors).toHaveLength(1);
+    expect(bg.colors[0].map(Math.round)).toEqual(YELLOW);
+  });
+
+  it('quita el fondo exterior y conserva el hueco salvo que se pida', () => {
+    const src = ring();
+    const bg = backgroundOf(src);
+    const out = removeBackground(src, bg);
+    expect(alphaAt(out, 2, 2)).toBe(0); // fondo
+    expect(alphaAt(out, 40, 20)).toBe(255); // aro
+    expect(alphaAt(out, 40, 40)).toBe(255); // hueco: no toca el borde
+    expect(alphaAt(removeBackground(src, bg, { holes: true }), 40, 40)).toBe(0);
+  });
+
+  it('el borde suavizado queda semitransparente y sin el tinte amarillo', () => {
+    const out = removeBackground(ring(), { colors: [YELLOW], tolerance: 12 });
+    // Un píxel de la fila de mezcla (r ≈ 30,5 desde el centro).
+    const x = 40;
+    const y = 40 - 31;
+    const a = alphaAt(out, x, y);
+    expect(a).toBeGreaterThan(0);
+    expect(a).toBeLessThan(255);
+    const [r, g, b] = rgbAt(out, x, y);
+    // Despejado del amarillo, vuelve a ser casi el negro de la tinta.
+    expect(Math.max(r, g, b)).toBeLessThan(60);
+  });
+
+  it('detecta los cuadritos que simulan transparencia', () => {
+    const src = image(64, 64, (x, y) => {
+      if (x > 20 && x < 44 && y > 20 && y < 44) return [...INK, 255];
+      return ((x >> 3) + (y >> 3)) % 2 ? [255, 255, 255, 255] : [204, 204, 204, 255];
+    });
+    const bg = backgroundOf(src);
+    expect(bg.colors).toHaveLength(2);
+    const out = removeBackground(src, bg);
+    expect(alphaAt(out, 1, 1)).toBe(0);
+    expect(alphaAt(out, 12, 2)).toBe(0);
+    expect(alphaAt(out, 32, 32)).toBe(255);
+  });
+
+  it('no toma por fondo un emblema de color que toca el borde', () => {
+    // Fondo blanco y una franja negra que llega al borde izquierdo (30 % del borde).
+    const src = image(50, 50, (x, y) => (y > 10 && y < 40 && x < 30 ? [...INK, 255] : [255, 255, 255, 255]));
+    const bg = backgroundOf(src);
+    expect(bg.colors).toHaveLength(1);
+    expect(alphaAt(removeBackground(src, bg), 5, 25)).toBe(255);
+  });
+
+  it('no borra una tinta hueso sobre fondo blanco, aunque el fondo tenga ruido', () => {
+    // Fondo blanco con ruido de ±6 (como un JPG) y una franja hueso #EFE9DF en el centro.
+    const src = image(60, 60, (x, y) => {
+      if (x > 15 && x < 45 && y > 15 && y < 45) return [239, 233, 223, 255];
+      const n = ((x * 7 + y * 13) % 13) - 6;
+      return [255 + Math.min(0, n), 255 + Math.min(0, n), 255 + Math.min(0, n), 255];
+    });
+    const bg = backgroundOf(src);
+    const out = removeBackground(src, bg, { holes: true });
+    expect(alphaAt(out, 2, 2)).toBe(0);
+    expect(alphaAt(out, 30, 30)).toBe(255);
+  });
+
+  it('no inventa un fondo en un degradado', () => {
+    expect(detectBackground(image(60, 60, (x, y) => [x * 4, y * 4, 128, 255]))).toBeNull();
+  });
+
+  it('reconoce una imagen que ya es transparente', () => {
+    expect(hasTransparency(image(20, 20, (x) => [0, 0, 0, x < 10 ? 0 : 255]))).toBe(true);
+    expect(hasTransparency(ring())).toBe(false);
+  });
+});

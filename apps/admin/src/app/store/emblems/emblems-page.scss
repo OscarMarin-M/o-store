@@ -197,3 +197,12 @@
   gap: var(--os-space-1);
   padding: var(--os-space-3);
 }
+
+// Quitar o devolver el fondo de un emblema en imagen.
+.cleanup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--os-space-1);
+  padding: var(--os-space-3) var(--os-space-3) 0;
+}

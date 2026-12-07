@@ -7,6 +7,7 @@ import {
   type EmblemRequest,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
+import type { Background, Pixels } from './background-removal';
 
 /** Emblema subido como imagen (PNG, WebP o JPG). */
 export interface EmblemImage {
@@ -17,9 +18,21 @@ export interface EmblemImage {
   height: number;
 }
 
+/** Fondo pintado que se quitó a una imagen subida (ver background-removal.ts). */
+export interface EmblemCleanup {
+  /** La imagen tal como se subió. */
+  original: EmblemImage;
+  background: Background;
+  /** Si también se quitaron los huecos interiores del color del fondo. */
+  holes: boolean;
+  /** false = se usa el original. */
+  applied: boolean;
+}
+
 /** Una propuesta: dibujo SVG (generado o pegado) o imagen subida (`svg` vacío). */
 export interface EmblemItem extends EmblemProposalDto {
   image?: EmblemImage;
+  cleanup?: EmblemCleanup;
 }
 
 /** Una tanda de propuestas y lo que se pidió para obtenerla (null si se añadió a mano). */
@@ -99,9 +112,19 @@ export class EmblemsApi {
     return saved;
   }
 
+  /** Sustituye una propuesta (p. ej. al quitar o devolver el fondo de su imagen). */
+  replace(storeId: string, roundId: number, index: number, item: EmblemItem): void {
+    this.rounds.get(storeId)?.update((list) =>
+      list.map((r) => (r.id === roundId ? { ...r, proposals: r.proposals.map((p, i) => (i === index ? item : p)) } : r)),
+    );
+  }
+
   forget(storeId: string, roundId: number): void {
     const round = this.rounds.get(storeId)?.().find((r) => r.id === roundId);
-    for (const p of round?.proposals ?? []) if (p.image) URL.revokeObjectURL(p.image.url);
+    for (const p of round?.proposals ?? []) {
+      if (p.image) URL.revokeObjectURL(p.image.url);
+      if (p.cleanup && p.cleanup.original !== p.image) URL.revokeObjectURL(p.cleanup.original.url);
+    }
     this.rounds
       .get(storeId)
       ?.update((list) => list.filter((r) => r.id !== roundId));
@@ -191,6 +214,32 @@ export async function loadEmblemImage(file: File): Promise<EmblemImage> {
     throw new Error(`${file.name}: no se pudo abrir la imagen`);
   }
   return { file, url, width: img.naturalWidth, height: img.naturalHeight };
+}
+
+/** Los píxeles de una imagen subida, para analizarla o quitarle el fondo. */
+export async function readPixels(image: EmblemImage): Promise<Pixels> {
+  const bitmap = await createImageBitmap(image.file);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('El navegador no permite leer la imagen');
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return { data, width, height };
+}
+
+/** Convierte píxeles en un PNG listo para usar como emblema. */
+export async function pixelsToEmblem(pixels: Pixels, name: string): Promise<EmblemImage> {
+  const canvas = document.createElement('canvas');
+  canvas.width = pixels.width;
+  canvas.height = pixels.height;
+  canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height), 0, 0);
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear el PNG'))), 'image/png'),
+  );
+  return loadEmblemImage(new File([blob], name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' }));
 }
 
 /** Nombre legible a partir del archivo: «gon-contraluz_v2.png» → «Gon contraluz v2». */
