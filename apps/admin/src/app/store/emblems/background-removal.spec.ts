@@ -118,6 +118,23 @@ describe('quitar el fondo de un emblema', () => {
     expect(isChromaBackground({ colors: [[255, 255, 255], [204, 204, 204]], tolerance: 12 })).toBe(false);
   });
 
+  it('suprime el verde que el fondo croma deja en el contorno, sin tocar los demás colores', () => {
+    // Verde croma; un cuadro azul marino con un marco verde oscuro opaco de 4 px (derrame) y un centro hueso.
+    const NAVY = [22, 42, 70];
+    const src = image(60, 60, (x, y) => {
+      const edge = Math.min(x, y, 59 - x, 59 - y);
+      if (edge < 12) return [0, 255, 0, 255];
+      if (edge < 16) return [3, 53, 30, 255];
+      if (edge < 24) return [...NAVY, 255];
+      return [239, 233, 223, 255];
+    });
+    const out = removeBackground(src, backgroundOf(src), { holes: true });
+    const [r, g, b] = rgbAt(out, 14, 30);
+    expect(g).toBeLessThanOrEqual(Math.max(r, b)); // sin verde de más
+    expect(rgbAt(out, 20, 30)).toEqual(NAVY);
+    expect(rgbAt(out, 30, 30)).toEqual([239, 233, 223]);
+  });
+
   it('no inventa un fondo en un degradado', () => {
     expect(detectBackground(image(60, 60, (x, y) => [x * 4, y * 4, 128, 255]))).toBeNull();
   });
