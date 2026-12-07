@@ -7,3 +7,5 @@ export * from './lib/cart';
 export * from './lib/money';
 export * from './lib/my-orders';
 export * from './lib/design-uploader';
+export * from './lib/seo';
+export * from './lib/store-urls';

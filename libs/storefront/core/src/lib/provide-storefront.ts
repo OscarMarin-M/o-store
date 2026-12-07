@@ -9,9 +9,12 @@ import {
   PLATFORM_ID,
   inject,
   provideAppInitializer,
+  provideEnvironmentInitializer,
   type EnvironmentProviders,
   type Provider,
 } from '@angular/core';
+import { Router, TitleStrategy } from '@angular/router';
+import { Seo, SeoTitleStrategy } from './seo';
 import { STOREFRONT_CONFIG, StoreContext, type StorefrontConfig } from './store-context';
 
 /**
@@ -34,5 +37,8 @@ export function provideStorefront(config: StorefrontConfig): (Provider | Environ
     { provide: STOREFRONT_CONFIG, useValue: config },
     provideHttpClient(withFetch(), withInterceptors([serverApiUrl])),
     provideAppInitializer(() => inject(StoreContext).load()),
+    // Título, descripción y canónica de cada página (buscadores y enlaces compartidos).
+    provideEnvironmentInitializer(() => inject(Seo).watch(inject(Router))),
+    { provide: TitleStrategy, useClass: SeoTitleStrategy },
   ];
 }

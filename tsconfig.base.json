@@ -16,7 +16,8 @@
     "paths": {
       "@o-stores/contracts": ["./libs/shared/contracts/src/index.ts"],
       "@o-stores/contracts/*": ["./libs/shared/contracts/src/*"],
-      "@o-stores/storefront-core": ["./libs/storefront/core/src/index.ts"]
+      "@o-stores/storefront-core": ["./libs/storefront/core/src/index.ts"],
+      "@o-stores/storefront-core/*": ["./libs/storefront/core/src/lib/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]

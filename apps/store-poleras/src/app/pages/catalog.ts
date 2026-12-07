@@ -23,7 +23,7 @@ import {
   type ProductCardDto,
   type StorefrontSort,
 } from '@o-stores/contracts';
-import { CatalogApi, StoreContext } from '@o-stores/storefront-core';
+import { CatalogApi, Seo, StoreContext } from '@o-stores/storefront-core';
 import { SpProductCard } from '../ui/product-card';
 
 const SORTS: { value: StorefrontSort; label: string }[] = [
@@ -158,6 +158,7 @@ export class CatalogPage {
   private readonly context = inject(StoreContext);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly seo = inject(Seo);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** De la ruta /categoria/:slug; vacío en /productos. */
@@ -207,6 +208,22 @@ export class CatalogPage {
   private readonly more = viewChild<ElementRef<HTMLElement>>('more');
 
   constructor() {
+    // Buscadores: la categoría con su foto; una categoría que no existe da 404 y
+    // una búsqueda no se indexa (los filtros no cambian la canónica, que va sin ?).
+    effect(() => {
+      const slug = this.slug();
+      const store = this.context.store();
+      if (!store || (slug && !this.categories.hasValue())) return;
+      const category = this.category();
+      if (slug && !category) return this.seo.notFound();
+      const name = category?.name ?? 'Productos';
+      this.seo.set({
+        title: this.q() ? `Buscar «${this.q()}»` : name,
+        description: category ? `${category.name} en ${store.name}. ${store.tagline ?? ''}` : `Todo el catálogo de ${store.name}. ${store.tagline ?? ''}`,
+        image: this.first.value()?.items.find((p) => p.coverUrl)?.coverUrl ?? null,
+        noindex: !!this.q(),
+      });
+    });
     // Al acercarse al final, carga la siguiente página sola (el botón queda por si acaso).
     if (this.browser && 'IntersectionObserver' in window) {
       const observer = new IntersectionObserver((entries) => {

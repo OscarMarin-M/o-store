@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import type { PublicStoreDto } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
+import { cleanHost, isLocalHost } from './store-urls';
 
 export interface StorefrontConfig {
   /**
@@ -59,8 +60,8 @@ export class StoreContext {
     const raw = this.server
       ? (this.request?.headers.get('x-forwarded-host') ?? this.request?.headers.get('host') ?? '')
       : this.document.location.host;
-    const host = raw.split(',')[0].trim().replace(/:\d+$/, '').toLowerCase();
-    return !host || host === 'localhost' || host === '127.0.0.1' ? this.config.fallbackHost : host;
+    const host = cleanHost(raw);
+    return isLocalHost(host) ? this.config.fallbackHost : host;
   }
 
   /** Colores de la tienda (los elige el dueño en el admin) como variables CSS. */
