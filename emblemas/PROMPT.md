@@ -6,9 +6,11 @@ Pegar en un agente de imágenes (ChatGPT, Gemini…) junto con la imagen de refe
 Convierte la imagen adjunta en un emblema pequeño para el pecho de una polera oscura.
 
 - Mantén el contorno y la forma de la referencia, simplificada: formas planas y limpias.
-- Que evoque, no que copie: una silueta u objeto reconocible, sin cara ni vestuario completo.
+- Que conserve su personalidad: la expresión, la pose y los rasgos que lo hacen
+  reconocible al primer vistazo.
 - Máximo 3 colores planos, sin degradados ni sombras. Principal hueso #EFE9DF;
   acento opcional dorado viejo #C9A45C. Nada negro (se pierde en tela oscura).
+  Contorno, si lo lleva, del mismo hueso o dorado, nunca oscuro.
 - Fondo plano verde croma #00FF00, de un solo tono en toda la imagen, sin sombras
   ni degradados. El verde no puede aparecer dentro del emblema.
 - Imagen cuadrada de 2048×2048 px, emblema centrado con margen, líneas de al menos
