@@ -75,6 +75,21 @@ describe('quitar el fondo de un emblema', () => {
     expect(alphaAt(out, 32, 32)).toBe(255);
   });
 
+  it('quita las mezclas entre cuadritos (reescalados o en JPG) pero no el hueso', () => {
+    // Cuadros de 10 px separados por una línea gris de mezcla, y un cuadro hueso al centro.
+    const src = image(55, 55, (x, y) => {
+      if (x >= 20 && x < 35 && y >= 20 && y < 35) return [239, 233, 223, 255];
+      if (x % 10 === 9 || y % 10 === 9) return [229, 229, 229, 255];
+      return ((x / 10) | 0) % 2 === ((y / 10) | 0) % 2 ? [255, 255, 255, 255] : [204, 204, 204, 255];
+    });
+    const bg = backgroundOf(src);
+    expect(bg.colors).toHaveLength(2);
+    const out = removeBackground(src, bg, { holes: true });
+    expect(alphaAt(out, 9, 3)).toBe(0); // línea de mezcla
+    expect(alphaAt(out, 13, 13)).toBe(0);
+    expect(alphaAt(out, 27, 27)).toBe(255); // hueso
+  });
+
   it('no toma por fondo un emblema de color que toca el borde', () => {
     // Fondo blanco y una franja negra que llega al borde izquierdo (30 % del borde).
     const src = image(50, 50, (x, y) => (y > 10 && y < 40 && x < 30 ? [...INK, 255] : [255, 255, 255, 255]));
