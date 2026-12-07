@@ -39,6 +39,8 @@ const GROW_FACTOR = 2.5;
 const MAX_GROW = 38;
 /** Ancho (px) de la franja de contorno junto al fondo: el antialias de estas imágenes ocupa 2 o 3 px. */
 const EDGE_BAND = 3;
+/** Ancho (px) donde se suprime el derrame de un fondo croma (la IA lo deja hasta 4–5 px dentro). */
+const SPILL_BAND = 6;
 /** Parte del borde de la imagen que deben cubrir los colores de fondo para fiarse. */
 const MIN_BORDER_SHARE = 0.8;
 
@@ -165,7 +167,7 @@ export function removeBackground(source: Pixels, { colors: background, tolerance
   // (antialias). Con el color sólido del dibujo que tienen al lado (F) y el del
   // fondo (B), el píxel C ≈ F·a + B·(1 − a): se despeja la opacidad a y se le
   // devuelve el color F, para que no quede un halo del fondo.
-  const band = edgeBand(isBackground, width, count);
+  const band = edgeBand(isBackground, width, count, EDGE_BAND);
   for (let p = 0; p < count; p++) {
     if (!band[p]) continue;
     const solid = solidNeighbor(p, width, height, band, isBackground, dist);
@@ -186,15 +188,38 @@ export function removeBackground(source: Pixels, { colors: background, tolerance
     for (let c = 0; c < 3; c++) data[i + c] = data[j + c];
     data[i + 3] = Math.round(data[i + 3] * alpha);
   }
+
+  // Derrame del croma: junto a un fondo verde (o rojo, o azul) puro, la IA mezcla
+  // ese color en el contorno. En esa franja, el canal del fondo no puede superar a
+  // los otros dos (como en el vídeo con fondo verde). El emblema no lleva ese color.
+  const channel = dominantChannel(background);
+  if (channel >= 0) {
+    const spill = edgeBand(isBackground, width, count, SPILL_BAND);
+    const [o1, o2] = [0, 1, 2].filter((c) => c !== channel);
+    for (let p = 0; p < count; p++) {
+      if (!spill[p]) continue;
+      const i = p * 4;
+      data[i + channel] = Math.min(data[i + channel], Math.max(data[i + o1], data[i + o2]));
+    }
+  }
   return { data, width, height };
 }
 
+/** Canal (0 R, 1 G, 2 B) de un fondo croma de un solo canal, como el verde #00FF00; -1 si no lo es. */
+function dominantChannel(colors: readonly Rgb[]): number {
+  if (colors.length !== 1) return -1;
+  const c = colors[0];
+  const k = c.indexOf(Math.max(...c));
+  const others = c.filter((_, i) => i !== k);
+  return c[k] - Math.max(...others) > 100 ? k : -1;
+}
+
 /** Píxeles del dibujo a EDGE_BAND pasos o menos del fondo (1 = pegado al fondo). */
-function edgeBand(isBackground: Uint8Array, width: number, count: number): Uint8Array {
+function edgeBand(isBackground: Uint8Array, width: number, count: number, steps: number): Uint8Array {
   const band = new Uint8Array(count);
   let frontier: number[] = [];
   for (let p = 0; p < count; p++) if (isBackground[p]) frontier.push(p);
-  for (let step = 1; step <= EDGE_BAND && frontier.length; step++) {
+  for (let step = 1; step <= steps && frontier.length; step++) {
     const next: number[] = [];
     for (const p of frontier) {
       const x = p % width;
