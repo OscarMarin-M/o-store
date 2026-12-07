@@ -20,6 +20,8 @@ export const storefrontQuerySchema = z.object({
   /** Slug de categoría (incluye sus subcategorías). */
   category: z.string().trim().max(80).optional(),
   sort: z.enum(STOREFRONT_SORTS).default('new'),
+  /** Solo productos en oferta (con «precio antes»). */
+  sale: z.stringbool().optional(),
   /** El nextCursor de la página anterior; vacío = la primera. */
   cursor: z.string().max(300).optional(),
   limit: z.coerce.number().int().min(1).max(60).default(STOREFRONT_PAGE_SIZE),
@@ -41,6 +43,8 @@ export interface ProductCardDto {
   priceFrom: number;
   /** Precio más alto en BOB; igual a priceFrom si no varía. */
   priceTo: number;
+  /** Oferta: «precio antes» en BOB, para tacharlo; null = sin oferta. */
+  compareAtBob: number | null;
   coverUrl: string | null;
   /** Segunda foto, para mostrarla al pasar el cursor. */
   hoverUrl: string | null;
@@ -79,6 +83,8 @@ export interface PublicProductDto {
   /** Precio base en BOB y el original (si era en dólares, para mostrarlo también). */
   priceBob: number;
   price: number;
+  /** Oferta: «precio antes» en BOB, para tacharlo; null = sin oferta. */
+  compareAtBob: number | null;
   currency: Currency;
   optionNames: string[];
   variants: PublicVariantDto[];

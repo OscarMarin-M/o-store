@@ -56,7 +56,15 @@
           @if (placement(); as where) {
             <p class="placement">{{ where }}</p>
           }
-          <p class="price sp-price">{{ price() }}</p>
+          <p class="price sp-price">
+            {{ price() }}
+            @if (offer(); as o) {
+              <s class="was"><span class="visually-hidden">Antes </span>{{ o.was }}</s>
+            }
+          </p>
+          @if (offer(); as o) {
+            <p class="saving">Ahorras {{ o.save }} ({{ o.percent }} %)</p>
+          }
           @if (p.currency === 'USD') {
             <p class="sp-muted small">Precio en bolivianos al tipo de cambio del día.</p>
           }

@@ -109,7 +109,12 @@
                       }
                     </td>
                     <td><os-badge [tone]="statusTones[p.status]">{{ statusLabels[p.status] }}</os-badge></td>
-                    <td class="os-num">{{ money(p.price, p.priceCurrency) }}</td>
+                    <td class="os-num">
+                      {{ money(p.price, p.priceCurrency) }}
+                      @if (p.compareAtPrice !== null) {
+                        <s class="os-muted compare-at" title="Precio antes (oferta)">{{ money(p.compareAtPrice, p.priceCurrency) }}</s>
+                      }
+                    </td>
                     <td class="os-num" data-label="Stock" [class.out]="!p.madeToOrder && p.totalStock === 0">
                       {{ p.madeToOrder ? 'Bajo pedido' : p.totalStock === 0 ? 'Agotado' : p.totalStock }}
                     </td>

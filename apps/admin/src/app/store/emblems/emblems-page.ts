@@ -463,6 +463,7 @@ export class EmblemsPage {
         name: this.productName().trim(),
         description: this.productDescription().trim() || null,
         price,
+        compareAtPrice: null,
         priceCurrency: 'BOB',
         stock: 0,
         // Se estampa al comprar: no lleva stock.

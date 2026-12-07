@@ -67,6 +67,9 @@ const SORTS: { value: StorefrontSort; label: string }[] = [
             </select>
           </label>
         }
+        @if (hasSales()) {
+          <button type="button" class="sale" [attr.aria-pressed]="sale()" (click)="set('oferta', sale() ? '' : 'si')">En oferta</button>
+        }
         <label>
           <span class="visually-hidden">Ordenar</span>
           <select class="sp-input" (change)="set('orden', $any($event.target).value === 'new' ? '' : $any($event.target).value)">
@@ -128,6 +131,23 @@ const SORTS: { value: StorefrontSort; label: string }[] = [
     .filters .search {
       flex: 2 1 240px;
     }
+    /* Filtro de un toque: pastilla que, elegida, toma el color de la tienda (lo elegido). */
+    .sale {
+      min-height: 48px;
+      padding: 0 var(--sp-space-4);
+      border: 1px solid var(--sp-seam);
+      border-radius: 999px;
+      background: var(--sp-ink);
+      color: var(--sp-cotton);
+      transition: border-color 150ms ease;
+    }
+    .sale:hover {
+      border-color: color-mix(in srgb, var(--sp-heather) 50%, var(--sp-seam));
+    }
+    .sale[aria-pressed='true'] {
+      border-color: var(--sf-store-color);
+      background: color-mix(in srgb, var(--sf-store-color) 18%, var(--sp-ink));
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -176,7 +196,12 @@ export class CatalogPage {
     const modules = this.context.store()?.modules ?? [];
     return MODULE_FILTERS.filter((f) => modules.includes(f.module) && f.field.type !== 'boolean');
   });
-  protected readonly filtered = computed(() => !!this.q() || this.filters().some((f) => !!this.param(f.param)));
+  /** Solo en oferta (?oferta=si). */
+  protected readonly sale = computed(() => !!this.params().get('oferta'));
+  /** El filtro «En oferta» solo aparece si hay alguna: nunca lleva a una lista vacía. */
+  private readonly sales = resource({ loader: () => this.catalog.products({ sale: true, limit: 1 }) });
+  protected readonly hasSales = computed(() => this.sale() || !!this.sales.value()?.items.length);
+  protected readonly filtered = computed(() => !!this.q() || this.sale() || this.filters().some((f) => !!this.param(f.param)));
 
   private readonly categories = resource({ loader: () => this.catalog.categories() });
   protected readonly category = computed(() => {
@@ -192,6 +217,7 @@ export class CatalogPage {
     q: this.q() || undefined,
     category: this.slug() || undefined,
     sort: this.sort(),
+    sale: this.sale() || undefined,
     filters: Object.fromEntries(
       this.filters()
         .filter((f) => this.param(f.param))

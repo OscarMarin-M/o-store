@@ -94,6 +94,8 @@ export interface ProductsTable {
   description: string | null;
   /** numeric: pg lo devuelve como texto. */
   price: string | number;
+  /** «Precio antes» de una oferta, en la moneda del precio (migración 0011). */
+  compareAtPrice: string | number | null;
   priceCurrency: Generated<'BOB' | 'USD'>;
   stock: Generated<number>;
   status: Generated<'draft' | 'active' | 'archived'>;

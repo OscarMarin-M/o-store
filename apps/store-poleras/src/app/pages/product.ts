@@ -20,6 +20,7 @@ import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVari
 import { Cart, CatalogApi, MAX_LINE_QUANTITY, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
+import { discountPercent } from '@o-stores/contracts/offers';
 import { GARMENT_FABRICS } from '@o-stores/contracts/garments';
 import { isSizeOption, photoOptionIndex } from '@o-stores/contracts/variants';
 import { SpIcon } from '../ui/icon';
@@ -151,6 +152,16 @@ export class ProductPage {
     const prices = p.variants.map((x) => x.priceBob);
     if (prices.length && Math.min(...prices) !== Math.max(...prices)) return `Desde ${formatBs(Math.min(...prices))}`;
     return formatBs(prices[0] ?? p.priceBob);
+  });
+
+  /** Oferta frente al precio que se ve (el de la variante elegida o el más bajo). */
+  protected readonly offer = computed(() => {
+    const p = this.p();
+    if (!p?.compareAtBob) return null;
+    const v = this.variant();
+    const now = v ? v.priceBob : Math.min(...(p.variants.length ? p.variants.map((x) => x.priceBob) : [p.priceBob]));
+    const percent = discountPercent(now, p.compareAtBob);
+    return percent ? { was: formatBs(p.compareAtBob), save: formatBs(p.compareAtBob - now), percent } : null;
   });
 
   protected readonly available = computed(() => {
