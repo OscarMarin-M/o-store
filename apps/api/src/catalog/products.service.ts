@@ -26,7 +26,7 @@ import { isForeignKeyViolation, isUniqueViolation } from '../common/pg-errors';
 import { AppConfig, STORE_ASSETS_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
 import type { ProductVariantsTable, ProductsTable, TenantDB } from '../database/types';
-import { productCode, productSlug, variantCode } from '@o-stores/contracts';
+import { cleanImageValues, productCode, productSlug, variantCode } from '@o-stores/contracts';
 import {
   checkModules,
   loadModuleData,
@@ -264,6 +264,7 @@ export class ProductsService {
       status: input.status,
       categoryId: input.categoryId,
       images: input.images,
+      imageValues: JSON.stringify(cleanImageValues(input.imageValues, input.images, input.optionNames, input.variants)),
       optionNames: input.optionNames,
     };
   }
@@ -408,6 +409,7 @@ export class ProductsService {
         path,
         url: this.config.publicAssetUrl(path) ?? '',
       })),
+      imageValues: row.imageValues as Record<string, string>,
       optionNames: row.optionNames,
       variants: variants.map((v) => ({
         id: v.id,

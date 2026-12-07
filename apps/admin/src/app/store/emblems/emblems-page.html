@@ -151,7 +151,7 @@
       class="product"
       heading="Crear producto"
       icon="add_shopping_cart"
-      description="Se crea en borrador, bajo pedido, con fotos de la prenda y del primer plano (y el archivo original si subiste una imagen). Luego completas tallas y colores."
+      description="Se crea en borrador, bajo pedido, con una variante por color y talla. Cada color lleva sus fotos (la prenda y el primer plano) y el archivo original va al final."
     >
       <div class="product-body">
         @if (pickedPreview(); as src) {
@@ -166,7 +166,7 @@
           <os-field label="Nombre" hint="Ej.: Anzuelo">
             <input osControl maxlength="160" autocomplete="off" [value]="productName()" (input)="productName.set($any($event.target).value)" />
           </os-field>
-          <os-field label="Precio" prefix="Bs" hint="Ej.: 180" [error]="createError()">
+          <os-field label="Precio" prefix="Bs" hint="El mismo para todos los colores y tallas. Ej.: 180">
             <input osControl inputmode="decimal" autocomplete="off" [value]="productPrice()" (input)="productPrice.set($any($event.target).value)" />
           </os-field>
           <os-field label="Descripción" optional hint="La idea del emblema, tal como la verá el cliente.">
@@ -178,8 +178,45 @@
               (input)="productDescription.set($any($event.target).value)"
             ></textarea>
           </os-field>
+          <fieldset class="os-fieldset">
+            <legend class="os-field-label">Colores de tela</legend>
+            <div class="os-toggles">
+              @for (f of fabrics; track f.name) {
+                <label class="os-toggle">
+                  <input type="checkbox" [checked]="productColors().includes(f.name)" (change)="toggleIn(productColors, f.name, $any($event.target).checked)" />
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                  <span class="os-toggle-swatch" [style.background]="f.fabric" aria-hidden="true"></span>
+                  {{ f.name }}
+                </label>
+              }
+            </div>
+            <p class="os-field-message">Cada color suma dos fotos; en la tienda se ve la del color que elige el cliente.</p>
+          </fieldset>
+          <fieldset class="os-fieldset">
+            <legend class="os-field-label">Tallas</legend>
+            <div class="os-toggles">
+              @for (s of sizes; track s) {
+                <label class="os-toggle">
+                  <input type="checkbox" [checked]="productSizes().includes(s)" (change)="toggleIn(productSizes, s, $any($event.target).checked)" />
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                  {{ s }}
+                </label>
+              }
+            </div>
+          </fieldset>
+          <os-field label="Guía de tallas" optional hint="Las medidas que verá el cliente junto a las tallas.">
+            <select osControl (change)="productGuideId.set($any($event.target).value || null)">
+              <option value="" [selected]="!productGuideId()">Sin guía de tallas</option>
+              @for (g of sizeGuides(); track g.id) {
+                <option [value]="g.id" [selected]="productGuideId() === g.id">{{ g.name }}</option>
+              }
+            </select>
+          </os-field>
         </div>
       </div>
+      @if (createError(); as e) {
+        <os-notice kind="error">{{ e }}</os-notice>
+      }
       <div osFormActions class="os-form-actions">
         <button mat-button type="button" (click)="picked.set(null)">Cancelar</button>
         <button mat-flat-button class="os-primary" type="button" [disabled]="!!creating()" (click)="createProduct()">

@@ -5,11 +5,13 @@ import {
   effect,
   inject,
   signal,
+  type WritableSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import {
   DRAWN_GARMENTS,
+  GARMENT_FABRICS,
   DRAWN_GARMENT_LABELS,
   EMBLEM_APPROACHES,
   EMBLEM_APPROACH_LABELS,
@@ -21,12 +23,14 @@ import {
   type EmblemApproach,
   type EmblemRequest,
   type GarmentOptions,
+  type SizeGuideDto,
 } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
 import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
+import { SizeGuidesApi } from '../size-guides/size-guides-api';
 import {
   EMBLEM_IMAGE_MAX_BYTES,
   EMBLEM_IMAGE_MIN_SIDE,
@@ -42,15 +46,12 @@ import {
   type EmblemRound,
 } from './emblems-api';
 
-/** Telas habituales con la tinta que mejor contrasta. */
-const FABRICS = [
-  { name: 'Negro', fabric: '#1c1c1f', ink: '#f4f1ea' },
-  { name: 'Hueso', fabric: '#efece6', ink: '#1d1d20' },
-  { name: 'Gris jaspeado', fabric: '#9fa1a8', ink: '#1d1d20' },
-  { name: 'Azul noche', fabric: '#1f2944', ink: '#f4f1ea' },
-  { name: 'Crema', fabric: '#e6dccb', ink: '#1d1d20' },
-  { name: 'Oliva', fabric: '#4a4f3a', ink: '#efe9df' },
-] as const;
+/** Telas habituales (compartidas con la tienda, que pinta su muestra de color). */
+const FABRICS = GARMENT_FABRICS;
+
+/** Tallas que se ofrecen al crear el producto; las marcadas por defecto, las habituales. */
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
+const DEFAULT_SIZES = ['S', 'M', 'L', 'XL'];
 
 interface Picked {
   roundId: number;
@@ -73,6 +74,7 @@ interface Picked {
 export class EmblemsPage {
   private readonly api = inject(EmblemsApi);
   private readonly products = inject(ProductsApi);
+  private readonly sizeGuidesApi = inject(SizeGuidesApi);
   private readonly stores = inject(StoresService);
   private readonly router = inject(Router);
 
@@ -112,6 +114,12 @@ export class EmblemsPage {
   protected readonly productName = signal('');
   protected readonly productPrice = signal('');
   protected readonly productDescription = signal('');
+  protected readonly sizes = SIZES;
+  /** Colores de tela (por nombre) y tallas del producto: una variante por combinación. */
+  protected readonly productColors = signal<string[]>([]);
+  protected readonly productSizes = signal<string[]>(DEFAULT_SIZES);
+  protected readonly sizeGuides = signal<SizeGuideDto[]>([]);
+  protected readonly productGuideId = signal<string | null>(null);
   protected readonly creating = signal<string | null>(null);
   protected readonly createError = signal<string | null>(null);
 
@@ -311,8 +319,25 @@ export class EmblemsPage {
     this.productName.set(p.title);
     this.productDescription.set(p.concept);
     this.createError.set(null);
+    // Por defecto, el color de la vista previa (si es uno de la lista).
+    const current = FABRICS.find((f) => f.fabric === this.fabric());
+    this.productColors.set([current?.name ?? FABRICS[0].name]);
+    this.loadSizeGuides();
     // El formulario aparece arriba de las tandas: llevarlo a la vista (en móvil queda lejos).
     setTimeout(() => document.querySelector('.product')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  protected toggleIn(list: WritableSignal<string[]>, value: string, on: boolean): void {
+    list.update((values) => (on ? [...values, value] : values.filter((v) => v !== value)));
+  }
+
+  private loadSizeGuides(): void {
+    const store = this.store();
+    if (!store || this.sizeGuides().length) return;
+    this.sizeGuidesApi.list(store.id).then(
+      (guides) => this.sizeGuides.set(guides),
+      () => undefined, // Sin guías se puede crear igual; se elige luego en el producto.
+    );
   }
 
   protected pickedPreview(): string | null {
@@ -321,31 +346,43 @@ export class EmblemsPage {
     return p.proposal.image ? this.bareGarment() : (this.garmentPreviews().get(this.key(p.roundId, p.index)) ?? null);
   }
 
-  /** Crea el producto en borrador con la foto de la prenda y el primer plano del emblema. */
+  /**
+   * Crea el producto en borrador, bajo pedido, con una variante por color y talla.
+   * Cada color lleva sus fotos (prenda entera y primer plano) ligadas a ese color,
+   * para que la tienda muestre la del color elegido. El archivo original va al final.
+   */
   protected async createProduct(): Promise<void> {
     const store = this.store();
     const picked = this.picked();
     if (!store || !picked) return;
     const price = Number(this.productPrice().replace(',', '.'));
-    if (!this.productName().trim())
-      return this.createError.set('Escribe el nombre del producto');
+    const colors = FABRICS.filter((f) => this.productColors().includes(f.name));
+    const sizes = SIZES.filter((s) => this.productSizes().includes(s));
+    if (!this.productName().trim()) return this.createError.set('Escribe el nombre del producto');
     if (!this.productPrice().trim() || !Number.isFinite(price) || price <= 0) {
       return this.createError.set('Escribe el precio en bolivianos. Ej.: 180');
     }
+    if (!colors.length) return this.createError.set('Elige al menos un color de tela');
+    if (!sizes.length) return this.createError.set('Elige al menos una talla');
     this.createError.set(null);
     try {
       const image = picked.proposal.image;
-      // Un emblema en imagen se pinta encima de la prenda dibujada sin emblema.
-      const o: GarmentOptions = { ...this.options(), emblem: image ? '' : picked.proposal.svg };
       const size = { width: 1080, height: 1350 };
-      const box = emblemBox(o);
-      const shots = ['0 0 800 1000', detailViewBox(o)].map((viewBox) => ({ viewBox, svg: garmentSvg(o, viewBox, size) }));
-      const total = shots.length + (image ? 1 : 0);
+      const total = colors.length * 2 + (image ? 1 : 0);
       const images: string[] = [];
-      for (const [i, shot] of shots.entries()) {
-        this.creating.set(`Subiendo foto ${i + 1} de ${total}…`);
-        const blob = await svgToJpeg(shot.svg, size.width, size.height, image ? { image, box, viewBox: shot.viewBox } : undefined);
-        images.push(await this.upload(store.id, new File([blob], `emblema-${i + 1}.jpg`, { type: 'image/jpeg' })));
+      const imageValues: Record<string, string> = {};
+      for (const color of colors) {
+        // Un emblema en imagen se pinta encima de la prenda dibujada sin emblema.
+        const o: GarmentOptions = { ...this.options(), fabric: color.fabric, ink: color.ink, emblem: image ? '' : picked.proposal.svg };
+        const box = emblemBox(o);
+        for (const viewBox of ['0 0 800 1000', detailViewBox(o)]) {
+          this.creating.set(`Subiendo foto ${images.length + 1} de ${total}…`);
+          const svg = garmentSvg(o, viewBox, size);
+          const blob = await svgToJpeg(svg, size.width, size.height, image ? { image, box, viewBox } : undefined);
+          const path = await this.upload(store.id, new File([blob], `emblema-${images.length + 1}.jpg`, { type: 'image/jpeg' }));
+          images.push(path);
+          imageValues[path] = color.name;
+        }
       }
       // El archivo original del emblema, como última foto: sirve para imprimir.
       if (image) {
@@ -353,6 +390,7 @@ export class EmblemsPage {
         images.push(await this.upload(store.id, image.file));
       }
       this.creating.set('Creando el producto…');
+      const o = this.options();
       const product = await this.products.create(store.id, {
         name: this.productName().trim(),
         description: this.productDescription().trim() || null,
@@ -364,22 +402,16 @@ export class EmblemsPage {
         status: 'draft',
         categoryId: null,
         images,
-        optionNames: [],
-        variants: [],
+        imageValues,
+        optionNames: ['Color', 'Talla'],
+        variants: colors.flatMap((c) => sizes.map((s) => ({ optionValues: [c.name, s], price: null, stock: 0 }))),
         modules: {
-          apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex' },
+          apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex', sizeGuideId: this.productGuideId() },
         },
       });
-      await this.router.navigate([
-        '/tienda',
-        store.id,
-        'productos',
-        product.id,
-      ]);
+      await this.router.navigate(['/tienda', store.id, 'productos', product.id]);
     } catch (e) {
-      this.createError.set(
-        apiMessage(e, 'No se pudo crear el producto. Inténtalo otra vez'),
-      );
+      this.createError.set(apiMessage(e, 'No se pudo crear el producto. Inténtalo otra vez'));
     } finally {
       this.creating.set(null);
     }

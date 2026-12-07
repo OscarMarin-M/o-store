@@ -99,6 +99,8 @@ export interface ProductsTable {
   status: Generated<'draft' | 'active' | 'archived'>;
   categoryId: string | null;
   images: Generated<string[]>;
+  /** jsonb: se escribe como JSON y pg lo devuelve como objeto. */
+  imageValues: Generated<Record<string, string> | string>;
   optionNames: Generated<string[]>;
   madeToOrder: Generated<boolean>;
   attributes: Generated<Record<string, unknown>>;

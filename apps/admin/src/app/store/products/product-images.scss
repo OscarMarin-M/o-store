@@ -70,6 +70,25 @@ progress {
   }
 }
 
+// Color que muestra la foto: compacto, bajo la miniatura.
+.value {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--os-space-1);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  font: inherit;
+  font-size: var(--os-text-sm);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-accent);
+    outline-offset: 1px;
+  }
+}
+
 .cdk-drag-preview img {
   box-shadow: 0 0 0 2px var(--os-color-accent);
 }

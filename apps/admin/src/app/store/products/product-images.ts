@@ -10,6 +10,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
+import { MAX_PRODUCT_IMAGES } from '@o-stores/contracts';
 import { OsNotice } from '../../ui/notice';
 
 export interface ImageItem {
@@ -20,10 +21,18 @@ export interface ImageItem {
   state: 'uploading' | 'done' | 'error';
   progress: number;
   file?: File;
+  /** Valor de la opción de fotos que muestra (p. ej. «Negro»); null = vale para todos. */
+  value?: string | null;
+}
+
+/** La opción que siguen las fotos (la primera que no es talla) y sus valores. */
+export interface PhotoOption {
+  name: string;
+  values: string[];
 }
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_IMAGES = 12;
+const MAX_IMAGES = MAX_PRODUCT_IMAGES;
 const TYPES: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -68,6 +77,21 @@ export type RequestUpload = (extension: string) => Promise<{ path: string; signe
             @if (first) {
               <span class="badge">Portada</span>
             }
+            @if (photoOption(); as option) {
+              @if (img.state === 'done') {
+                <select
+                  class="value"
+                  [attr.aria-label]="option.name + ' que muestra esta foto'"
+                  [title]="option.name + ' que muestra esta foto'"
+                  (change)="setValue(img, $event)"
+                >
+                  <option value="" [selected]="!img.value">Cualquier {{ option.name.toLowerCase() }}</option>
+                  @for (v of option.values; track v) {
+                    <option [value]="v" [selected]="img.value === v">{{ v }}</option>
+                  }
+                </select>
+              }
+            }
             @switch (img.state) {
               @case ('uploading') {
                 <progress [value]="img.progress" max="1" aria-label="Subiendo foto"></progress>
@@ -107,11 +131,18 @@ export type RequestUpload = (extension: string) => Promise<{ path: string; signe
 export class ProductImages implements OnDestroy {
   readonly images = model<ImageItem[]>([]);
   readonly requestUpload = input.required<RequestUpload>();
+  /** Si el producto tiene una opción como Color, cada foto puede decir qué valor muestra. */
+  readonly photoOption = input<PhotoOption | null>(null);
 
   protected readonly max = MAX_IMAGES;
   protected readonly dragging = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly uploads = new Map<string, UploadHandle>();
+
+  protected setValue(img: ImageItem, event: Event): void {
+    const value = (event.target as HTMLSelectElement).value || null;
+    this.images.update((list) => list.map((i) => (i.key === img.key ? { ...i, value } : i)));
+  }
 
   ngOnDestroy(): void {
     for (const handle of this.uploads.values()) handle.abort();

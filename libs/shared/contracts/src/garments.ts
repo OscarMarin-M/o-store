@@ -336,3 +336,17 @@ function luminance(hex: string): number {
   const [r, g, b] = rgb(hex).map((v) => v / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/**
+ * Telas habituales con la tinta que mejor contrasta. El nombre es el valor de la
+ * opción «Color» de los productos creados desde un emblema, y la tienda lo usa
+ * para pintar la muestra de color.
+ */
+export const GARMENT_FABRICS = [
+  { name: 'Negro', fabric: '#1c1c1f', ink: '#f4f1ea' },
+  { name: 'Hueso', fabric: '#efece6', ink: '#1d1d20' },
+  { name: 'Gris jaspeado', fabric: '#9fa1a8', ink: '#1d1d20' },
+  { name: 'Azul noche', fabric: '#1f2944', ink: '#f4f1ea' },
+  { name: 'Crema', fabric: '#e6dccb', ink: '#1d1d20' },
+  { name: 'Oliva', fabric: '#4a4f3a', ink: '#efe9df' },
+] as const;

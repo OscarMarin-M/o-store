@@ -17,7 +17,7 @@
             (pointerleave)="lens.set(null)"
           >
             @if (p.images.length) {
-              <img [src]="p.images[photo()]" [alt]="p.name" [style.view-transition-name]="photo() === 0 ? id(p) : null" fetchpriority="high" />
+              <img [src]="p.images[photoIndex()]" [alt]="p.name" [style.view-transition-name]="photoIndex() === 0 ? id(p) : null" fetchpriority="high" />
               <!-- Lupa: amplía lo que está bajo el cursor (el emblema, sobre todo). -->
               @if (lens(); as l) {
                 <span
@@ -25,7 +25,7 @@
                   aria-hidden="true"
                   [style.left.%]="l.x"
                   [style.top.%]="l.y"
-                  [style.background-image]="'url(' + p.images[photo()] + ')'"
+                  [style.background-image]="'url(' + p.images[photoIndex()] + ')'"
                   [style.background-size]="l.w * lensZoom + 'px ' + l.h * lensZoom + 'px'"
                   [style.background-position]="l.x + '% ' + l.y + '%'"
                 ></span>
@@ -37,11 +37,11 @@
               <div class="no-photo" aria-hidden="true">{{ p.name.charAt(0) }}</div>
             }
           </div>
-          @if (p.images.length > 1) {
+          @if (gallery().length > 1) {
             <div class="thumbs" role="group" aria-label="Fotos">
-              @for (img of p.images; track img; let i = $index) {
-                <button type="button" [attr.aria-pressed]="photo() === i" [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + p.images.length" (click)="photo.set(i)">
-                  <img [src]="img" alt="" loading="lazy" />
+              @for (n of gallery(); track n; let i = $index) {
+                <button type="button" [attr.aria-pressed]="photo() === i" [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + gallery().length" (click)="photo.set(i)">
+                  <img [src]="p.images[n]" alt="" loading="lazy" />
                 </button>
               }
             </div>

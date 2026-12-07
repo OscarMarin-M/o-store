@@ -84,9 +84,9 @@ interface FieldView {
           @case ('multiselect') {
             <fieldset class="os-fieldset" [attr.aria-describedby]="field.hint || errors()[field.key] ? 'mf-' + def.id + '-' + field.key : null">
               <legend class="os-field-label">{{ field.label }}</legend>
-              <div class="toggles">
+              <div class="os-toggles">
                 @for (option of view.options; track option.value) {
-                  <label class="toggle">
+                  <label class="os-toggle">
                     <input type="checkbox" [checked]="has(field, option.value)" (change)="toggle(field, option.value, $any($event.target).checked)" />
                     <mat-icon aria-hidden="true">check</mat-icon>
                     {{ option.label }}
@@ -152,62 +152,6 @@ interface FieldView {
   styles: `
     :host {
       display: block;
-    }
-
-    // Varias opciones a la vez: botones que se marcan, como los filtros de las listas.
-    .toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--os-space-2);
-    }
-
-    .toggle {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: var(--os-space-1);
-      padding: 6px var(--os-space-3);
-      border: 1px solid var(--os-color-line);
-      border-radius: var(--os-radius-field);
-      background: var(--os-color-bg);
-      color: var(--os-color-text-muted);
-      cursor: pointer;
-
-      // La casilla sigue ahí (teclado y lectores) pero la cubre la etiqueta entera.
-      input {
-        position: absolute;
-        inset: 0;
-        margin: 0;
-        opacity: 0;
-        cursor: pointer;
-      }
-
-      .mat-icon.material-symbols-outlined {
-        display: none;
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-      }
-
-      &:hover {
-        color: var(--os-color-text);
-      }
-
-      &:has(input:checked) {
-        border-color: var(--os-color-text);
-        background: var(--os-color-surface-raised);
-        color: var(--os-color-text);
-        font-weight: 600;
-
-        .mat-icon.material-symbols-outlined {
-          display: inline-block;
-        }
-      }
-
-      &:has(input:focus-visible) {
-        outline: 2px solid var(--os-color-focus);
-        outline-offset: 2px;
-      }
     }
 
     .os-fieldset .os-field-message {

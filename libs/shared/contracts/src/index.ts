@@ -260,6 +260,9 @@ export const variantInputSchema = z.strictObject({
 });
 export type VariantInput = z.infer<typeof variantInputSchema>;
 
+/** Fotos por producto: alcanza para 6 colores con 2 fotos cada uno, y algunas más. */
+export const MAX_PRODUCT_IMAGES = 24;
+
 export const productInputSchema = z
   .strictObject({
     name: z.string().trim().min(1, 'Escribe el nombre').max(160),
@@ -275,7 +278,9 @@ export const productInputSchema = z
     status: z.enum(PRODUCT_STATUSES).default('draft'),
     categoryId: z.uuid().nullable().default(null),
     /** Rutas en Storage; la primera es la portada. */
-    images: z.array(z.string().max(300)).max(12).default([]),
+    images: z.array(z.string().max(300)).max(MAX_PRODUCT_IMAGES, `Hasta ${MAX_PRODUCT_IMAGES} fotos`).default([]),
+    /** Color (u otro valor de la opción de fotos) que muestra cada foto: { ruta: "Negro" }. Sin entrada, vale para todos. */
+    imageValues: z.record(z.string().max(300), z.string().trim().min(1).max(40)).default({}),
     optionNames: z.array(z.string().trim().min(1).max(30)).max(3).default([]),
     variants: z.array(variantInputSchema).max(100).default([]),
     /** Datos propios de los módulos de la tienda (ver modules/). */
@@ -367,6 +372,8 @@ export interface ProductDto {
   status: ProductStatus;
   categoryId: string | null;
   images: ProductImageDto[];
+  /** Ver ProductInput.imageValues. */
+  imageValues: Record<string, string>;
   optionNames: string[];
   variants: ProductVariantDto[];
   /** Un objeto por módulo activo de la tienda, con todos sus campos. */
@@ -458,3 +465,4 @@ export * from './emblems';
 export * from './emblem-svg';
 export * from './garments';
 export * from './payments';
+export * from './variants';

@@ -431,3 +431,68 @@ textarea.os-control {
     outline: none;
   }
 }
+
+// Varias opciones a la vez: botones que se marcan, como los filtros de las listas
+// (campos de módulo, colores y tallas al crear un producto desde un emblema).
+// Una muestra de color opcional va en .os-toggle-swatch.
+.os-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.os-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--os-space-1);
+  padding: 6px var(--os-space-3);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+  background: var(--os-color-bg);
+  color: var(--os-color-text-muted);
+  cursor: pointer;
+
+  // La casilla sigue ahí (teclado y lectores) pero la cubre la etiqueta entera.
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .mat-icon.material-symbols-outlined {
+    display: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover {
+    color: var(--os-color-text);
+  }
+
+  &:has(input:checked) {
+    border-color: var(--os-color-text);
+    background: var(--os-color-surface-raised);
+    color: var(--os-color-text);
+    font-weight: 600;
+
+    .mat-icon.material-symbols-outlined {
+      display: inline-block;
+    }
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.os-toggle-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--os-color-line);
+  border-radius: 50%;
+}

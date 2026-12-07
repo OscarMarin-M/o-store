@@ -148,7 +148,7 @@ export class StorefrontService {
       code: p.code,
       name: p.name,
       description: p.description,
-      images: p.images.map((path) => this.config.publicAssetUrl(path) ?? '').filter(Boolean),
+      ...this.publicImages(p.images, p.imageValues as Record<string, string>),
       priceBob: bob(base),
       price: base,
       currency: p.priceCurrency,
@@ -195,6 +195,19 @@ export class StorefrontService {
   }
 
   // ---- Interno ----
+
+  /** URLs públicas de las fotos con el color (valor de la opción de fotos) de cada una. */
+  private publicImages(paths: string[], values: Record<string, string>): Pick<PublicProductDto, 'images' | 'imageValues'> {
+    const images: string[] = [];
+    const imageValues: (string | null)[] = [];
+    for (const path of paths) {
+      const url = this.config.publicAssetUrl(path);
+      if (!url) continue;
+      images.push(url);
+      imageValues.push(values[path] ?? null);
+    }
+    return { images, imageValues };
+  }
 
   private async category(db: Db, id: string): Promise<PublicProductDto['category']> {
     const c = await db.selectFrom('categories').select(['name', 'slug', 'parentId']).where('id', '=', id).executeTakeFirst();
