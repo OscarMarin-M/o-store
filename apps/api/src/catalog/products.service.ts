@@ -211,11 +211,12 @@ export class ProductsService {
         .executeTakeFirst();
       if (!current) throw new NotFoundException('Producto no encontrado');
       const code = input.code ?? current.code;
-      // La dirección no cambia al renombrar: los enlaces ya compartidos siguen sirviendo.
+      // La dirección sigue al nombre; los enlaces viejos llevan el código al final
+      // y la tienda los redirige (StorefrontService.product busca por código).
       await trx
         .withSchema(tenant.schema)
         .updateTable('products')
-        .set({ ...this.productValues(input), code, updatedAt: new Date() })
+        .set({ ...this.productValues(input), code, slug: productSlug(input.name, code), updatedAt: new Date() })
         .where('id', '=', productId)
         .execute();
       await this.syncVariants(trx, tenant.schema, productId, code, input);
@@ -223,6 +224,27 @@ export class ProductsService {
       return productId;
     });
     return this.load(tenant, productId);
+  }
+
+  /**
+   * Pone a cada producto la dirección de su nombre y código actuales (los
+   * guardados antes de que la dirección siguiera al nombre). Devuelve cuántos cambió.
+   */
+  async refreshSlugs(storeId: string): Promise<number> {
+    const tenant = await this.tenants.forStore(storeId);
+    const rows = await tenant.db.selectFrom('products').select(['id', 'name', 'code', 'slug']).execute();
+    const stale = rows.filter((r) => r.slug !== productSlug(r.name, r.code));
+    await tenant.conn.transaction().execute(async (trx) => {
+      for (const r of stale) {
+        await trx
+          .withSchema(tenant.schema)
+          .updateTable('products')
+          .set({ slug: productSlug(r.name, r.code) })
+          .where('id', '=', r.id)
+          .execute();
+      }
+    });
+    return stale.length;
   }
 
   /** Archivar en vez de borrar: los pedidos antiguos siguen sabiendo qué se vendió. */

@@ -162,6 +162,25 @@ describe('catálogo público (Postgres en memoria)', () => {
     await expect(storefront.product(storeId, slug)).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('renombrar cambia la dirección y la vieja sigue llevando al producto', async () => {
+    const products = new ProductsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
+    const input = { name: 'gemini-generated-image-xyz', price: 80, stock: 2, status: 'active' as const };
+    const created = await products.create(storeId, productInputSchema.parse(input));
+    const renamed = await products.update(storeId, created.id, productInputSchema.parse({ ...input, name: 'Gon full power', code: created.code }));
+    expect(renamed.slug).toBe(`gon-full-power-${created.code.toLowerCase()}`);
+
+    expect((await storefront.product(storeId, renamed.slug)).name).toBe('Gon full power');
+    // El enlace viejo da el producto con su dirección nueva (la tienda redirige).
+    expect((await storefront.product(storeId, created.slug)).slug).toBe(renamed.slug);
+    // Un código que solo coincide en parte no vale.
+    await expect(storefront.product(storeId, `otro-${created.code.toLowerCase()}9`)).rejects.toBeInstanceOf(NotFoundException);
+
+    // Productos guardados con la dirección vieja: --refresh-slugs los pone al día.
+    await store.tenant.db.updateTable('products').set({ slug: created.slug }).where('id', '=', created.id).execute();
+    expect(await products.refreshSlugs(storeId)).toBe(1);
+    expect(await products.refreshSlugs(storeId)).toBe(0);
+  });
+
   it('categorías con productos publicados, contando subcategorías', async () => {
     const list = await storefront.categories(storeId);
     expect(list.map((c) => [c.name, c.productCount])).toEqual([

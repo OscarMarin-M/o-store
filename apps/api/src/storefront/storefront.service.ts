@@ -124,12 +124,17 @@ export class StorefrontService {
 
   async product(storeId: string, slug: string): Promise<PublicProductDto> {
     const { db, modules } = await this.tenants.forStore(storeId, { public: true });
-    const p = await db
-      .selectFrom('products')
-      .selectAll()
-      .where('slug', '=', slug)
-      .where('status', '=', 'active')
-      .executeTakeFirst();
+    const p =
+      (await db.selectFrom('products').selectAll().where('slug', '=', slug).where('status', '=', 'active').executeTakeFirst()) ??
+      // Dirección vieja (el producto se renombró): termina en el código, que sigue
+      // siendo el mismo. La tienda ve otro slug en la respuesta y redirige.
+      (await db
+        .selectFrom('products')
+        .selectAll()
+        .where('status', '=', 'active')
+        .where(sql<boolean>`right(${slug}, length(code) + 1) = '-' || lower(code)`)
+        .orderBy(sql`length(code)`, 'desc')
+        .executeTakeFirst());
     if (!p) throw new NotFoundException('Este producto no existe o ya no está a la venta');
 
     const [variants, category, moduleData, rate] = await Promise.all([
