@@ -195,6 +195,14 @@ export class ProductFormPage {
     return formatMoney(convert(amount, this.currency(), other, rate), other);
   });
 
+  /** «12,09 Bs por dólar, oficial del BCB»: de dónde sale la conversión. */
+  protected readonly rateNote = computed(() => {
+    const rate = this.rate();
+    if (!rate) return '';
+    const value = String(rate.rate).replace('.', ',');
+    return `${value} Bs por dólar${rate.source === 'bcb' ? ', oficial del BCB' : ''}`;
+  });
+
   constructor() {
     // La pestaña lleva el nombre del producto.
     effect(() => {

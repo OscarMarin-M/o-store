@@ -116,7 +116,7 @@
             label="Precio"
             span="third"
             [prefix]="currency() === 'BOB' ? 'Bs' : 'US$'"
-            [hint]="equivalent() ? 'Equivale a ' + equivalent() + ' (' + rate()?.rate + ' Bs por dólar).' : 'Ej.: 120 o 15,50'"
+            [hint]="equivalent() ? 'Equivale a ' + equivalent() + ' (' + rateNote() + ').' : 'Ej.: 120 o 15,50'"
             [error]="errors()['price']"
           >
             <input osControl name="price" inputmode="decimal" class="num" autocomplete="off" placeholder="0,00" [ngModel]="price()" (ngModelChange)="price.set($event)" />
