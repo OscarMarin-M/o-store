@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   checkoutInputSchema,
   designUploadSchema,
@@ -13,16 +14,19 @@ import {
 } from '@o-stores/contracts';
 import { Public } from '../auth/decorators';
 import { TenantDbService } from '../catalog/tenant-db.service';
+import { NoRateLimit, RateLimit } from '../common/rate-limit';
 import { ZodBody } from '../common/zod-body.pipe';
 import { loadMethods } from '../delivery/delivery.service';
 import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
 
 /**
- * Compra en la tienda pública. Sin sesión: el cliente puede ser invitado.
- * Pendiente antes de producción: límite de peticiones por IP en checkout.
+ * Compra en la tienda pública. Sin sesión: el cliente puede ser invitado, así que
+ * las rutas que escriben llevan límite de peticiones por IP (common/rate-limit.ts).
+ * Las lecturas no: el SSR de la tienda las pide desde su propia IP.
  */
 @Public()
+@UseGuards(ThrottlerGuard)
 @Controller('public/stores/:storeId')
 export class PublicOrdersController {
   constructor(
@@ -33,6 +37,7 @@ export class PublicOrdersController {
 
   /** URL firmada para subir un diseño antes de comprar (solo tiendas habilitadas). */
   @Post('design-upload')
+  @RateLimit(20, 100)
   async designUpload(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(designUploadSchema)) body: DesignUploadInput,
@@ -43,12 +48,14 @@ export class PublicOrdersController {
 
   /** Formas de entrega activas, con sus zonas y precios. */
   @Get('delivery-methods')
+  @NoRateLimit()
   async deliveryMethods(@Param('storeId', ParseUUIDPipe) storeId: string) {
     const { db } = await this.tenants.forStore(storeId, { public: true });
     return loadMethods(db, undefined, true);
   }
 
   @Post('checkout')
+  @RateLimit(10, 30)
   checkout(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(checkoutInputSchema)) body: CheckoutInput,
@@ -62,6 +69,7 @@ export class PublicOrdersController {
    */
   @Post('orders/lookup')
   @HttpCode(200)
+  @RateLimit(30, 300)
   lookup(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(orderLookupSchema)) body: OrderLookupInput,
@@ -71,6 +79,7 @@ export class PublicOrdersController {
 
   /** El pedido con su enlace privado (el token no es adivinable: 192 bits). */
   @Get('orders/:token')
+  @NoRateLimit()
   order(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('token') token: string) {
     return this.orders.publicOrder(storeId, token.slice(0, 64));
   }
@@ -78,6 +87,7 @@ export class PublicOrdersController {
   /** URL firmada para subir el comprobante de pago del pedido. */
   @Post('orders/:token/proof-upload')
   @HttpCode(200)
+  @RateLimit(10, 40)
   proofUpload(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('token') token: string,
@@ -89,6 +99,7 @@ export class PublicOrdersController {
   /** Guarda el comprobante ya subido; la tienda lo revisa antes de marcar el pago. */
   @Post('orders/:token/proof')
   @HttpCode(200)
+  @RateLimit(10, 40)
   proof(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('token') token: string,

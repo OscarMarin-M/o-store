@@ -26,6 +26,10 @@ app.use('/api', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => 
       if (typeof value === 'string' && !['host', 'connection', 'content-length'].includes(key)) headers.set(key, value);
     }
     headers.set('x-forwarded-host', req.headers.host ?? '');
+    // La API limita peticiones por IP: le pasamos la del cliente sumada a la cadena.
+    const forwarded = req.headers['x-forwarded-for'];
+    const client = req.socket.remoteAddress ?? '';
+    headers.set('x-forwarded-for', forwarded ? `${forwarded}, ${client}` : client);
     const upstream = await fetch(`${apiUrl}${req.originalUrl}`, {
       method: req.method,
       headers,
