@@ -93,7 +93,7 @@ export function detectBackground({ data, width, height }: Pixels): Background | 
     const y = (p - x) / width;
     if (x > 0 && x < width - 1 && y > 0 && y < height - 1) continue;
     const i = p * 4;
-    const d = Math.min(...colors.map((bg) => distance([data[i], data[i + 1], data[i + 2]], bg)));
+    const d = backgroundDistance(data[i], data[i + 1], data[i + 2], colors);
     if (d <= TOLERANCE) noise.push(d);
   }
   noise.sort((a, b) => a - b);
@@ -116,16 +116,13 @@ export function removeBackground(source: Pixels, { colors: background, tolerance
   const nearest = new Uint8Array(count);
   for (let p = 0; p < count; p++) {
     const i = p * 4;
-    let best = Infinity;
-    for (let k = 0; k < background.length; k++) {
-      const bg = background[k];
-      const d = Math.hypot(data[i] - bg[0], data[i + 1] - bg[1], data[i + 2] - bg[2]);
-      if (d < best) {
-        best = d;
-        nearest[p] = k;
-      }
+    dist[p] = backgroundDistance(data[i], data[i + 1], data[i + 2], background);
+    if (background.length > 1) {
+      const [a, b] = background;
+      const da = Math.hypot(data[i] - a[0], data[i + 1] - a[1], data[i + 2] - a[2]);
+      const db = Math.hypot(data[i] - b[0], data[i + 1] - b[1], data[i + 2] - b[2]);
+      nearest[p] = db < da ? 1 : 0;
     }
-    dist[p] = best;
   }
 
   // Fondo: relleno desde las semillas (el borde de la imagen o, con `holes`, todo
@@ -229,6 +226,25 @@ function solidNeighbor(p: number, width: number, height: number, band: Uint8Arra
     }
   }
   return best;
+}
+
+/**
+ * Cuánto se aleja un color del fondo. Con un color, la distancia RGB. Con los
+ * cuadritos (dos grises), la distancia a cualquier gris entre ambos: los bordes
+ * entre cuadro y cuadro, reescalados o en JPG, son mezclas de los dos y también son
+ * fondo. Ahí el color pesa más (×2,5): el hueso #EFE9DF es casi gris, pero cálido,
+ * y no debe confundirse con una mezcla de los cuadritos.
+ */
+function backgroundDistance(r: number, g: number, b: number, colors: readonly Rgb[]): number {
+  const [a] = colors;
+  if (colors.length === 1) return Math.hypot(r - a[0], g - a[1], b - a[2]);
+  const c = colors[1];
+  const seg = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const len = seg[0] ** 2 + seg[1] ** 2 + seg[2] ** 2 || 1;
+  const t = Math.min(1, Math.max(0, ((r - a[0]) * seg[0] + (g - a[1]) * seg[1] + (b - a[2]) * seg[2]) / len));
+  const onLine = Math.hypot(r - (a[0] + t * seg[0]), g - (a[1] + t * seg[1]), b - (a[2] + t * seg[2]));
+  const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+  return Math.max(onLine, chroma * 2.5);
 }
 
 function isLightGray([r, g, b]: Rgb): boolean {
