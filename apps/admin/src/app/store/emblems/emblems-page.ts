@@ -31,6 +31,7 @@ import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
 import { SizeGuidesApi } from '../size-guides/size-guides-api';
+import { detectBackground, hasTransparency, inkLuminance, removeBackground, rgbHex } from './background-removal';
 import {
   EMBLEM_IMAGE_MAX_BYTES,
   EMBLEM_IMAGE_MIN_SIDE,
@@ -38,16 +39,48 @@ import {
   EmblemsApi,
   containBox,
   loadEmblemImage,
+  pixelsToEmblem,
+  readPixels,
   parsePastedSvgs,
   svgToJpeg,
   svgUrl,
   titleFromFile,
+  type EmblemImage,
   type EmblemItem,
   type EmblemRound,
 } from './emblems-api';
 
 /** Telas habituales (compartidas con la tienda, que pinta su muestra de color). */
 const FABRICS = GARMENT_FABRICS;
+
+/**
+ * Analiza una imagen subida: si no tiene transparencia y su fondo es liso (o los
+ * cuadritos de «transparencia»), se lo quita. Avisa también si el emblema es casi
+ * negro, porque en telas oscuras no se vería.
+ */
+async function prepareImage(name: string, original: EmblemImage): Promise<{ item: EmblemItem; note: string | null }> {
+  const title = titleFromFile(name);
+  const pixels = await readPixels(original);
+  const notes: string[] = [];
+  let item: EmblemItem = { title, concept: '', svg: '', image: original };
+  let visible = pixels;
+  if (!hasTransparency(pixels)) {
+    const background = detectBackground(pixels);
+    if (background) {
+      visible = removeBackground(pixels, background);
+      const image = await pixelsToEmblem(visible, name);
+      item = { ...item, image, cleanup: { original, background, holes: false, applied: true } };
+      const what = background.colors.length > 1 ? 'los cuadritos del fondo' : `el fondo ${rgbHex(background.colors[0])}`;
+      notes.push(`${name}: le quitamos ${what}. Revísalo sobre la tela; si quedan restos entre las formas, marca «Quitar también los huecos»`);
+    } else {
+      notes.push(`${name}: no tiene fondo transparente y su fondo no es de un color liso, así que se verá su recuadro sobre la tela. Pide a la IA un fondo transparente o de un solo color`);
+    }
+  }
+  if (inkLuminance(visible) < 50) {
+    notes.push(`${name}: es casi negro; en telas oscuras apenas se verá. Mejor una versión en tinta clara`);
+  }
+  return { item, note: notes.length ? notes.join('. ') : null };
+}
 
 /** Tallas que se ofrecen al crear el producto; las marcadas por defecto, las habituales. */
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
@@ -121,6 +154,8 @@ export class EmblemsPage {
   protected readonly sizeGuides = signal<SizeGuideDto[]>([]);
   protected readonly productGuideId = signal<string | null>(null);
   protected readonly creating = signal<string | null>(null);
+  /** Tarjeta cuyo fondo se está quitando o devolviendo. */
+  protected readonly cleaning = signal<string | null>(null);
   protected readonly createError = signal<string | null>(null);
 
   constructor() {
@@ -250,9 +285,11 @@ export class EmblemsPage {
         continue;
       }
       try {
-        const image = await loadEmblemImage(f);
-        items.push({ title: titleFromFile(f.name), concept: '', svg: '', image });
-        if (f.type === 'image/jpeg') notes.push(`${f.name}: el JPG no tiene fondo transparente; se verá su recuadro sobre la tela. Mejor PNG`);
+        const original = await loadEmblemImage(f);
+        const { item, note } = await prepareImage(f.name, original);
+        items.push(item);
+        if (note) notes.push(note);
+        const image = original;
         if (Math.max(image.width, image.height) < EMBLEM_IMAGE_MIN_SIDE) {
           notes.push(`${f.name}: mide ${image.width}×${image.height} px. Para imprimir a 9 cm conviene al menos ${EMBLEM_IMAGE_MIN_SIDE} px de lado`);
         }
@@ -263,6 +300,31 @@ export class EmblemsPage {
     this.pasteError.set(items.length ? null : 'Ninguno de esos archivos se pudo añadir');
     if (items.length) this.api.addPasted(store.id, items);
     this.pasteNote.set(notes.length ? notes.join('. ') : null);
+  }
+
+  /** Quita o devuelve el fondo de un emblema en imagen, o cambia si se quitan sus huecos. */
+  protected async setCleanup(round: EmblemRound, index: number, changes: { applied?: boolean; holes?: boolean }): Promise<void> {
+    const store = this.store();
+    const item = round.proposals[index];
+    if (!store || !item.cleanup) return;
+    const cleanup = { ...item.cleanup, ...changes };
+    const key = this.key(round.id, index);
+    this.cleaning.set(key);
+    try {
+      const image = cleanup.applied
+        ? await pixelsToEmblem(removeBackground(await readPixels(cleanup.original), cleanup.background, { holes: cleanup.holes }), cleanup.original.file.name)
+        : cleanup.original;
+      if (item.image && item.image !== cleanup.original) URL.revokeObjectURL(item.image.url);
+      const next: EmblemItem = { ...item, image, cleanup };
+      this.api.replace(store.id, round.id, index, next);
+      // Si ya estaba elegido para crear el producto, que use la versión nueva.
+      const picked = this.picked();
+      if (picked?.roundId === round.id && picked.index === index) this.picked.set({ ...picked, proposal: next });
+    } catch {
+      this.pasteNote.set(`${item.title}: no se pudo cambiar el fondo`);
+    } finally {
+      this.cleaning.set(null);
+    }
   }
 
   private addSvgText(text: string, emptyMessage: string): boolean {

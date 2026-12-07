@@ -62,7 +62,7 @@
         <os-form-section
           heading="Añadir emblemas"
           icon="upload_file"
-          description="PNG con fondo transparente (lo mejor para imprimir a color), WebP, JPG o SVG. Para imprimir a 9 cm, al menos 1100 px de lado."
+          description="PNG con fondo transparente, WebP, JPG o SVG. Si la imagen trae un fondo liso pintado (blanco, de color o cuadritos), se lo quitamos. Para imprimir a 9 cm, al menos 1100 px de lado."
         >
           <div class="files">
             <input #files type="file" accept=".svg,image/svg+xml,.png,image/png,.webp,image/webp,.jpg,.jpeg,image/jpeg" multiple hidden (change)="addFiles(files)" />
@@ -258,7 +258,9 @@
                 @if (p.concept) {
                   <p class="os-muted">{{ p.concept }}</p>
                 } @else if (p.image; as img) {
-                  <p class="os-muted">{{ img.width }}×{{ img.height }} px · {{ img.file.type === 'image/png' ? 'PNG' : img.file.type === 'image/webp' ? 'WebP' : 'JPG' }}</p>
+                  <p class="os-muted">
+                    {{ img.width }}×{{ img.height }} px · {{ img.file.type === 'image/png' ? 'PNG' : img.file.type === 'image/webp' ? 'WebP' : 'JPG' }}{{ p.cleanup?.applied ? ', sin fondo' : '' }}
+                  </p>
                 }
               </div>
             </div>
@@ -273,6 +275,21 @@
                 </div>
               </form>
             } @else {
+              @if (p.cleanup; as c) {
+                <div class="cleanup" [attr.aria-busy]="cleaning() === k">
+                  @if (c.applied) {
+                    <label class="os-check">
+                      <input type="checkbox" [checked]="c.holes" [disabled]="cleaning() === k" (change)="setCleanup(round, i, { holes: $any($event.target).checked })" />
+                      <strong>Quitar también los huecos</strong>
+                      <small>Lo del color del fondo encerrado entre las formas.</small>
+                    </label>
+                  }
+                  <button mat-button type="button" [disabled]="cleaning() === k" (click)="setCleanup(round, i, { applied: !c.applied })">
+                    <mat-icon>{{ c.applied ? 'undo' : 'auto_fix_high' }}</mat-icon>
+                    {{ cleaning() === k ? 'Procesando…' : c.applied ? 'Usar el original' : 'Quitar el fondo' }}
+                  </button>
+                </div>
+              }
               <div class="card-actions">
                 @if (generator() && !p.image) {
                   <button mat-button type="button" [disabled]="!!working()" (click)="startAdjust(round.id, i)"><mat-icon>tune</mat-icon>Ajustar</button>
