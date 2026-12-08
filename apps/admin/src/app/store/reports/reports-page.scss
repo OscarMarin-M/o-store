@@ -1,0 +1,152 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--os-space-3);
+  margin-bottom: var(--os-space-3);
+}
+
+.custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--os-space-3);
+
+  os-field {
+    width: 170px;
+  }
+
+  button {
+    margin-top: 26px;
+  }
+}
+
+.range {
+  margin: 0 0 var(--os-space-3);
+}
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-4);
+  transition: opacity 120ms;
+
+  &.busy {
+    opacity: 0.6;
+  }
+
+  .os-figures {
+    margin: 0;
+  }
+}
+
+.as-table {
+  margin-top: var(--os-space-3);
+
+  summary {
+    width: fit-content;
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--os-color-text);
+    }
+  }
+
+  .os-table-wrap {
+    max-height: 320px;
+    margin-top: var(--os-space-2);
+    overflow-y: auto;
+  }
+}
+
+// Desgloses de dos en dos; los productos ocupan la fila entera.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--os-space-4);
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.product {
+  display: block;
+}
+
+.code {
+  color: var(--os-color-text-muted);
+  font-family: var(--os-font-mono);
+  font-size: var(--os-text-sm);
+}
+
+.bar-col {
+  width: 22%;
+  min-width: 80px;
+}
+
+// Desglose: nombre e importe; debajo, su parte de los ingresos y los pedidos.
+.breakdown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--os-space-1) var(--os-space-3);
+    align-items: center;
+    padding: var(--os-space-3) var(--os-space-4);
+
+    & + li {
+      border-top: 1px solid var(--os-color-line);
+    }
+  }
+
+  .amount {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .os-share {
+    grid-column: 1 / -1;
+  }
+
+  .detail {
+    grid-column: 1 / -1;
+    font-size: var(--os-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: var(--os-space-2) var(--os-space-4) var(--os-space-3);
+  border-top: 1px solid var(--os-color-line);
+  font-size: var(--os-text-sm);
+}
+
+.customers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-2);
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .os-muted {
+    font-size: var(--os-text-sm);
+  }
+}

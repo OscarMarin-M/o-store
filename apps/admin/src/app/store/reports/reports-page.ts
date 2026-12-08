@@ -1,0 +1,229 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute, Router } from '@angular/router';
+import {
+  MAX_REPORT_DAYS,
+  daysInRange,
+  type SalesBreakdownDto,
+  type SalesReportDto,
+  type SalesTotalsDto,
+} from '@o-stores/contracts';
+import { apiMessage } from '../../core/api-error';
+import { formatMoney } from '../../core/money';
+import { StoresService } from '../../core/stores.service';
+import { ToastService } from '../../core/toast.service';
+import { OS_UI } from '../../ui/ui';
+import { OsBarChart, type BarPoint } from './bar-chart';
+import {
+  DEFAULT_PERIOD,
+  PERIODS,
+  axisLabel,
+  formatRange,
+  isIsoDay,
+  isPeriodKey,
+  periodName,
+  periodRange,
+  todayInLaPaz,
+  type PeriodKey,
+} from './report-dates';
+import { axisMoney, changeText, share, type ChangeText } from './report-format';
+import { CHANNEL_LABELS, ReportsApi, paymentLabel } from './reports-api';
+
+interface Figure {
+  label: string;
+  value: string;
+  change: ChangeText | null;
+}
+
+interface Breakdown {
+  heading: string;
+  icon: string;
+  note?: string;
+  rows: { label: string; orders: number; revenue: number; share: number }[];
+}
+
+const units = new Intl.NumberFormat('es-BO');
+
+/**
+ * Reportes de ventas (solo el dueño): ingresos, pedidos y desgloses de un
+ * periodo comparado con el anterior. Periodo en la URL (`periodo`, `desde`, `hasta`).
+ */
+@Component({
+  selector: 'os-reports-page',
+  imports: [FormsModule, MatButtonModule, OS_UI, OsBarChart],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './reports-page.html',
+  styleUrl: './reports-page.scss',
+})
+export class ReportsPage {
+  private readonly api = inject(ReportsApi);
+  private readonly stores = inject(StoresService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+
+  protected readonly periods = PERIODS;
+  protected readonly money = (n: number) => formatMoney(n, 'BOB');
+  protected readonly axisMoney = axisMoney;
+  protected readonly units = (n: number) => units.format(n);
+  protected readonly range = formatRange;
+  protected readonly periodName = periodName;
+  protected readonly pct = (n: number) => Math.round(n);
+
+  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly store = computed(() => this.stores.active());
+
+  protected readonly period = computed<PeriodKey>(() => {
+    const p = this.params().get('periodo');
+    return isPeriodKey(p) ? p : DEFAULT_PERIOD;
+  });
+
+  /** Fechas pedidas; un rango propio inválido vuelve al periodo por defecto. */
+  protected readonly dates = computed(() => {
+    const today = todayInLaPaz();
+    if (this.period() === 'rango') {
+      const from = this.params().get('desde');
+      const to = this.params().get('hasta');
+      if (isIsoDay(from) && isIsoDay(to) && from <= to && daysInRange(from, to) <= MAX_REPORT_DAYS) return { from, to };
+      return periodRange(DEFAULT_PERIOD as Exclude<PeriodKey, 'rango'>, today);
+    }
+    return periodRange(this.period() as Exclude<PeriodKey, 'rango'>, today);
+  });
+
+  // Formulario de «Otras fechas»: se aplica con el botón, no al escribir.
+  protected readonly draftFrom = signal('');
+  protected readonly draftTo = signal('');
+  protected readonly draftError = computed(() => {
+    const from = this.draftFrom();
+    const to = this.draftTo();
+    if (!isIsoDay(from) || !isIsoDay(to)) return 'Elige las dos fechas';
+    if (from > to) return 'La fecha final no puede ser antes de la inicial';
+    if (daysInRange(from, to) > MAX_REPORT_DAYS) return 'Elige un periodo de dos años como mucho';
+    return null;
+  });
+
+  protected readonly report = signal<SalesReportDto | null>(null);
+  protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  protected readonly errorText = signal('');
+  protected readonly downloading = signal(false);
+
+  protected readonly figures = computed<Figure[]>(() => {
+    const r = this.report();
+    if (!r) return [];
+    const against = 'el periodo anterior';
+    const fig = (label: string, key: keyof SalesTotalsDto, format: (n: number) => string): Figure => ({
+      label,
+      value: format(r.totals[key]),
+      change: changeText(r.totals[key], r.previous[key], against),
+    });
+    return [
+      fig('Ingresos', 'revenue', this.money),
+      fig('Pedidos pagados', 'orders', this.units),
+      fig('Ticket medio', 'averageOrder', this.money),
+      fig('Unidades vendidas', 'units', this.units),
+    ];
+  });
+
+  protected readonly bars = computed<BarPoint[]>(() => {
+    const r = this.report();
+    if (!r) return [];
+    return r.series.map((p, i) => ({
+      label: axisLabel(p.period, r.granularity, i === 0),
+      name: periodName(p.period, r.granularity),
+      value: p.revenue,
+      detail: `${p.orders} ${p.orders === 1 ? 'pedido' : 'pedidos'}`,
+    }));
+  });
+
+  protected readonly topMax = computed(() => Math.max(0, ...(this.report()?.topProducts ?? []).map((p) => p.revenue)));
+
+  protected readonly breakdowns = computed<Breakdown[]>(() => {
+    const r = this.report();
+    if (!r) return [];
+    const total = r.totals.revenue;
+    const rows = <K extends string | null>(items: SalesBreakdownDto<K>[], label: (key: K) => string) =>
+      items.map((i) => ({ label: label(i.key), orders: i.orders, revenue: i.revenue, share: share(i.revenue, total) }));
+    const list: Breakdown[] = [
+      { heading: 'Por canal', icon: 'storefront', rows: rows(r.byChannel, (k) => CHANNEL_LABELS[k]) },
+      { heading: 'Por forma de entrega', icon: 'local_shipping', rows: rows(r.byDelivery, (k) => k) },
+      { heading: 'Por forma de pago', icon: 'account_balance_wallet', rows: rows(r.byPayment, paymentLabel) },
+    ];
+    if (r.byCity.length)
+      list.push({
+        heading: 'Ciudades de envío',
+        icon: 'location_on',
+        note: 'Solo pedidos con envío; las 8 con más ingresos.',
+        rows: rows(r.byCity, (k) => k),
+      });
+    return list;
+  });
+
+  protected readonly customerShare = computed(() => {
+    const c = this.report()?.customers;
+    return c ? share(c.new, c.new + c.returning) : 0;
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.store()?.id;
+      const { from, to } = this.dates();
+      if (id) untracked(() => void this.load(id, from, to));
+    });
+    // El formulario de fechas arranca con el periodo que se está viendo.
+    effect(() => {
+      const { from, to } = this.dates();
+      untracked(() => {
+        this.draftFrom.set(from);
+        this.draftTo.set(to);
+      });
+    });
+  }
+
+  protected async load(storeId: string, from: string, to: string): Promise<void> {
+    this.state.set('loading');
+    try {
+      const report = await this.api.sales(storeId, from, to);
+      const current = this.dates();
+      if (this.store()?.id !== storeId || current.from !== from || current.to !== to) return;
+      this.report.set(report);
+      this.state.set('ready');
+    } catch (error) {
+      this.errorText.set(apiMessage(error, 'No se pudo cargar el reporte. Elige otro periodo o recarga la página'));
+      this.state.set('error');
+    }
+  }
+
+  protected setPeriod(key: PeriodKey): void {
+    if (key === 'rango') {
+      const { from, to } = this.dates();
+      void this.navigate({ periodo: 'rango', desde: from, hasta: to });
+      return;
+    }
+    void this.navigate({ periodo: key === DEFAULT_PERIOD ? null : key, desde: null, hasta: null });
+  }
+
+  protected applyRange(): void {
+    if (this.draftError()) return;
+    void this.navigate({ periodo: 'rango', desde: this.draftFrom(), hasta: this.draftTo() });
+  }
+
+  private navigate(queryParams: Record<string, string | null>) {
+    return this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  protected async download(): Promise<void> {
+    const store = this.store();
+    if (!store) return;
+    const { from, to } = this.dates();
+    this.downloading.set(true);
+    try {
+      await this.api.downloadSalesCsv(store.id, from, to, `ventas-${store.slug}-${from}-a-${to}.csv`);
+    } catch (error) {
+      this.toast.error(apiMessage(error, 'No se pudo descargar el CSV. Vuelve a intentarlo'));
+    } finally {
+      this.downloading.set(false);
+    }
+  }
+}

@@ -29,3 +29,9 @@ export const IsSuperAdmin = createParamDecorator(
     context.switchToHttp().getRequest<AuthedRequest>().access?.isSuperAdmin ??
     false,
 );
+
+/** Permisos cargados por RolesGuard. Solo disponible en rutas con @Roles. */
+export const CurrentAccess = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) =>
+    context.switchToHttp().getRequest<AuthedRequest>().access,
+);

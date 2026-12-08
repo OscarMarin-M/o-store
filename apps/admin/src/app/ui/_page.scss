@@ -79,3 +79,60 @@
     font-weight: 600;
   }
 }
+
+// Cifras de resumen (ficha de cliente, Inicio, Reportes): el número manda y la
+// etiqueta lo nombra; debajo, opcional, la comparación con el periodo anterior.
+.os-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--os-space-3);
+  margin: 0 0 var(--os-space-4);
+}
+
+.os-figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--os-space-3) var(--os-space-4);
+
+  .os-figure-value {
+    font-size: var(--os-text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .os-figure-change {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    margin-top: var(--os-space-1);
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    font-variant-numeric: tabular-nums;
+
+    .mat-icon.material-symbols-outlined {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      font-size: 16px;
+    }
+  }
+}
+
+// Proporción de una fila respecto al total, en una celda de tabla.
+.os-share {
+  display: block;
+  width: 100%;
+  min-width: 48px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--os-color-line) 60%, transparent);
+
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--os-color-text-muted);
+  }
+}

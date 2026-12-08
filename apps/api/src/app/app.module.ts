@@ -5,6 +5,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { DatabaseModule } from '../database/database.module';
 import { MembershipsModule } from '../memberships/memberships.module';
 import { OrdersModule } from '../orders/orders.module';
+import { ReportsModule } from '../reports/reports.module';
 import { StorefrontModule } from '../storefront/storefront.module';
 import { StoreModulesModule } from '../store-modules/store-modules.module';
 import { StoresModule } from '../stores/stores.module';
@@ -14,7 +15,7 @@ import { AppController } from './app.controller';
 @Module({
   imports: [
     ThrottlerModule.forRoot(RATE_LIMIT_OPTIONS),
-    DatabaseModule, AuthModule, StoresModule, MembershipsModule, CatalogModule, StoreModulesModule, OrdersModule, StorefrontModule],
+    DatabaseModule, AuthModule, StoresModule, MembershipsModule, CatalogModule, StoreModulesModule, OrdersModule, ReportsModule, StorefrontModule],
   controllers: [AppController],
 })
 export class AppModule {}

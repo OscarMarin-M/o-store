@@ -1,0 +1,136 @@
+import { z } from 'zod';
+import type { OrderStatus, PaymentMethod } from './orders';
+
+export type OrderChannel = 'admin' | 'online';
+
+/*
+ * Inicio y Reportes. Una venta es un pedido pagado (pagado, en preparación,
+ * listo, enviado o entregado; nunca cancelado) y cuenta el día de su pago, en
+ * hora de La Paz. Los importes son en BOB, como los pedidos.
+ */
+
+/** Rango máximo de un reporte, en días. */
+export const MAX_REPORT_DAYS = 731;
+/** Desde cuántos días el gráfico agrupa por mes en vez de por día. */
+export const MONTHLY_FROM_DAYS = 93;
+/** Unidades o menos para avisar de stock bajo. */
+export const LOW_STOCK = 3;
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD');
+
+/** Días entre dos fechas AAAA-MM-DD, contando ambas. */
+export function daysInRange(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+}
+
+export const salesReportQuerySchema = z
+  .object({ from: isoDay, to: isoDay })
+  .refine((q) => q.from <= q.to, { path: ['to'], message: 'El final no puede ser antes del inicio' })
+  .refine((q) => daysInRange(q.from, q.to) <= MAX_REPORT_DAYS, {
+    path: ['from'],
+    message: 'Elige un periodo de dos años como mucho',
+  });
+export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
+
+export interface SalesTotalsDto {
+  /** Suma de los totales (con envío y descuento). */
+  revenue: number;
+  orders: number;
+  units: number;
+  /** revenue / orders; 0 sin pedidos. */
+  averageOrder: number;
+}
+
+export interface SalesPointDto {
+  /** Primer día del tramo: AAAA-MM-DD (día o mes). */
+  period: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface SalesBreakdownDto<K extends string | null = string | null> {
+  key: K;
+  orders: number;
+  revenue: number;
+}
+
+export interface TopProductDto {
+  /** null si el producto ya no existe; se agrupa por código. */
+  productId: string | null;
+  code: string;
+  name: string;
+  units: number;
+  /** Suma de las líneas (sin envío ni descuento del pedido). */
+  revenue: number;
+}
+
+export interface SalesReportDto {
+  from: string;
+  to: string;
+  /** Mismo número de días justo antes. */
+  previousFrom: string;
+  previousTo: string;
+  totals: SalesTotalsDto;
+  previous: SalesTotalsDto;
+  granularity: 'day' | 'month';
+  /** Todos los tramos del periodo, también los que no tienen ventas. */
+  series: SalesPointDto[];
+  topProducts: TopProductDto[];
+  byChannel: SalesBreakdownDto<OrderChannel>[];
+  /** Por forma de entrega (su nombre al vender; si no lo tiene, recojo o envío). */
+  byDelivery: SalesBreakdownDto<string>[];
+  /** Ciudades de destino de los envíos (las 8 con más ingresos). */
+  byCity: SalesBreakdownDto<string>[];
+  byPayment: SalesBreakdownDto<PaymentMethod | null>[];
+  /** Clientes con su primera compra en el periodo, y los que ya habían comprado antes. */
+  customers: { new: number; returning: number };
+}
+
+// ---- Inicio ----
+
+export interface LowStockItemDto {
+  productId: string;
+  name: string;
+  /** «M / Negro»; null si el producto no tiene variantes. */
+  variantLabel: string | null;
+  stock: number;
+}
+
+export interface RecentOrderDto {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  customerName: string;
+  total: number;
+  proofToReview: boolean;
+  createdAt: string;
+}
+
+export interface HomeSalesDto {
+  today: SalesTotalsDto;
+  /** Últimos 7 días contando hoy, y los 7 anteriores. */
+  week: SalesTotalsDto;
+  previousWeek: SalesTotalsDto;
+  /** Ingresos de cada uno de los últimos 7 días, de más antiguo a hoy. */
+  days: SalesPointDto[];
+}
+
+export interface StoreHomeDto {
+  attention: {
+    /** Esperan el pago y ya tienen comprobante. */
+    toReview: number;
+    /** Pagados o en preparación. */
+    toPrepare: number;
+    /** Listos para recoger o enviados, sin entregar. */
+    toDeliver: number;
+    /** Online, sin pagar ni comprobante, que se cancelan solos en las próximas 6 horas. */
+    expiringSoon: number;
+  };
+  lowStock: LowStockItemDto[];
+  lowStockTotal: number;
+  recentOrders: RecentOrderDto[];
+  /** Lo que le falta a la tienda para vender (el admin lo muestra al dueño). */
+  setup: { hasPublishedProducts: boolean; hasDeliveryMethods: boolean; hasPaymentQr: boolean };
+  /** Solo para el dueño (y el super_admin); null para el personal. */
+  sales: HomeSalesDto | null;
+}

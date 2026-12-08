@@ -1,0 +1,154 @@
+@if (store(); as s) {
+  <header class="os-page-header">
+    <div>
+      <h1>Inicio</h1>
+      <p class="os-muted lead">Lo que espera tu atención hoy en {{ s.name }}.</p>
+    </div>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      @if (!home()) {
+        <p class="os-muted">Cargando…</p>
+      }
+    }
+    @case ('error') {
+      <os-notice kind="error">
+        No se pudo cargar el inicio. Revisa tu conexión y
+        <button type="button" class="link" (click)="load(s.id)">vuelve a intentarlo</button>.
+      </os-notice>
+    }
+  }
+
+  @if (home(); as h) {
+    @if (setup().length) {
+      <os-notice kind="warning" class="setup">
+        <strong>Para empezar a vender te falta:</strong>
+        <ul>
+          @for (item of setup(); track item.text) {
+            <li><a [routerLink]="['/tienda', s.id].concat(item.link)">{{ item.text }}</a></li>
+          }
+        </ul>
+      </os-notice>
+    }
+
+    <div class="layout">
+      <div class="col">
+      <os-card class="tasks" heading="Por atender" icon="notifications" [flush]="true">
+        @if (tasks().length) {
+          <ul class="task-list">
+            @for (t of tasks(); track t.text) {
+              <li>
+                <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
+                <span>{{ t.text }}</span>
+                <a mat-button [routerLink]="['/tienda', s.id, 'pedidos']" [queryParams]="{ vista: t.view }">{{ t.action }}</a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="calm"><mat-icon aria-hidden="true">check_circle</mat-icon>Todo al día: ningún pedido espera algo de ti.</p>
+        }
+      </os-card>
+
+      <os-card class="recent" heading="Últimos pedidos" icon="receipt_long" [flush]="true">
+        <a mat-button osCardAction [routerLink]="['/tienda', s.id, 'pedidos']">Ver todos</a>
+        @if (h.recentOrders.length) {
+          <div class="os-table-wrap">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th>Pedido</th>
+                  <th>Cliente</th>
+                  <th>Estado</th>
+                  <th class="os-num">Total</th>
+                  <th class="os-num">Registrado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of h.recentOrders; track o.id) {
+                  <tr>
+                    <td class="os-cell-main">
+                      <a class="number" [routerLink]="['/tienda', s.id, 'pedidos', o.id]">{{ orderNumber(o.number) }}</a>
+                    </td>
+                    <td data-label="Cliente">{{ o.customerName }}</td>
+                    <td data-label="Estado">
+                      @if (o.proofToReview) {
+                        <os-badge tone="warning">Comprobante</os-badge>
+                      } @else {
+                        <os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge>
+                      }
+                    </td>
+                    <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
+                    <td class="os-num os-muted" data-label="Registrado">{{ when(o.createdAt) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <os-empty icon="receipt_long" heading="Aún no hay pedidos">
+            Los pedidos de la tienda online y los que registres aquí aparecerán en esta lista.
+          </os-empty>
+        }
+      </os-card>
+      </div>
+      <div class="col">
+      @if (h.sales; as sales) {
+        <os-card class="sales" heading="Ventas" icon="payments">
+          <a mat-button osCardAction [routerLink]="['/tienda', s.id, 'reportes']">Ver reportes</a>
+          <div class="os-figures sales-figures">
+            <div class="os-figure">
+              <span class="os-muted">Hoy</span>
+              <span class="os-figure-value">{{ money(sales.today.revenue) }}</span>
+              <span class="os-muted small">{{ plural(sales.today.orders, 'pedido pagado', 'pedidos pagados') }}</span>
+            </div>
+            <div class="os-figure">
+              <span class="os-muted">Últimos 7 días</span>
+              <span class="os-figure-value">{{ money(sales.week.revenue) }}</span>
+              @if (weekChange(); as c) {
+                <span class="os-figure-change"><mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>{{ c.text }}</span>
+              } @else {
+                <span class="os-muted small">{{ plural(sales.week.orders, 'pedido pagado', 'pedidos pagados') }}</span>
+              }
+            </div>
+          </div>
+          <os-bar-chart
+            [points]="weekBars()"
+            [format]="money"
+            [compact]="true"
+            label="Ingresos de cada uno de los últimos 7 días"
+          />
+        </os-card>
+      }
+
+
+      <os-card class="stock" heading="Stock bajo" icon="inventory" [flush]="true">
+        @if (h.lowStock.length) {
+          <ul class="stock-list">
+            @for (item of h.lowStock; track item.productId + (item.variantLabel ?? '')) {
+              <li>
+                <a [routerLink]="['/tienda', s.id, 'productos', item.productId]">
+                  {{ item.name }}
+                  @if (item.variantLabel) {
+                    <span class="os-muted">{{ item.variantLabel }}</span>
+                  }
+                </a>
+                @if (item.stock === 0) {
+                  <os-badge tone="danger">Agotado</os-badge>
+                } @else {
+                  <span class="left">{{ item.stock === 1 ? 'Queda 1' : 'Quedan ' + item.stock }}</span>
+                }
+              </li>
+            }
+          </ul>
+          @if (h.lowStockTotal > h.lowStock.length) {
+            <p class="os-muted more">Y {{ h.lowStockTotal - h.lowStock.length }} más con 3 unidades o menos.</p>
+          }
+        } @else {
+          <p class="calm"><mat-icon aria-hidden="true">check_circle</mat-icon>Ningún producto publicado tiene 3 unidades o menos.</p>
+        }
+      </os-card>
+      </div>
+    </div>
+  }
+}
