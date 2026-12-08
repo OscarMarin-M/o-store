@@ -15,7 +15,7 @@ export interface StoreSection {
   feature?: StoreFeature;
 }
 
-export const STORE_SECTION_GROUPS = ['Catálogo', 'Ventas', 'Tienda'] as const;
+export const STORE_SECTION_GROUPS = ['Resumen', 'Catálogo', 'Ventas', 'Tienda'] as const;
 export type StoreSectionGroup = (typeof STORE_SECTION_GROUPS)[number];
 
 const everyone: Role[] = ['store_owner', 'store_staff'];
@@ -23,8 +23,10 @@ const ownerOnly: Role[] = ['store_owner'];
 /** Solo la plataforma (el super_admin pasa siempre; ningún rol de tienda). */
 const platformOnly: Role[] = [];
 
-/** Menú y rutas de una tienda salen de esta lista. */
+/** Menú y rutas de una tienda salen de esta lista. La primera es la que se abre al entrar. */
 export const STORE_SECTIONS: StoreSection[] = [
+  { path: 'inicio', label: 'Inicio', icon: 'home', roles: everyone, group: 'Resumen' },
+  { path: 'reportes', label: 'Reportes', icon: 'monitoring', roles: ownerOnly, group: 'Resumen' },
   { path: 'productos', label: 'Productos', icon: 'inventory_2', roles: everyone, group: 'Catálogo' },
   { path: 'categorias', label: 'Categorías', icon: 'category', roles: everyone, group: 'Catálogo' },
   { path: 'guias-de-tallas', label: 'Guías de tallas', icon: 'straighten', roles: everyone, module: 'apparel', group: 'Catálogo' },

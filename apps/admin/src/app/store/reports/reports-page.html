@@ -1,0 +1,166 @@
+<header class="os-page-header">
+  <div>
+    <h1>Reportes</h1>
+    <p class="os-muted lead">Ventas pagadas, contadas el día en que se pagaron. Los pedidos cancelados no cuentan.</p>
+  </div>
+  <div class="actions">
+    <button mat-stroked-button type="button" [disabled]="downloading() || !report()" (click)="download()">
+      <mat-icon>download</mat-icon>
+      {{ downloading() ? 'Descargando…' : 'Descargar CSV' }}
+    </button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="os-segmented" role="group" aria-label="Periodo">
+    @for (p of periods; track p.key) {
+      <button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>
+    }
+  </div>
+
+  @if (period() === 'rango') {
+    <form class="custom" (submit)="$event.preventDefault(); applyRange()">
+      <os-field label="Desde">
+        <input osControl type="date" name="desde" [ngModel]="draftFrom()" (ngModelChange)="draftFrom.set($event)" />
+      </os-field>
+      <os-field label="Hasta" [error]="draftError() ?? ''">
+        <input osControl type="date" name="hasta" [ngModel]="draftTo()" (ngModelChange)="draftTo.set($event)" />
+      </os-field>
+      <button mat-stroked-button type="submit" [disabled]="!!draftError()">
+        <mat-icon>check</mat-icon>
+        Ver
+      </button>
+    </form>
+  }
+</div>
+
+@if (state() === 'error') {
+  <os-notice kind="error">{{ errorText() }}.</os-notice>
+}
+
+@if (report(); as r) {
+  <div class="report" [attr.aria-busy]="state() === 'loading'" [class.busy]="state() === 'loading'">
+    <p class="os-muted range">
+      {{ range(r.from, r.to) }}, comparado con {{ range(r.previousFrom, r.previousTo) }}.
+    </p>
+
+    <div class="os-figures" role="list" aria-label="Resumen del periodo">
+      @for (f of figures(); track f.label) {
+        <div class="os-panel os-figure" role="listitem">
+          <span class="os-muted">{{ f.label }}</span>
+          <span class="os-figure-value">{{ f.value }}</span>
+          @if (f.change; as c) {
+            <span class="os-figure-change"><mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>{{ c.text }}</span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (r.totals.orders === 0) {
+      <div class="os-panel">
+        <os-empty icon="query_stats" heading="Sin ventas en este periodo">
+          Elige un periodo más largo. Los pedidos que esperan el pago aparecen en Pedidos y cuentan aquí cuando los marcas como pagados.
+        </os-empty>
+      </div>
+    } @else {
+      <os-card [heading]="r.granularity === 'day' ? 'Ingresos por día' : 'Ingresos por mes'" icon="bar_chart">
+        <os-bar-chart
+          [points]="bars()"
+          [format]="money"
+          [formatAxis]="axisMoney"
+          [label]="(r.granularity === 'day' ? 'Ingresos por día, ' : 'Ingresos por mes, ') + range(r.from, r.to)"
+        />
+        <details class="as-table">
+          <summary>Ver como tabla</summary>
+          <div class="os-table-wrap">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th>{{ r.granularity === 'day' ? 'Día' : 'Mes' }}</th>
+                  <th class="os-num">Pedidos</th>
+                  <th class="os-num">Ingresos</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of r.series; track p.period) {
+                  <tr>
+                    <td class="os-cell-main">{{ periodName(p.period, r.granularity) }}</td>
+                    <td class="os-num" data-label="Pedidos">{{ p.orders }}</td>
+                    <td class="os-num" data-label="Ingresos">{{ money(p.revenue) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </os-card>
+
+      <div class="grid">
+        <os-card class="wide" heading="Productos más vendidos" icon="trophy" [flush]="true">
+          <div class="os-table-wrap">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="os-num">Unidades</th>
+                  <th class="os-num">Ventas</th>
+                  <th class="bar-col"><span class="visually-hidden">Comparación</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of r.topProducts; track p.code) {
+                  <tr>
+                    <td class="os-cell-main">
+                      <span class="product">{{ p.name }}</span>
+                      <span class="code">{{ p.code }}</span>
+                    </td>
+                    <td class="os-num" data-label="Unidades">{{ units(p.units) }}</td>
+                    <td class="os-num" data-label="Ventas">{{ money(p.revenue) }}</td>
+                    <td class="bar-col" aria-hidden="true">
+                      <span class="os-share"><span [style.width.%]="(p.revenue / topMax()) * 100"></span></span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="os-muted note">Ventas de cada producto sin envío ni descuentos del pedido.</p>
+        </os-card>
+
+        <os-card heading="Clientes" icon="group">
+          <div class="customers">
+            <p>
+              <strong>{{ r.customers.new }}</strong>
+              {{ r.customers.new === 1 ? 'cliente compró por primera vez' : 'clientes compraron por primera vez' }}
+            </p>
+            <p>
+              <strong>{{ r.customers.returning }}</strong>
+              {{ r.customers.returning === 1 ? 'cliente volvió a comprar' : 'clientes volvieron a comprar' }}
+            </p>
+            <p class="os-muted">{{ pct(customerShare()) }} % de quienes compraron en el periodo lo hicieron por primera vez.</p>
+          </div>
+        </os-card>
+
+        @for (b of breakdowns(); track b.heading) {
+          <os-card [heading]="b.heading" [icon]="b.icon" [flush]="true">
+            <ul class="breakdown">
+              @for (row of b.rows; track row.label) {
+                <li>
+                  <span class="name">{{ row.label }}</span>
+                  <span class="amount">{{ money(row.revenue) }}</span>
+                  <span class="os-share" aria-hidden="true"><span [style.width.%]="row.share"></span></span>
+                  <span class="os-muted detail">{{ pct(row.share) }} % de los ingresos, {{ row.orders }} {{ row.orders === 1 ? 'pedido' : 'pedidos' }}</span>
+                </li>
+              }
+            </ul>
+            @if (b.note) {
+              <p class="os-muted note">{{ b.note }}</p>
+            }
+          </os-card>
+        }
+      </div>
+    }
+  </div>
+} @else if (state() === 'loading') {
+  <p class="os-muted">Cargando…</p>
+}

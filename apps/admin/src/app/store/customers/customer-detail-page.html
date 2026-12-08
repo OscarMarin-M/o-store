@@ -30,17 +30,17 @@
         </header>
         <p class="meta os-muted">Cliente desde el {{ day(c.createdAt) }}.</p>
 
-        <div class="figures" role="list" aria-label="Resumen de compras">
-          <div class="os-panel figure" role="listitem">
-            <span class="value">{{ c.orderCount }}</span>
+        <div class="os-figures figures" role="list" aria-label="Resumen de compras">
+          <div class="os-panel os-figure" role="listitem">
+            <span class="os-figure-value">{{ c.orderCount }}</span>
             <span class="os-muted">{{ c.orderCount === 1 ? 'pedido' : 'pedidos' }}</span>
           </div>
-          <div class="os-panel figure" role="listitem">
-            <span class="value">{{ money(c.totalSpent) }}</span>
+          <div class="os-panel os-figure" role="listitem">
+            <span class="os-figure-value">{{ money(c.totalSpent) }}</span>
             <span class="os-muted">comprado en total</span>
           </div>
-          <div class="os-panel figure" role="listitem">
-            <span class="value">{{ c.lastOrderAt ? day(c.lastOrderAt) : 'Ninguno' }}</span>
+          <div class="os-panel os-figure" role="listitem">
+            <span class="os-figure-value">{{ c.lastOrderAt ? day(c.lastOrderAt) : 'Ninguno' }}</span>
             <span class="os-muted">último pedido</span>
           </div>
         </div>
