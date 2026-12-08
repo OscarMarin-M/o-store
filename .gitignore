@@ -29,3 +29,6 @@ db/sql-editor/
 
 # Imágenes de referencia para dibujar emblemas (pueden tener derechos de autor)
 emblemas/referencias/
+
+# Pruebas de extremo a extremo (Playwright)
+tmp/e2e/
