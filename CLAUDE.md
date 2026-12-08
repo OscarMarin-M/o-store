@@ -148,4 +148,4 @@ Decisiones de la Fase 1:
 - La API usa TypeScript `strict` (Kysely lo necesita).
 
 Plan completo: `C:\Users\oscar\.claude\plans\hola-quiero-iniciar-un-refactored-pancake.md`.
-Plan de despliegue (borrador, pendiente de decisiones de Oscar): `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Supabase de desarrollo está en `us-east-1`: la API debe ir cerca (costa este de EE. UU.).
+Plan de despliegue (borrador, pendiente de decisiones de Oscar): `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Supabase de desarrollo está en `us-east-1`: la API debe ir cerca (costa este de EE. UU.). Acordado: un dominio genérico con subdominios al inicio; hosting entre Railway y un VPS barato (sin decidir, el VPS no se descarta); Supabase prod en proyecto aparte, plan gratuito con copia propia hasta pasar a Pro; falta elegir dominio (`.com` o `.com.bo`).
