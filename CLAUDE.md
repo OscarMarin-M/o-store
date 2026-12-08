@@ -148,3 +148,4 @@ Decisiones de la Fase 1:
 - La API usa TypeScript `strict` (Kysely lo necesita).
 
 Plan completo: `C:\Users\oscar\.claude\plans\hola-quiero-iniciar-un-refactored-pancake.md`.
+Plan de despliegue (borrador, pendiente de decisiones de Oscar): `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Supabase de desarrollo está en `us-east-1`: la API debe ir cerca (costa este de EE. UU.).
