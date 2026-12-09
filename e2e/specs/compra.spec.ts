@@ -47,7 +47,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
       price: PRICE,
       compareAtPrice: WAS,
       stock: STOCK,
-      status: 'published',
+      status: 'active',
     });
   });
 
@@ -67,7 +67,13 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
 
   test('un invitado compra desde la tienda', async ({ page }) => {
     await page.goto(`${shop}/producto/${product.slug}`);
-    await page.getByRole('button', { name: /Añadir al carrito/ }).first().click();
+    // La página llega pintada del servidor: hasta que Angular la hidrata, el botón no responde.
+    // Se reintenta el clic hasta que el carrito se abre con el producto.
+    const cart = page.getByRole('dialog', { name: 'Tu carrito' });
+    await expect(async () => {
+      await page.getByRole('button', { name: /Añadir al carrito/ }).first().click();
+      await expect(cart.getByText(`Polera ${RUN}`).first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
 
     await page.goto(`${shop}/pagar`);
     await page.locator('#name').fill(CUSTOMER);
@@ -89,6 +95,8 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     // Abrir el enlace privado lo guarda; luego la lista lo muestra.
     await page.goto(`${shop}/pedido/${token}`);
     await expect(page.locator('h1')).toBeVisible();
+    // Lo guarda en localStorage tras hidratar: esperar a que esté antes de salir de la página.
+    await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain(token);
     await page.goto(`${shop}/mis-pedidos`);
     await expect(page.locator(`a[href*="/pedido/${token}"]`)).toBeVisible();
   });
