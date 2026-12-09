@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { STORES, env, storeFetch } from '../support/env';
 import { RUN, api, apiOk, expect, signInAdmin, test } from '../support/fixtures';
+import { fakeQrPng } from '../support/fake-qr';
 import { storeId } from '../support/state';
 
 /**
@@ -8,7 +9,8 @@ import { storeId } from '../support/state';
  * «Mis pedidos», el dueño lo cobra y lo entrega; otro pedido se cancela y devuelve el stock.
  *
  * ESCRIBE en Supabase (tienda prueba): crea un producto «E2E…» (se archiva al final), una forma
- * de entrega «E2E Recojo» (se reutiliza) y dos pedidos (los pedidos no se borran).
+ * de entrega «E2E Recojo» (se reutiliza), dos pedidos (los pedidos no se borran) y, si la tienda
+ * no tiene QR de pago, le pone uno ficticio (se queda: «prueba» no cobra de verdad).
  */
 const PRICE = 100;
 const WAS = 150;
@@ -41,6 +43,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
   test.beforeAll(async () => {
     store = storeId(STORES.prueba);
     methodId = await ensurePickupMethod(store);
+    await ensureFakeQr(store);
     product = await apiOk<Product>('ownerPrueba', 'POST', `stores/${store}/products`, {
       name: `Polera ${RUN}`,
       description: 'Producto creado por las pruebas automatizadas; se archiva al terminar.',
@@ -101,12 +104,27 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     await expect(page.locator(`a[href*="/pedido/${token}"]`)).toBeVisible();
   });
 
-  test('el cliente sube su comprobante (si la tienda tiene QR)', async ({ page }) => {
+  test('el pedido muestra el QR y el cliente sube su comprobante', async ({ page }) => {
     await page.goto(`${shop}/pedido/${token}`);
+    const qr = page.getByRole('img', { name: 'QR para pagar el pedido' });
+    await expect(qr).toBeVisible();
+    await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth), 'la imagen del QR carga').toBeGreaterThan(0);
     const input = page.locator('input[type="file"]');
-    test.skip((await input.count()) === 0, 'La tienda prueba no tiene QR configurado en Pagos');
+    // Igual que el carrito: el campo responde solo después de hidratar.
+    await expect(input).toBeEnabled();
+    await page.waitForLoadState('networkidle');
     await input.setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: PNG_1PX });
     await expect(page.getByText('Comprobante enviado')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('el admin ve el comprobante en la lista y en el pedido', async ({ page }) => {
+    const order = await findOrder(store, CUSTOMER);
+    await signInAdmin(page, 'ownerPrueba');
+    await page.goto(`${env.adminUrl}/tienda/${store}/pedidos?vista=all`);
+    const row = page.locator('a, tr', { hasText: CUSTOMER }).first();
+    await expect(row).toContainText('Comprobante');
+    await page.goto(`${env.adminUrl}/tienda/${store}/pedidos/${order.id}`);
+    await expect(page.getByRole('button', { name: 'Confirmar pago' })).toBeVisible();
   });
 
   test('el dueño cobra y entrega el pedido desde el admin', async ({ page }) => {
@@ -176,12 +194,29 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
 async function advance(page: Page, label: string, fill?: (panel: ReturnType<Page['locator']>) => Promise<void>): Promise<void> {
   await page.locator('header').getByRole('button', { name: label }).click();
   const panel = page.locator('.action-panel');
-  if (await panel.isVisible().catch(() => false)) {
+  // Algunos pasos abren un panel (pago, entrega, cancelación); otros cambian el estado directamente.
+  const opened = await panel.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false);
+  if (opened) {
     await fill?.(panel);
     await panel.getByRole('button', { name: label }).click();
   }
   const later = page.getByRole('button', { name: 'Ahora no' });
   await later.click({ timeout: 10_000 }).catch(() => undefined);
+}
+
+/** Si la tienda no tiene QR de pago, sube uno ficticio como lo haría el admin (URL firmada + PUT). */
+async function ensureFakeQr(store: string): Promise<void> {
+  const current = await apiOk<{ qrPath: string | null }>('ownerPrueba', 'GET', `stores/${store}/payments`);
+  if (current.qrPath) return;
+  const target = await apiOk<{ path: string; signedUrl: string }>('ownerPrueba', 'POST', `stores/${store}/payments/qr-upload`, {
+    extension: 'png',
+  });
+  const put = await fetch(target.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: new Uint8Array(fakeQrPng()) });
+  expect(put.ok, `subida del QR: ${put.status}`).toBe(true);
+  await apiOk('ownerPrueba', 'PUT', `stores/${store}/payments`, {
+    qrPath: target.path,
+    instructions: 'QR ficticio de las pruebas automatizadas (E2E). No pagar.',
+  });
 }
 
 async function ensurePickupMethod(store: string): Promise<string> {
