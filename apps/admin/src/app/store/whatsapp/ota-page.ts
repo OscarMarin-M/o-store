@@ -18,6 +18,7 @@ import { ToastService } from '../../core/toast.service';
 import { warnBeforeUnload } from '../../core/unsaved';
 import { OS_UI } from '../../ui/ui';
 import { AssistantApi, assistantError } from './assistant-api';
+import { OtaIntro } from './ota-intro';
 
 interface Draft {
   mode: BotMode;
@@ -96,7 +97,7 @@ function bodyFrom(d: Draft): UpdateBusinessDto {
 /** WhatsApp › Ota: cómo atiende el asistente, qué IA usa y de dónde saca los datos. */
 @Component({
   selector: 'os-ota-page',
-  imports: [MatButtonModule, RouterLink, OS_UI],
+  imports: [MatButtonModule, RouterLink, OS_UI, OtaIntro],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="os-page-header">
@@ -111,6 +112,8 @@ function bodyFrom(d: Draft): UpdateBusinessDto {
         </button>
       </div>
     </header>
+
+    <os-ota-intro [storeName]="stores.active()?.name ?? 'tu tienda'" [botName]="business()?.botName || 'Ota'" />
 
     @if (message(); as m) {
       <os-notice class="message" [kind]="m.kind">{{ m.text }}</os-notice>
@@ -241,7 +244,7 @@ function bodyFrom(d: Draft): UpdateBusinessDto {
 })
 export class OtaPage {
   private readonly api = inject(AssistantApi);
-  private readonly stores = inject(StoresService);
+  protected readonly stores = inject(StoresService);
   private readonly toast = inject(ToastService);
 
   protected readonly modes = MODES;
