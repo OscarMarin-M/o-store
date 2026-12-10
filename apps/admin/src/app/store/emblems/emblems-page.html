@@ -321,8 +321,9 @@
   }
 
   @if (reviewing(); as r) {
-    <div class="review-backdrop" (click)="reviewing.set(null)" (keydown.escape)="reviewing.set(null)">
-      <div class="review" role="dialog" aria-modal="true" aria-labelledby="review-title" (click)="$event.stopPropagation()">
+    <div class="review-backdrop">
+      <button type="button" class="review-scrim" tabindex="-1" aria-hidden="true" (click)="reviewing.set(null)"></button>
+      <div class="review" role="dialog" aria-modal="true" aria-labelledby="review-title">
         <header class="review-head">
           <h2 id="review-title">{{ r.title }}, de cerca</h2>
           <button type="button" class="os-icon-button" (click)="reviewing.set(null)" aria-label="Cerrar" title="Cerrar"><mat-icon>close</mat-icon></button>

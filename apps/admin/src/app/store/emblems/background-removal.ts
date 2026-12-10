@@ -39,8 +39,6 @@ const GROW_FACTOR = 2.5;
 const MAX_GROW = 38;
 /** Ancho (px) de la franja de contorno junto al fondo: el antialias de estas imágenes ocupa 2 o 3 px. */
 const EDGE_BAND = 3;
-/** Ancho (px) donde se suprime el derrame de un fondo croma (la IA lo deja hasta 4–5 px dentro). */
-const SPILL_BAND = 6;
 /** Parte del borde de la imagen que deben cubrir los colores de fondo para fiarse. */
 const MIN_BORDER_SHARE = 0.8;
 

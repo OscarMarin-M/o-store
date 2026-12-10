@@ -123,6 +123,7 @@ interface Picked {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './emblems-page.html',
   styleUrl: './emblems-page.scss',
+  host: { '(document:keydown.escape)': 'reviewing.set(null)' },
 })
 export class EmblemsPage {
   private readonly api = inject(EmblemsApi);

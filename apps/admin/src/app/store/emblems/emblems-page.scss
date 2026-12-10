@@ -219,7 +219,16 @@
   background: rgb(0 0 0 / 0.6);
 }
 
+.review-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+
 .review {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--os-space-3);
