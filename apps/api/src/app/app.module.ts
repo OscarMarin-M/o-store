@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AssistantModule } from '../assistant/assistant.module';
 import { AuthModule } from '../auth/auth.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DatabaseModule } from '../database/database.module';
@@ -15,7 +16,7 @@ import { AppController } from './app.controller';
 @Module({
   imports: [
     ThrottlerModule.forRoot(RATE_LIMIT_OPTIONS),
-    DatabaseModule, AuthModule, StoresModule, MembershipsModule, CatalogModule, StoreModulesModule, OrdersModule, ReportsModule, StorefrontModule],
+    DatabaseModule, AuthModule, StoresModule, MembershipsModule, CatalogModule, StoreModulesModule, OrdersModule, ReportsModule, StorefrontModule, AssistantModule],
   controllers: [AppController],
 })
 export class AppModule {}

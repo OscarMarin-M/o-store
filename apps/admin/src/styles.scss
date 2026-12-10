@@ -14,6 +14,8 @@
   --os-color-text-muted: #9aa8a3; // Ceniza
   --os-color-accent: #e9b949; // Ámbar etiqueta
   --os-color-on-accent: #1c2624;
+  // Ámbar cuando es texto (botones sin relleno); en el tema claro, más oscuro.
+  --os-color-accent-ink: #e9b949;
   --os-color-danger: #f08a7e;
   --os-color-success: #7cc6a0;
   --os-color-focus: #e9b949;
@@ -53,6 +55,7 @@
   --os-color-text-muted: #52605b;
   --os-color-accent: #e9b949;
   --os-color-on-accent: #1c2624;
+  --os-color-accent-ink: #8a6510;
   --os-color-danger: #b3261e;
   --os-color-success: #2e7d55;
   --os-color-focus: #8a6510;
@@ -83,6 +86,9 @@ html {
   --mat-sys-outline-variant: var(--os-color-line);
   --mat-sys-primary: var(--os-color-accent);
   --mat-sys-on-primary: var(--os-color-on-accent);
+  // Botones de texto y con borde: ámbar como tinta (en claro, uno oscuro que se lee).
+  --mat-button-text-label-text-color: var(--os-color-accent-ink);
+  --mat-button-outlined-label-text-color: var(--os-color-accent-ink);
   --mat-sys-error: var(--os-color-danger);
   --mat-sys-corner-extra-small: var(--os-radius-field);
 }

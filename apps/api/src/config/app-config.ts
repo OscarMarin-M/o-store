@@ -13,6 +13,8 @@ function required(name: string): string {
   return value;
 }
 
+const isProduction = () => process.env['NODE_ENV'] === 'production';
+
 /** Configuración leída del entorno una sola vez, al arrancar. */
 @Injectable()
 export class AppConfig {
@@ -29,6 +31,20 @@ export class AppConfig {
   /** Firma los códigos de verificación de dominios (ver stores/domains.ts). */
   readonly domainVerifySecret =
     process.env['DOMAIN_VERIFY_SECRET']?.trim() || this.supabaseSecretKey;
+  /**
+   * Asistente de WhatsApp (Ota, servicio aparte). En desarrollo, por defecto el
+   * de localhost:3100 con el secreto de desarrollo que usa también el asistente;
+   * en producción hay que definir los dos o la integración queda apagada.
+   */
+  readonly assistantUrl =
+    (process.env['ASSISTANT_URL']?.trim() || (isProduction() ? '' : 'http://localhost:3100/api')).replace(/\/+$/, '') || null;
+  /** URL con la que el navegador del admin llega al asistente (si difiere de la interna). */
+  readonly assistantPublicUrl =
+    process.env['ASSISTANT_PUBLIC_URL']?.trim().replace(/\/+$/, '') || this.assistantUrl;
+  readonly assistantSecret =
+    process.env['ASSISTANT_SHARED_SECRET']?.trim() || (isProduction() ? null : 'solo-desarrollo-cambiar-en-produccion');
+  /** Puerto de las tiendas en desarrollo (las URL que arma Ota apuntan ahí). */
+  readonly storefrontDevPort = process.env['STOREFRONT_DEV_PORT']?.trim() || '4300';
   readonly migrationsDir = resolve(
     process.env['MIGRATIONS_DIR']?.trim() || 'db/migrations',
   );

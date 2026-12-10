@@ -15,7 +15,7 @@ export interface StoreSection {
   feature?: StoreFeature;
 }
 
-export const STORE_SECTION_GROUPS = ['Resumen', 'Catálogo', 'Ventas', 'Tienda'] as const;
+export const STORE_SECTION_GROUPS = ['Resumen', 'Catálogo', 'Ventas', 'WhatsApp', 'Tienda'] as const;
 export type StoreSectionGroup = (typeof STORE_SECTION_GROUPS)[number];
 
 const everyone: Role[] = ['store_owner', 'store_staff'];
@@ -35,6 +35,9 @@ export const STORE_SECTIONS: StoreSection[] = [
   { path: 'entregas', label: 'Entregas', icon: 'local_shipping', roles: everyone, group: 'Ventas' },
   { path: 'pagos', label: 'Pagos', icon: 'account_balance', roles: ownerOnly, group: 'Ventas' },
   { path: 'clientes', label: 'Clientes', icon: 'group', roles: ownerOnly, group: 'Ventas' },
+  { path: 'whatsapp', label: 'Bandeja', icon: 'forum', roles: everyone, group: 'WhatsApp', feature: 'assistant' },
+  { path: 'ota', label: 'Ota', icon: 'support_agent', roles: ownerOnly, group: 'WhatsApp', feature: 'assistant' },
+  { path: 'whatsapp-conexion', label: 'Conexión', icon: 'link', roles: ownerOnly, group: 'WhatsApp', feature: 'assistant' },
   { path: 'equipo', label: 'Equipo', icon: 'badge', roles: ownerOnly, group: 'Tienda', feature: 'team' },
   { path: 'apariencia', label: 'Logo y colores', icon: 'palette', roles: ownerOnly, group: 'Tienda' },
   { path: 'dominios', label: 'Dominios', icon: 'language', roles: platformOnly, group: 'Tienda' },

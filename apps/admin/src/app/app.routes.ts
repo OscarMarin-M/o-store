@@ -32,6 +32,9 @@ const SECTION_PAGES: Record<string, Loader> = {
     import('./store/payments/payments-page').then((m) => m.PaymentsPage),
   ajustes: () =>
     import('./store/settings/settings-page').then((m) => m.SettingsPage),
+  whatsapp: () => import('./store/whatsapp/inbox-page').then((m) => m.InboxPage),
+  ota: () => import('./store/whatsapp/ota-page').then((m) => m.OtaPage),
+  'whatsapp-conexion': () => import('./store/whatsapp/connection-page').then((m) => m.ConnectionPage),
 };
 
 const productForm: Loader = () =>

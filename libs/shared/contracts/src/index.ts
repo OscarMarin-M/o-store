@@ -79,13 +79,18 @@ export type SetStoreModulesInput = z.infer<typeof setStoreModulesSchema>;
 /**
  * Opciones de una tienda que activa la plataforma (no son módulos de producto).
  * 'team': Equipo, para que el dueño dé acceso a más personas.
+ * 'assistant': WhatsApp con Ota (servicio aparte, whatsapp-assistant).
  */
-export const STORE_FEATURES = ['team'] as const;
+export const STORE_FEATURES = ['team', 'assistant'] as const;
 export type StoreFeature = (typeof STORE_FEATURES)[number];
 export const STORE_FEATURE_INFO: Record<StoreFeature, { label: string; description: string }> = {
   team: {
     label: 'Equipo',
     description: 'El dueño puede invitar a más personas (dueños o personal). Sin esto, solo administran quienes asignes tú.',
+  },
+  assistant: {
+    label: 'WhatsApp con Ota',
+    description: 'Bandeja de WhatsApp y asistente Ota que responde consultas, arma carritos y avisa de los pedidos. Es un producto de pago aparte.',
   },
 };
 
@@ -482,3 +487,6 @@ export * from './payments';
 export * from './variants';
 export * from './offers';
 export * from './reports';
+export * from './order-messages';
+export * from './assistant';
+export * from './cart-link';

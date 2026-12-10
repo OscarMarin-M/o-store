@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AssistantModule } from '../assistant/assistant.module';
 import { AuthModule } from '../auth/auth.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { CustomersController } from '../customers/customers.controller';
@@ -15,7 +16,7 @@ import { PaymentsService } from '../payments/payments.service';
 
 /** Pedidos, clientes, entregas y cobros: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
 @Module({
-  imports: [AuthModule, CatalogModule],
+  imports: [AuthModule, CatalogModule, AssistantModule],
   controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController],
   providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService],
 })

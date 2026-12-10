@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -34,6 +35,7 @@ import {
   type SellableDto,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type Selectable } from 'kysely';
+import { AssistantNotifier } from '../assistant/assistant-notifier.service';
 import type { AuthUser } from '../auth/auth.types';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService } from '../catalog/tenant-db.service';
@@ -97,6 +99,8 @@ export class OrdersService {
     private readonly rates: ExchangeRateService,
     private readonly config: AppConfig,
     private readonly designs: DesignFilesService,
+    // Opcional: las pruebas crean el servicio sin él.
+    @Optional() private readonly assistant?: AssistantNotifier,
   ) {}
 
   // ---- Lectura ----
@@ -572,7 +576,10 @@ export class OrdersService {
         message: input.note,
       });
     });
-    return this.load(tenant.db, orderId);
+    const order = await this.load(tenant.db, orderId);
+    // Con Ota activo, el cliente recibe el aviso por WhatsApp sin que nadie lo envíe a mano.
+    this.assistant?.orderStatusChanged(storeId, order);
+    return order;
   }
 
   /** Una nota en el historial no cambia el pedido: no sube la versión. */

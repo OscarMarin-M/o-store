@@ -1,6 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { DesignFile, OrderItemInput } from '@o-stores/contracts';
+import type { DesignFile, OrderItemInput, PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
+import { CART_LINK_PARAM, decodeCartLink } from '@o-stores/contracts/cart-link';
+import { CatalogApi } from './catalog-api';
 import { StoreContext } from './store-context';
 
 export interface CartLine {
@@ -31,6 +33,7 @@ const lineKey = (productId: string, variantId: string | null) => `${productId}/$
 @Injectable({ providedIn: 'root' })
 export class Cart {
   private readonly context = inject(StoreContext);
+  private readonly catalog = inject(CatalogApi);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private loadedFor: string | null = null;
   private unique = 0;
@@ -58,6 +61,7 @@ export class Cart {
         const current = this.lines();
         this.lines.set([...saved.filter((l) => !current.some((c) => c.key === l.key)), ...current]);
       });
+      void this.applyLink();
     });
     // Cada cambio se guarda en el navegador, por tienda.
     effect(() => {
@@ -111,6 +115,45 @@ export class Cart {
     }));
   }
 
+  /**
+   * Enlace con carrito lleno (lo envía Ota por WhatsApp): añade cada producto con
+   * sus datos actuales, salta lo agotado o inexistente y abre el carrito. El
+   * parámetro se quita de la dirección para que recargar no lo vuelva a añadir.
+   */
+  private async applyLink(): Promise<void> {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(CART_LINK_PARAM)) return;
+    const items = decodeCartLink(url.searchParams.get(CART_LINK_PARAM));
+    url.searchParams.delete(CART_LINK_PARAM);
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    let added = 0;
+    for (const item of items) {
+      try {
+        const p = await this.catalog.product(item.slug);
+        const v = item.variantId ? (p.variants.find((x) => x.id === item.variantId) ?? null) : null;
+        if (item.variantId && !v) continue;
+        if (v ? !v.available : !p.available) continue;
+        this.add(
+          {
+            productId: p.id,
+            variantId: v?.id ?? null,
+            slug: p.slug,
+            name: p.name,
+            variantLabel: v ? v.optionValues.join(' / ') : null,
+            priceBob: v?.priceBob ?? p.priceBob,
+            coverUrl: coverFor(p, v),
+            notes: null,
+          },
+          item.quantity,
+        );
+        added++;
+      } catch {
+        // Producto que ya no existe o dejó de publicarse: se salta.
+      }
+    }
+    if (added) this.open.set(true);
+  }
+
   private storageKey(storeId: string): string {
     return `o-stores:cart:${storeId}`;
   }
@@ -123,4 +166,13 @@ export class Cart {
       return [];
     }
   }
+}
+
+/** Foto del color elegido (si la hay) o la portada. */
+function coverFor(p: PublicProductDto, v: PublicVariantDto | null): string | null {
+  if (v) {
+    const index = p.imageValues.findIndex((value) => value !== null && v.optionValues.includes(value));
+    if (index >= 0) return p.images[index] ?? null;
+  }
+  return p.images[0] ?? null;
 }
