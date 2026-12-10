@@ -20,11 +20,7 @@
             }
           </nav>
           <div class="tools">
-            @if (s.instagram) {
-              <a class="tool social" [href]="'https://instagram.com/' + s.instagram" target="_blank" rel="noopener" [attr.aria-label]="'Instagram @' + s.instagram">
-                <sp-icon name="instagram" />
-              </a>
-            }
+            <!-- Instagram va en el pie y en el menú del móvil, no junto al carrito. -->
             @if (myOrders.orders().length) {
               <a class="tool" routerLink="/mis-pedidos" aria-label="Mis pedidos" title="Mis pedidos">
                 <sp-icon name="receipt" />

@@ -59,17 +59,112 @@ h1 {
   margin-top: var(--sp-space-6);
 }
 
+// Ventajas reales bajo los botones: llenan la columna del texto sin inventar nada.
+.perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-space-2) var(--sp-space-5);
+  margin: var(--sp-space-6) 0 0;
+  padding: var(--sp-space-4) 0 0;
+  border-top: 1px solid var(--sp-seam);
+  list-style: none;
+  color: var(--sp-heather);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-space-2);
+  }
+
+  sp-icon {
+    color: var(--sf-store-color);
+  }
+}
+
 .feature {
   display: block;
   text-decoration: none;
 }
 
+// Vitrina: las fotos apiladas; la activa aparece y hace su zoom desde el emblema.
 .frame {
+  position: relative;
   display: block;
   overflow: hidden;
   border-radius: var(--sp-radius-lg);
   background: var(--sp-studio);
   aspect-ratio: 4 / 5;
+
+  img {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 900ms var(--sp-ease);
+    animation: none;
+
+    &.active {
+      opacity: 1;
+      animation: from-emblem 2200ms var(--sp-ease) 150ms both;
+    }
+  }
+}
+
+.picker {
+  display: flex;
+  gap: var(--sp-space-2);
+  margin-top: var(--sp-space-3);
+}
+
+.pick {
+  position: relative;
+  flex: 1;
+  max-width: 76px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius);
+  background: var(--sp-studio);
+  aspect-ratio: 1;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 200ms ease, border-color 200ms ease;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &:hover,
+  &.on {
+    opacity: 1;
+  }
+
+  &.on {
+    border-color: var(--sf-store-color);
+  }
+}
+
+// Cuánto falta para la siguiente: se llena en lo que dura cada prenda y se detiene en pausa.
+.pick-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--sf-store-color);
+  transform-origin: left;
+  animation: fill-up 5500ms linear both;
+}
+
+.paused .pick-progress {
+  animation-play-state: paused;
+}
+
+@keyframes fill-up {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 // El momento de la portada: la cámara arranca en el emblema (pecho izquierdo,
@@ -79,7 +174,6 @@ h1 {
   height: 100%;
   object-fit: cover;
   transform-origin: 63% 33%;
-  animation: from-emblem 2200ms var(--sp-ease) 250ms both;
 }
 
 @keyframes from-emblem {
@@ -338,4 +432,140 @@ h1 {
   .frame img {
     animation: none;
   }
+}
+
+
+// ---- Comprar aquí es corto: tres cosas reales, cada una con un vistazo ----
+.easy {
+  margin-top: var(--sp-space-7);
+
+  h2 {
+    margin-bottom: var(--sp-space-5);
+  }
+}
+
+.easy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-space-4);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.easy-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-2);
+  padding: var(--sp-space-5);
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius-lg);
+  background: var(--sp-loom);
+
+  h3 {
+    margin-top: var(--sp-space-3);
+    font-family: var(--sp-display);
+    font-size: var(--sp-text-xl);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--sp-heather);
+    line-height: 1.55;
+  }
+
+  a {
+    color: var(--sp-cotton);
+  }
+}
+
+.mock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-space-2);
+  min-height: 132px;
+  margin: 0;
+  padding: var(--sp-space-4);
+  border-radius: var(--sp-radius);
+  background: var(--sp-ink);
+  font-size: var(--sp-text-sm);
+  list-style: none;
+}
+
+.mock-field {
+  padding: 6px 12px;
+  border: 1px solid var(--sp-seam);
+  border-radius: 999px;
+  color: var(--sp-heather);
+}
+
+.mock-button {
+  align-self: flex-start;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--sf-store-color);
+  color: var(--sf-on-store-color);
+  font-weight: 600;
+}
+
+.mock-steps li {
+  position: relative;
+  padding-left: 22px;
+  color: var(--sp-heather);
+
+  &::before {
+    position: absolute;
+    top: 0.35em;
+    left: 0;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--sp-seam);
+    border-radius: 50%;
+    content: '';
+  }
+
+  &.done::before {
+    border-color: var(--sf-store-color);
+    background: var(--sf-store-color);
+  }
+
+  &.now {
+    color: var(--sp-cotton);
+    font-weight: 600;
+
+    &::before {
+      border: 2px solid var(--sf-store-color);
+    }
+  }
+}
+
+.mock-chat {
+  justify-content: center;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  line-height: 1.35;
+
+  &.out {
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+    background: var(--sp-loom-raised);
+  }
+
+  &.in {
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+    background: var(--sf-store-color);
+    color: var(--sf-on-store-color);
+  }
+}
+
+.anime {
+  margin-top: var(--sp-space-7);
 }

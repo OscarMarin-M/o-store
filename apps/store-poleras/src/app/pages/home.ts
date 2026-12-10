@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CatalogApi, Seo, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from '../ui/icon';
@@ -6,6 +6,10 @@ import { SpProductCard } from '../ui/product-card';
 import { SpValueBand } from '../ui/value-band';
 
 const DEFAULT_TAGLINE = 'Lo que te gusta, en pequeño.';
+/** Prendas en la vitrina de la portada y cuánto se queda cada una (ms). */
+const SLIDES = 5;
+const SLIDE_MS = 5500;
+const TICK_MS = 100;
 /** Lo mismo que dice la portada bajo el lema. */
 const LEAD = 'Poleras y sudaderas con un emblema pequeño, del lado del corazón. Lo que te gusta, dicho en voz baja.';
 
@@ -47,12 +51,52 @@ export class HomePage {
     return [...base, ...base, ...base, ...base];
   });
 
-  /** La novedad que se pone en grande: la primera con foto y disponible. */
-  protected readonly featured = computed(
-    () => (this.news.value()?.items ?? []).find((p) => p.coverUrl && p.available) ?? null,
-  );
+  /** Vitrina de la portada: hasta 5 novedades con foto y disponibles, que se turnan. */
+  protected readonly slides = computed(() => (this.news.value()?.items ?? []).filter((p) => p.coverUrl && p.available).slice(0, SLIDES));
+  protected readonly current = signal(0);
+  protected readonly paused = signal(false);
+  protected readonly slide = computed(() => this.slides()[this.current()] ?? this.slides()[0] ?? null);
+  /** La primera de la vitrina: imagen al compartir la tienda. */
+  protected readonly featured = computed(() => this.slides()[0] ?? null);
+
+  /** Al final de la portada: la colección Anime (si la tienda la tiene), con sus novedades. */
+  protected readonly anime = resource({
+    loader: async () => {
+      const category = (await this.catalog.categories()).find((c) => c.slug === 'anime' || c.name.toLowerCase() === 'anime');
+      if (!category || !category.productCount) return null;
+      const { items } = await this.catalog.products({ category: category.slug, sort: 'new', limit: 8 });
+      return { name: category.name, slug: category.slug, items };
+    },
+  });
+
+  /** ¿La prenda ya está en «Lo nuevo»? (dos fotos no pueden compartir nombre de transición). */
+  protected inLatest(id: string): boolean {
+    return (this.news.value()?.items ?? []).some((p) => p.id === id);
+  }
+
+  /** Tiempo (ms) que lleva la prenda actual sin pausa; al llegar a SLIDE_MS pasa a la siguiente. */
+  private elapsed = 0;
+
+  protected go(index: number): void {
+    this.current.set(index);
+    this.elapsed = 0;
+  }
 
   constructor() {
+    // La vitrina avanza sola solo en el navegador, si nadie la está mirando de cerca y sin
+    // «reducir movimiento» (entonces se cambia con las miniaturas).
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const timer = setInterval(() => {
+        const total = this.slides().length;
+        if (total < 2 || this.paused() || document.hidden) return;
+        this.elapsed += TICK_MS;
+        if (this.elapsed >= SLIDE_MS) this.go((this.current() + 1) % total);
+      }, TICK_MS);
+      destroyRef.onDestroy(() => clearInterval(timer));
+    });
+
     // Al compartir la tienda sale la novedad destacada; Google recibe nombre, redes y buscador.
     effect(() => {
       const store = this.context.store();
