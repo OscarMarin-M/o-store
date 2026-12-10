@@ -1,0 +1,66 @@
+# Ecosistema O-stores + Ota
+
+Archivo compartido por los dos proyectos. Lo importan los `CLAUDE.md` de `O-stores` y de `whatsapp-assistant`, así que cada sesión, abra la carpeta que abra, empieza sabiendo cómo encajan. Vive versionado en O-stores (`docs/ECOSISTEMA.md`).
+
+**Regla:** quien cambie algo de esta página (una ruta de integración, un pase, un evento, un DTO compartido, el plan de despliegue o la hoja de ruta) la actualiza en el mismo cambio y anota una línea en «Registro». Lo propio de cada proyecto sigue en su `CLAUDE.md`; aquí solo va lo que toca a los dos.
+
+## Los dos productos
+
+| | O-stores | Ota (`whatsapp-assistant`) |
+|---|---|---|
+| Qué es | Plataforma multitienda: admin + tienda online por cliente | Asistente de WhatsApp: responde a clientes y al dueño con datos reales |
+| Repo | `O-stores` (Nx: admin Angular, API NestJS, tiendas SSR) | `whatsapp-assistant` (NestJS) |
+| Puertos en desarrollo | API 3000, admin 4200, tienda 4300 | 3100 |
+| Base | Supabase (`platform` + `tenant_<slug>`) | Propia: PGlite en `.data/` en desarrollo; Supabase aparte en producción |
+| Panel | Admin de O-stores | No tiene: su panel es el bloque «WhatsApp» del admin (`apps/admin/src/app/store/whatsapp/`) |
+
+Objetivo común: vender a pymes de Bolivia la tienda online, Ota o los dos juntos. Piloto: **O-store** (poleras con emblemas). Ota se vende como opción de la tienda: `assistant` (WhatsApp con Ota: bandeja, sugerencias, avisos) y `assistant_owner` (Ota para el dueño, se cobra aparte). Precio orientativo de Ota: Bs 400–800/mes según volumen.
+
+Principios que no se negocian en ninguno de los dos: sin base ni código compartidos (solo HTTP firmado); cada uno sigue funcionando si el otro cae; solo la WhatsApp Cloud API oficial; la IA solo responde con datos de sus herramientas; secretos solo en `.env`.
+
+## Cómo se conectan
+
+Todo va con JWT HS256 firmados con un secreto compartido: `ASSISTANT_SHARED_SECRET` en O-stores = `OSTORES_SHARED_SECRET` en el motor. O-stores apunta al motor con `ASSISTANT_URL` (y `ASSISTANT_PUBLIC_URL` para el navegador); el motor apunta a O-stores con `OSTORES_API_URL`.
+
+| Qué | Dirección | Ruta | Pase | Dónde está el código |
+|---|---|---|---|---|
+| Pase del admin (15 min) | admin → O-stores → admin | `POST /api/stores/:id/assistant/pass` | emite `typ: admin` (tienda, usuario, rol) | O-stores `api/src/assistant/assistant-pass.ts` |
+| Panel (bandeja, Ota, conexión, Ota para ti) | admin → motor | `/api/business/...` | `typ: admin` | motor `src/businesses/business.controller.ts` |
+| Datos de la tienda, pedidos por teléfono, enlace de carrito | motor → O-stores | `GET info`, `GET orders`, `POST cart-link` en `/api/integrations/stores/:id/` | firmado por el motor (`iss: whatsapp-assistant`) | O-stores `api/src/assistant/assistant.controller.ts`; motor `src/data-sources/ostores.source.ts` |
+| Consultas del dueño (solo lectura) | motor → O-stores | `/api/integrations/stores/:id/owner/{access,overview,sales,orders,orders/:number,stock}` | `typ: owner`, `sub` = usuario de O-stores | O-stores `api/src/assistant/owner/`; motor `src/data-sources/ostores-owner.ts` |
+| Aviso de cambio de pedido | O-stores → motor | `POST /api/events/ostores` (idempotente) | `typ: event` | O-stores `assistant-notifier.service.ts`; motor `src/webhooks/webhooks.controller.ts` |
+| Catálogo, ficha, entregas | motor → O-stores | API pública `/api/public/stores/...` | sin pase | motor `ostores.source.ts` |
+| Mensajes de WhatsApp | Meta → motor | `GET/POST /api/webhooks/whatsapp` | firma de Meta (`WHATSAPP_APP_SECRET`) | motor `src/webhooks/` |
+
+Datos que cruzan y deben coincidir:
+
+- **DTOs:** O-stores `libs/shared/contracts/src/assistant.ts` es copia de los tipos del motor (`src/contracts/`). Si uno cambia, el otro cambia en el mismo día.
+- **Enlace de carrito:** `https://<tienda>/?carrito=<base64url>`. La tienda lo aplica, abre el carrito y recuerda 7 días que la compra vino de Ota (`o-stores:cart-origin:<storeId>`); el pedido sale con canal `whatsapp` («WhatsApp (Ota)») y así se ve en Reportes y en la bitácora del día.
+- **Origen de cada acción** en O-stores (`ACTION_ORIGINS`: online, whatsapp, admin, counter, system). Cuando Ota haga acciones del dueño (cerrar venta, cambiar estado, stock), deben quedar con origen `whatsapp` y el usuario vinculado como autor.
+- **Opciones de tienda:** `assistant` y `assistant_owner` en `platform.stores.features`; solo las activa el super_admin. `OwnerPassGuard` las comprueba en cada consulta del dueño.
+- **Teléfonos:** los pedidos por teléfono se buscan por los últimos 8 dígitos.
+
+## Despliegue conjunto (borrador; decide Oscar)
+
+Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo que afecta a los dos:
+
+- Región: costa este de EE. UU. (Supabase de desarrollo está en `us-east-1`; la API hace varias consultas por petición).
+- Hosting sin decidir: Railway (~USD 5/mes) o un VPS barato con Caddy (preferido a medio plazo por los dominios propios con on-demand TLS). En un VPS, el motor es un servicio más (`systemd`, puerto 3100) detrás del mismo Caddy, con su subdominio (p. ej. `ota.<plataforma>`) para el webhook de Meta.
+- Dominio: uno genérico de la plataforma con subdominios (`admin.`, `<slug>.`, `ota.`); `.com` o `.com.bo` sin decidir.
+- Bases: Supabase de producción de O-stores en proyecto aparte (gratuito con `pg_dump` propio hasta pasar a Pro) y otra base para el motor (proyecto propio, decisión pendiente).
+- Orden: O-stores primero (el enlace de carrito lleva a la tienda), luego el motor, luego el webhook de Meta con la URL pública. En producción, secretos nuevos en ambos `.env` (el compartido y `ENCRYPTION_KEY` del motor) y `CORS_ORIGINS` del motor con la URL real del admin.
+- Antes de clientes reales: la API de O-stores es de una sola instancia (límites y vencimientos en memoria); el motor también.
+
+## Hoja de ruta conjunta
+
+1. **Pruebas al 100 % (2026-12-10)**: QR real, datos de O-store, segunda cuenta de Google, PNG de emblema, Vender, Inventario, Reportes día a día y bitácora, Ota para ti con la opción activada. Antes, Oscar aplica `db/sql-editor/pendiente.sql` (migraciones 0012 y 0013). Ampliar e2e (emblemas, encomienda, pedido manual, mostrador).
+2. **Meta, fase 0** (Oscar, sin código): portafolio comercial, app, número de prueba. Luego túnel hacia el 3100 y webhook verificado.
+3. **Despliegue** de los dos (ver arriba).
+4. **Ota para el dueño con acciones** con confirmación (cerrar venta, cambiar estado, movimientos de stock), anotadas con origen `whatsapp` y autor.
+5. **Ota crea pedidos** para negocios sin tienda web.
+6. Más adelante: pasarela de pago QR (CUCU, PagosYa o Libélula) y facturación del SIN, ambas como proveedores intercambiables.
+
+## Registro
+
+- 2026-12-09: integración fusionada en `main` de ambos (pase del admin, rutas de integración, eventos de pedido, enlace de carrito). Ota para el dueño, solo lectura (`typ: owner`, rutas `owner/*`, opción `assistant_owner`).
+- 2026-12-10: canal de pedido `whatsapp` para compras con el enlace de carrito de Ota y origen por acción en O-stores (migración `tenant/base/0013_activity_origin.sql`). El motor no cambia.
