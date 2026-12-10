@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectBackground, hasTransparency, isChromaBackground, removeBackground, type Background, type Pixels, type Rgb } from './background-removal';
+import { chromaResidue, detectBackground, hasTransparency, isChromaBackground, removeBackground, type Background, type Pixels, type Rgb } from './background-removal';
 
 const YELLOW: Rgb = [235, 180, 40];
 const INK: Rgb = [20, 20, 20];
@@ -133,6 +133,27 @@ describe('quitar el fondo de un emblema', () => {
     expect(g).toBeLessThanOrEqual(Math.max(r, b)); // sin verde de más
     expect(rgbAt(out, 20, 30)).toEqual(NAVY);
     expect(rgbAt(out, 30, 30)).toEqual([239, 233, 223]);
+  });
+
+  it('quita el verde en sombra dentro de un eslabón cerrado y marca los restos para revisar', () => {
+    // Fondo #00FF00; un eslabón gris acero (aro de 12 a 24 px) cuyo hueco tiene verde oscuro
+    // (como la sombra que deja la IA), y una mancha verdosa tenue sobre el acero.
+    const STEEL = [150, 155, 160];
+    const src = image(80, 80, (x, y) => {
+      const r = Math.hypot(x - 40, y - 40);
+      if (r < 12) return [18, 110, 32, 255];
+      if (r <= 24) return x > 50 && x < 54 && y > 38 && y < 42 ? [70, 105, 72, 255] : [...STEEL, 255];
+      return [0, 255, 0, 255];
+    });
+    const bg = backgroundOf(src);
+    const out = removeBackground(src, bg, { holes: true });
+    expect(alphaAt(out, 40, 40)).toBe(0); // el hueco del eslabón
+    expect(alphaAt(out, 2, 2)).toBe(0);
+    expect(rgbAt(out, 40, 18)).toEqual(STEEL); // el acero no cambia
+    const residue = chromaResidue(src, out, bg);
+    expect(residue.count).toBeGreaterThan(0); // la mancha tenue queda marcada
+    expect(residue.mask.data[(40 * 80 + 52) * 4 + 3]).toBe(255);
+    expect(residue.mask.data[(18 * 80 + 40) * 4 + 3]).toBe(0);
   });
 
   it('no inventa un fondo en un degradado', () => {

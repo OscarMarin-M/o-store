@@ -27,6 +27,8 @@ export interface EmblemCleanup {
   holes: boolean;
   /** false = se usa el original. */
   applied: boolean;
+  /** Restos del croma que siguen visibles (para «Revisar de cerca»); null si no hay. */
+  residue?: { count: number; maskUrl: string } | null;
 }
 
 /** Una propuesta: dibujo SVG (generado o pegado) o imagen subida (`svg` vacío). */

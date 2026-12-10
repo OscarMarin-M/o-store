@@ -11,7 +11,7 @@
 
   <div class="setup">
     <div class="sources">
-      @if (generator()) {
+      @if (aiGenerator && generator()) {
         <form class="ask" (submit)="$event.preventDefault(); canGenerate() && generate()" novalidate>
           <os-form-section
             heading="Qué evocar"
@@ -51,7 +51,7 @@
             </div>
           </os-form-section>
         </form>
-      } @else if (generator() === false) {
+      } @else if (aiGenerator && generator() === false) {
         <os-notice kind="info">
           El generador con Claude necesita una clave de la API (ANTHROPIC_API_KEY en el .env de la API). Mientras tanto, sube
           tus emblemas en PNG (o SVG).
@@ -62,16 +62,17 @@
         <os-form-section
           heading="Añadir emblemas"
           icon="upload_file"
-          description="PNG con fondo transparente, WebP, JPG o SVG. Si la imagen trae un fondo liso pintado (blanco, de color o cuadritos), se lo quitamos. Para imprimir a 9 cm, al menos 1100 px de lado."
+          description="PNG con fondo transparente o con fondo verde croma #00FF00 (lo mejor si viene de una IA), WebP o JPG. Si la imagen trae un fondo liso pintado, se lo quitamos; revisa de cerca el resultado. Para imprimir a 9 cm, al menos 1100 px de lado."
         >
           <div class="files">
-            <input #files type="file" accept=".svg,image/svg+xml,.png,image/png,.webp,image/webp,.jpg,.jpeg,image/jpeg" multiple hidden (change)="addFiles(files)" />
+            <input #files type="file" [accept]="svgUploads ? '.svg,image/svg+xml,.png,image/png,.webp,image/webp,.jpg,.jpeg,image/jpeg' : '.png,image/png,.webp,image/webp,.jpg,.jpeg,image/jpeg'" multiple hidden (change)="addFiles(files)" />
             <button mat-stroked-button type="button" (click)="files.click()">
               <mat-icon>upload_file</mat-icon>
               Subir emblemas
             </button>
             <span class="os-muted">Puedes elegir varios a la vez. El nombre del archivo será el del emblema.</span>
           </div>
+          @if (svgUploads) {
           <os-field
             label="O pega código SVG"
             optional
@@ -87,15 +88,18 @@
               (input)="pasted.set($any($event.target).value)"
             ></textarea>
           </os-field>
+          }
           @if (pasteNote(); as note) {
             <os-notice kind="warning">{{ note }}</os-notice>
           }
-          <div osFormActions class="os-form-actions">
-            <button mat-stroked-button type="submit" [disabled]="!pasted().trim()">
-              <mat-icon>add</mat-icon>
-              Añadir el código
-            </button>
-          </div>
+          @if (svgUploads) {
+            <div osFormActions class="os-form-actions">
+              <button mat-stroked-button type="submit" [disabled]="!pasted().trim()">
+                <mat-icon>add</mat-icon>
+                Añadir el código
+              </button>
+            </div>
+          }
         </os-form-section>
       </form>
     </div>
@@ -290,8 +294,14 @@
                   </button>
                 </div>
               }
+              @if (p.cleanup?.applied && p.cleanup?.residue; as r) {
+                <os-badge tone="warning">{{ r.count }} puntos con verde a revisar</os-badge>
+              }
               <div class="card-actions">
-                @if (generator() && !p.image) {
+                @if (p.image) {
+                  <button mat-button type="button" (click)="review(p)"><mat-icon>zoom_in</mat-icon>Revisar de cerca</button>
+                }
+                @if (aiGenerator && generator() && !p.image) {
                   <button mat-button type="button" [disabled]="!!working()" (click)="startAdjust(round.id, i)"><mat-icon>tune</mat-icon>Ajustar</button>
                 }
                 <button mat-stroked-button type="button" (click)="pick(round, i)"><mat-icon>add_shopping_cart</mat-icon>Usar</button>
@@ -304,9 +314,51 @@
   } @empty {
     @if (!working()) {
       <os-empty icon="draw" heading="Aún no hay propuestas">
-        {{ generator() ? 'Genera las primeras, o sube' : 'Sube' }} tus emblemas en PNG o SVG. Se guardan aquí mientras no
+        {{ aiGenerator && generator() ? 'Genera las primeras, o sube' : 'Sube' }} tus emblemas en PNG (con fondo transparente o verde croma). Se guardan aquí mientras no
         cierres el admin.
       </os-empty>
     }
+  }
+
+  @if (reviewing(); as r) {
+    <div class="review-backdrop" (click)="reviewing.set(null)" (keydown.escape)="reviewing.set(null)">
+      <div class="review" role="dialog" aria-modal="true" aria-labelledby="review-title" (click)="$event.stopPropagation()">
+        <header class="review-head">
+          <h2 id="review-title">{{ r.title }}, de cerca</h2>
+          <button type="button" class="os-icon-button" (click)="reviewing.set(null)" aria-label="Cerrar" title="Cerrar"><mat-icon>close</mat-icon></button>
+        </header>
+        <div class="review-tools">
+          <div class="os-segmented" role="group" aria-label="Fondo">
+            <button type="button" [attr.aria-pressed]="reviewBackground() === 'fabric'" (click)="reviewBackground.set('fabric')">Tela</button>
+            <button type="button" [attr.aria-pressed]="reviewBackground() === 'white'" (click)="reviewBackground.set('white')">Blanco</button>
+            <button type="button" [attr.aria-pressed]="reviewBackground() === 'black'" (click)="reviewBackground.set('black')">Negro</button>
+            <button type="button" [attr.aria-pressed]="reviewBackground() === 'checker'" (click)="reviewBackground.set('checker')">Cuadros</button>
+          </div>
+          @if (r.residue) {
+            <label class="os-check">
+              <input type="checkbox" [checked]="showResidue()" (change)="showResidue.set($any($event.target).checked)" />
+              <strong>Marcar restos en rosa</strong>
+            </label>
+          }
+        </div>
+        <div class="review-stage" [class]="'bg-' + reviewBackground()" [style.--fabric]="fabric()">
+          <div class="review-image">
+            <img [src]="r.url" [alt]="r.title" />
+            @if (r.residue && showResidue()) {
+              <img class="review-mask" [src]="r.residue.maskUrl" alt="" />
+            }
+          </div>
+        </div>
+        <p class="review-note">
+          @if (r.residue) {
+            <mat-icon aria-hidden="true">warning</mat-icon>
+            Quedan {{ r.residue.count }} puntos donde había verde del fondo. Si se ven como manchas, retoca la imagen o pide a la IA otra con el verde más limpio.
+          } @else {
+            <mat-icon aria-hidden="true">check_circle</mat-icon>
+            Sin restos del fondo. Mira los bordes y los huecos entre formas sobre tela clara y oscura.
+          }
+        </p>
+      </div>
+    </div>
   }
 }

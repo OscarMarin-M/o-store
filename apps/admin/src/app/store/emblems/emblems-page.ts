@@ -31,7 +31,7 @@ import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
 import { SizeGuidesApi } from '../size-guides/size-guides-api';
-import { detectBackground, hasTransparency, inkLuminance, isChromaBackground, removeBackground, rgbHex } from './background-removal';
+import { chromaResidue, detectBackground, hasTransparency, inkLuminance, isChromaBackground, removeBackground, rgbHex, type Background, type Pixels } from './background-removal';
 import {
   EMBLEM_IMAGE_MAX_BYTES,
   EMBLEM_IMAGE_MIN_SIDE,
@@ -45,10 +45,22 @@ import {
   svgToJpeg,
   svgUrl,
   titleFromFile,
+  type EmblemCleanup,
   type EmblemImage,
   type EmblemItem,
   type EmblemRound,
 } from './emblems-api';
+
+/** Generador con Claude y emblemas en SVG: ocultos por ahora (Oscar, 2026-12-10); se sube PNG con croma. */
+const AI_GENERATOR = false;
+const SVG_UPLOADS = false;
+
+/** Restos del croma visibles tras quitar el fondo, con su máscara para revisarlos de cerca. */
+async function residueOf(original: Pixels, result: Pixels, background: Background): Promise<EmblemCleanup['residue']> {
+  const { count, mask } = chromaResidue(original, result, background);
+  if (!count) return null;
+  return { count, maskUrl: (await pixelsToEmblem(mask, 'restos.png')).url };
+}
 
 /** Telas habituales (compartidas con la tienda, que pinta su muestra de color). */
 const FABRICS = GARMENT_FABRICS;
@@ -71,7 +83,9 @@ async function prepareImage(name: string, original: EmblemImage): Promise<{ item
       const holes = isChromaBackground(background);
       visible = removeBackground(pixels, background, { holes });
       const image = await pixelsToEmblem(visible, name);
-      item = { ...item, image, cleanup: { original, background, holes, applied: true } };
+      const residue = await residueOf(pixels, visible, background);
+      item = { ...item, image, cleanup: { original, background, holes, applied: true, residue } };
+      if (residue) notes.push(`${name}: quedan ${residue.count} puntos con algo del verde del fondo; revísalo de cerca`);
       const what = background.colors.length > 1 ? 'los cuadritos del fondo' : `el fondo ${rgbHex(background.colors[0])}`;
       notes.push(
         holes
@@ -123,6 +137,19 @@ export class EmblemsPage {
   protected readonly garments = DRAWN_GARMENTS;
   protected readonly garmentLabels = DRAWN_GARMENT_LABELS;
   protected readonly fabrics = FABRICS;
+
+  protected readonly aiGenerator = AI_GENERATOR;
+  protected readonly svgUploads = SVG_UPLOADS;
+
+  /** «Revisar de cerca»: qué emblema (clave de tarjeta), sobre qué fondo y si se marcan los restos. */
+  protected readonly reviewing = signal<{ title: string; url: string; residue: EmblemCleanup['residue'] } | null>(null);
+  protected readonly reviewBackground = signal<'fabric' | 'white' | 'black' | 'checker'>('fabric');
+  protected readonly showResidue = signal(true);
+
+  protected review(item: EmblemItem): void {
+    if (!item.image) return;
+    this.reviewing.set({ title: item.title, url: item.image.url, residue: item.cleanup?.applied ? (item.cleanup.residue ?? null) : null });
+  }
 
   /** null mientras se pregunta a la API si hay clave de Claude. */
   protected readonly generator = signal<boolean | null>(null);
@@ -270,10 +297,10 @@ export class EmblemsPage {
     input.value = '';
     if (!store || !files.length) return;
     const notes: string[] = [];
-    const svgFiles = files.filter((f) => f.type === 'image/svg+xml' || f.name.toLowerCase().endsWith('.svg'));
+    const svgFiles = SVG_UPLOADS ? files.filter((f) => f.type === 'image/svg+xml' || f.name.toLowerCase().endsWith('.svg')) : [];
     const imageFiles = files.filter((f) => EMBLEM_IMAGE_TYPES.includes(f.type));
     const other = files.filter((f) => !svgFiles.includes(f) && !imageFiles.includes(f));
-    if (other.length) notes.push(`${other.map((f) => f.name).join(', ')}: usa PNG, WebP, JPG o SVG`);
+    if (other.length) notes.push(`${other.map((f) => f.name).join(', ')}: usa PNG, WebP o JPG`);
 
     const items: EmblemItem[] = [];
     for (const f of svgFiles) {
@@ -317,9 +344,14 @@ export class EmblemsPage {
     const key = this.key(round.id, index);
     this.cleaning.set(key);
     try {
-      const image = cleanup.applied
-        ? await pixelsToEmblem(removeBackground(await readPixels(cleanup.original), cleanup.background, { holes: cleanup.holes }), cleanup.original.file.name)
-        : cleanup.original;
+      let image = cleanup.original;
+      cleanup.residue = null;
+      if (cleanup.applied) {
+        const source = await readPixels(cleanup.original);
+        const result = removeBackground(source, cleanup.background, { holes: cleanup.holes });
+        image = await pixelsToEmblem(result, cleanup.original.file.name);
+        cleanup.residue = await residueOf(source, result, cleanup.background);
+      }
       if (item.image && item.image !== cleanup.original) URL.revokeObjectURL(item.image.url);
       const next: EmblemItem = { ...item, image, cleanup };
       this.api.replace(store.id, round.id, index, next);
