@@ -139,7 +139,7 @@
           @if (fewLeft(); as n) {
             <p class="few">{{ n === 1 ? 'Queda la última' : 'Quedan ' + n }}.</p>
           }
-          @if (p.madeToOrder) {
+          @if (showMadeToOrder && p.madeToOrder) {
             <p class="sp-muted small">Se hace a pedido: lo estampamos cuando confirmas tu compra.</p>
           }
 

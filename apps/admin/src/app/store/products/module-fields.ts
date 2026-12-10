@@ -174,7 +174,7 @@ export class OsModuleFields {
     const data = this.data() as Parameters<typeof fieldApplies>[1];
     const references = this.references();
     return this.definition()
-      .fields.filter((field) => fieldApplies(field, data))
+      .fields.filter((field) => !field.hidden && fieldApplies(field, data))
       .map((field) => {
         if (field.type === 'reference') {
           const ref = references[field.source];

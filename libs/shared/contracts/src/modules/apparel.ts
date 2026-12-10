@@ -81,6 +81,8 @@ export const APPAREL_MODULE = {
     {
       key: 'customizable',
       label: 'Personalizable',
+      // Pausado (Oscar, 2026-12-10): el diseño del cliente vuelve más adelante.
+      hidden: true,
       type: 'boolean',
       default: false,
       filter: 'personalizable',
@@ -90,6 +92,7 @@ export const APPAREL_MODULE = {
       key: 'printAreas',
       label: 'Zonas para el diseño del cliente',
       type: 'multiselect',
+      hidden: true,
       when: { field: 'customizable', in: [true] },
       options: [
         { value: 'front', label: 'Frente' },

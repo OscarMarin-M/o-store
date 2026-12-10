@@ -30,6 +30,11 @@ interface FieldBase {
   when?: { field: string; in: readonly (string | boolean)[] };
   /** Nombre corto en el filtro de la lista si `label` es largo: Técnica en vez de Técnicas de estampado. */
   filterLabel?: string;
+  /**
+   * Oculto por ahora: no sale en el formulario, ni en los filtros del admin ni de
+   * la tienda. Lo guardado se conserva; quitar la marca lo vuelve a mostrar.
+   */
+  hidden?: boolean;
 }
 
 export interface TextField extends FieldBase {
@@ -123,7 +128,8 @@ export type FilterableField = SelectField | MultiSelectField | BooleanField;
 export function isFilterable(field: ModuleField): field is FilterableField & { filter: string } {
   return (
     (field.type === 'select' || field.type === 'multiselect' || field.type === 'boolean') &&
-    !!field.filter
+    !!field.filter &&
+    !field.hidden
   );
 }
 

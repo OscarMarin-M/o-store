@@ -51,6 +51,10 @@ function swatchOf(value: string): string | null {
   return GARMENT_FABRICS.find((f) => f.name.toLowerCase() === name)?.fabric ?? SWATCHES[name] ?? null;
 }
 
+/** El diseño propio del cliente y «bajo pedido» quedan ocultos por ahora (ver CLAUDE.md). */
+const CUSTOM_DESIGNS = false;
+const SHOW_MADE_TO_ORDER = false;
+
 @Component({
   selector: 'sp-product',
   imports: [RouterLink, SpIcon, SpDesignSlots],
@@ -185,7 +189,9 @@ export class ProductPage {
     return i >= 0 ? this.chosen()[i] : null;
   });
 
-  protected readonly customizable = computed(() => this.p()?.modules['apparel']?.['customizable'] === true);
+  protected readonly showMadeToOrder = SHOW_MADE_TO_ORDER;
+  /** Subir el diseño del cliente está en pausa (Oscar, 2026-12-10): vuelve con CUSTOM_DESIGNS = true. */
+  protected readonly customizable = computed(() => CUSTOM_DESIGNS && this.p()?.modules['apparel']?.['customizable'] === true);
 
   /** Zonas donde el cliente puede poner su diseño, con su nombre (Frente, Espalda…). */
   protected readonly printAreas = computed<PrintArea[]>(() => {

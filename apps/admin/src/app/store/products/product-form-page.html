@@ -37,6 +37,52 @@
         <os-notice class="message" kind="warning">Este producto está archivado: no se ve en la tienda.</os-notice>
       }
 
+      <div class="layout">
+      <!-- Así lo ve el cliente: arriba en móvil, fija a la derecha en pantallas anchas. -->
+      <aside class="preview" aria-labelledby="preview-title">
+        @let pv = preview();
+        <h2 id="preview-title" class="preview-title">
+          <mat-icon aria-hidden="true">visibility</mat-icon>
+          Así lo ve tu cliente
+        </h2>
+        <div class="preview-card" [class.sold-out]="pv.soldOut">
+          <div class="preview-photo">
+            @if (pv.cover) {
+              <img [src]="pv.cover" alt="" />
+            } @else {
+              <span class="preview-no-photo"><mat-icon aria-hidden="true">add_photo_alternate</mat-icon>Sin foto: añade al menos una</span>
+            }
+            @if (pv.discount) {
+              <span class="preview-sale">−{{ pv.discount }} %</span>
+            }
+          </div>
+          <div class="preview-body">
+            @if (pv.category) {
+              <span class="os-muted preview-category">{{ pv.category }}</span>
+            }
+            <strong class="preview-name">{{ pv.name }}</strong>
+            <span class="preview-price">
+              {{ pv.price ?? 'Bs —' }}
+              @if (pv.compare) {
+                <s class="os-muted">{{ pv.compare }}</s>
+              }
+            </span>
+            <span class="preview-meta">
+              <span [class.os-muted]="!pv.soldOut" [class.preview-out]="pv.soldOut">{{ pv.availability }}</span>
+              @if (pv.variants) { <span class="os-muted">{{ pv.variants }} variantes</span> }
+              <span class="os-muted">{{ pv.photos }} {{ pv.photos === 1 ? 'foto' : 'fotos' }}</span>
+            </span>
+          </div>
+        </div>
+        @if (status() !== 'active') {
+          <p class="preview-note"><mat-icon aria-hidden="true">visibility_off</mat-icon>En borrador: aún no se ve en la tienda.</p>
+        } @else if (publicUrl(); as url) {
+          <a class="preview-link" [href]="url" target="_blank" rel="noopener"><mat-icon aria-hidden="true">open_in_new</mat-icon>Ver en la tienda</a>
+        } @else {
+          <p class="preview-note"><mat-icon aria-hidden="true">schedule</mat-icon>Se verá en la tienda al guardarlo.</p>
+        }
+      </aside>
+
       <form class="form" (ngSubmit)="save()" novalidate>
         <os-form-section heading="Datos" icon="sell" description="Lo que tus clientes ven primero en la tienda.">
           <os-field label="Nombre" hint="Como lo buscarían tus clientes. Ej.: Sobre Phantom Nightmare o Polera oversize negra." [error]="errors()['name']">
@@ -145,11 +191,14 @@
             </p>
           }
 
-          <label class="os-check">
-            <input type="checkbox" name="madeToOrder" [ngModel]="madeToOrder()" (ngModelChange)="madeToOrder.set($event)" />
-            <strong>Bajo pedido</strong>
-            <small>Se fabrica al comprar, como una polera con el diseño del cliente: no lleva stock y nunca se agota.</small>
-          </label>
+          <!-- «Bajo pedido» está en pausa: solo aparece en productos que ya lo tienen, para poder quitarlo. -->
+          @if (product()?.madeToOrder) {
+            <label class="os-check">
+              <input type="checkbox" name="madeToOrder" [ngModel]="madeToOrder()" (ngModelChange)="madeToOrder.set($event)" />
+              <strong>Bajo pedido</strong>
+              <small>Se fabrica al comprar: no lleva stock y nunca se agota. Desmárcalo para llevar stock como el resto.</small>
+            </label>
+          }
 
           <label class="os-check">
             <input type="checkbox" name="hasVariants" [ngModel]="hasVariants()" (ngModelChange)="toggleVariants($event)" />
@@ -283,6 +332,7 @@
           </os-form-section>
         }
       </form>
+      </div>
     }
   }
 }

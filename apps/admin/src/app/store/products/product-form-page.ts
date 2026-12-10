@@ -213,6 +213,48 @@ export class ProductFormPage {
     return option && option.name.trim() && option.values.length ? { name: option.name.trim(), values: option.values } : null;
   });
 
+  // ---- Vista previa: lo que verá el cliente en la tienda ----
+
+  /** Importe en bolivianos (la tienda siempre muestra Bs), o null si no se puede calcular. */
+  private inBob(value: string): number | null {
+    const amount = Number(value.replace(',', '.'));
+    if (!value.trim() || !Number.isFinite(amount)) return null;
+    if (this.currency() === 'BOB') return amount;
+    const rate = this.rate()?.rate;
+    return rate ? convert(amount, 'USD', 'BOB', rate) : null;
+  }
+
+  protected readonly preview = computed(() => {
+    const cover = this.images().find((i) => i.url);
+    const price = this.inBob(this.price());
+    const compare = this.discount() ? this.inBob(this.compareAtPrice()) : null;
+    const stock = this.hasVariants()
+      ? this.variantRows().reduce((sum, row) => sum + (Number(this.variant(row.key).stock) || 0), 0)
+      : Number(this.stock()) || 0;
+    const availability = this.madeToOrder() ? 'Se hace a pedido' : stock === 0 ? 'Agotado' : stock <= 3 ? 'Quedan pocas' : 'Disponible';
+    return {
+      cover: cover?.url ?? null,
+      photos: this.images().filter((i) => i.url).length,
+      name: this.name().trim() || 'Nombre del producto',
+      price: price === null ? null : formatMoney(price, 'BOB'),
+      compare: compare === null ? null : formatMoney(compare, 'BOB'),
+      discount: this.discount(),
+      category: this.categories().find((c) => c.id === this.categoryId())?.name ?? null,
+      availability,
+      soldOut: !this.madeToOrder() && stock === 0,
+      variants: this.variantRows().length,
+    };
+  });
+
+  /** Ficha pública del producto (solo si está guardado y publicado). En desarrollo, la tienda va en el 4300. */
+  protected readonly publicUrl = computed(() => {
+    const product = this.product();
+    const store = this.store();
+    if (!product || product.status !== 'active' || !store?.platformDomain) return null;
+    const local = store.platformDomain.endsWith('.localhost');
+    return `${local ? 'http' : 'https'}://${store.platformDomain}${local ? ':4300' : ''}/producto/${product.slug}`;
+  });
+
   /** «12,09 Bs por dólar, oficial del BCB»: de dónde sale la conversión. */
   protected readonly rateNote = computed(() => {
     const rate = this.rate();
@@ -362,12 +404,16 @@ export class ProductFormPage {
       const saved = this.isNew()
         ? await this.api.create(store.id, parsed.data)
         : await this.api.update(store.id, this.productId() as string, parsed.data);
+      const created = this.isNew();
       this.fill(saved);
       this.message.set(null);
-      this.toast.ok(`Producto guardado con el código ${saved.code}.`);
-      if (this.isNew()) {
-        await this.router.navigate(['/tienda', store.id, 'productos', saved.id], { replaceUrl: true });
-      }
+      // De vuelta a la lista (con sus filtros); el aviso deja abrir lo guardado.
+      this.toast.ok(created ? `${saved.name} creado con el código ${saved.code}.` : `${saved.name} guardado.`, {
+        label: 'Ver producto',
+        commands: ['/tienda', store.id, 'productos', saved.id],
+      });
+      const list = `/tienda/${store.id}/productos`;
+      await this.router.navigate([list], { queryParams: this.lists.query(list) });
     } catch (error) {
       const fields = formKeys(apiFields(error));
       if (Object.keys(fields).length) this.showErrors(fields);
