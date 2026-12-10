@@ -17,7 +17,7 @@
     >
       <mat-icon aria-hidden="true">menu</mat-icon>
       <span class="visually-hidden">Abrir el menú</span>
-      @if (attention.total()) {
+      @if (attention.any()) {
         <span class="dot" aria-hidden="true"></span>
       }
     </button>
@@ -115,6 +115,10 @@
               @if (section.path === 'pedidos' && attention.total(); as n) {
                 <span class="count" [title]="attention.title()">{{ n }}</span>
                 <span class="visually-hidden">: {{ attention.title() }}</span>
+              }
+              @if (section.path === 'whatsapp' && attention.whatsapp(); as n) {
+                <span class="count" [title]="n + ' por atender'">{{ n }}</span>
+                <span class="visually-hidden">: {{ n }} por atender</span>
               }
             </a>
           }

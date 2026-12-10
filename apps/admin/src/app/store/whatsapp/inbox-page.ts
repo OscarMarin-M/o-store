@@ -13,8 +13,10 @@ import {
 } from '@o-stores/contracts';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
+import { AttentionService } from '../../core/attention.service';
 import { OS_UI, type BadgeTone } from '../../ui/ui';
-import { AssistantApi, TOOL_LABELS, assistantError, chatTime, formatPhone } from './assistant-api';
+import { AssistantApi, assistantError, chatTime, formatPhone } from './assistant-api';
+import { describeToolCall } from './tool-calls';
 
 /** Cada cuánto se miran mensajes nuevos con la pestaña visible. */
 const POLL_MS = 4000;
@@ -190,10 +192,18 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
                 <summary>De dónde salió ({{ m.toolCalls.length }} {{ m.toolCalls.length === 1 ? 'consulta' : 'consultas' }})</summary>
                 <ul>
                   @for (t of m.toolCalls; track $index) {
-                    <li>
-                      <strong>{{ toolLabel(t.name) }}</strong>
-                      @if (toolInput(t.input); as i) { <span class="os-muted"> · {{ i }}</span> }
-                      <pre>{{ t.output }}</pre>
+                    @let v = describe(t);
+                    <li [class.empty]="v.empty">
+                      <strong>{{ v.title }}</strong>
+                      @if (v.lines.length) {
+                        <ul class="facts">
+                          @for (line of v.lines; track $index) { <li>{{ line }}</li> }
+                        </ul>
+                      }
+                      <details class="raw">
+                        <summary>Datos técnicos</summary>
+                        <pre>{{ t.output }}</pre>
+                      </details>
                     </li>
                   }
                 </ul>
@@ -372,6 +382,12 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
       font-size: var(--os-text-sm);
       summary { cursor: pointer; color: var(--os-color-text-muted); }
       ul { margin: var(--os-space-1) 0 0; padding-left: var(--os-space-4); }
+      > ul { list-style: none; padding-left: 0; }
+      li { margin-bottom: var(--os-space-1); }
+      li.empty > strong { color: var(--os-color-text-muted); }
+      .facts { margin: 2px 0 0; padding-left: var(--os-space-4); list-style: '– '; }
+      .facts li { margin: 0; overflow-wrap: anywhere; }
+      .raw summary { font-size: 12px; }
       pre {
         max-height: 140px;
         overflow: auto;
@@ -414,6 +430,7 @@ export class InboxPage {
   private readonly api = inject(AssistantApi);
   private readonly stores = inject(StoresService);
   private readonly toast = inject(ToastService);
+  private readonly attention = inject(AttentionService);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   protected readonly filters = CONVERSATION_FILTERS;
@@ -488,6 +505,7 @@ export class InboxPage {
       ]);
       this.conversations.set(list);
       this.attentionCount.set(summary.attention);
+      this.attention.setWhatsapp(storeId, summary.attention);
       this.loadError.set(null);
       const id = this.selectedId();
       if (quiet && id) await this.loadDetail(id);
@@ -642,15 +660,7 @@ export class InboxPage {
     return { sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'No se envió' }[m.status as string] ?? 'Enviando';
   }
 
-  protected toolLabel(name: string): string {
-    return TOOL_LABELS[name] ?? name;
-  }
-
-  protected toolInput(input: unknown): string {
-    if (!input || typeof input !== 'object') return '';
-    const values = Object.values(input as Record<string, unknown>).filter((v) => typeof v === 'string' && v);
-    return values.join(', ');
-  }
+  protected describe = describeToolCall;
 
   protected time = chatTime;
   protected phone = formatPhone;

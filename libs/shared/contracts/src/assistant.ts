@@ -186,3 +186,11 @@ export const DATA_SOURCE_INFO: Record<DataSourceConfigDto['type'], { label: stri
   sheets: { label: 'Google Sheets', description: 'Para negocios sin O-stores: una hoja con productos, preguntas y datos.' },
   demo: { label: 'Datos de demostración', description: 'Una tienda ficticia para probar a Ota.' },
 };
+
+/** Si Ota avisó al cliente de un cambio de estado (`GET business/orders/:id/notice?version=`). */
+export interface OrderNoticeDto {
+  status: 'sent' | 'delivered' | 'read' | 'failed';
+  error: string | null;
+  conversationId: string;
+  createdAt: string;
+}

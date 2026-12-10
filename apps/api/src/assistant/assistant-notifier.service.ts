@@ -45,6 +45,8 @@ export class AssistantNotifier {
         id: `${order.id}:${order.version}`,
         type: 'order.status_changed',
         order: {
+          id: order.id,
+          version: order.version,
           code: `#${String(order.number).padStart(4, '0')}`,
           status: order.status,
           statusText: ORDER_STATUS_LABELS[order.status],

@@ -39,6 +39,10 @@ import { AttentionService } from '../../core/attention.service';
 import { ToastService } from '../../core/toast.service';
 import { AdminTitleStrategy } from '../../core/title.strategy';
 import { NOTIFY_LABELS, statusMessage } from './order-messages';
+import { AssistantApi } from '../whatsapp/assistant-api';
+
+/** Qué pasó con el aviso automático de Ota (null: la tienda no tiene a Ota). */
+type OtaNotice = 'waiting' | 'sent' | 'failed' | 'unknown' | null;
 
 /** Texto del botón que lleva a cada estado. */
 const ACTION_LABELS: Record<OrderStatus, string> = {
@@ -80,6 +84,7 @@ export class OrderDetailPage {
   private readonly stores = inject(StoresService);
   private readonly confirm = inject(ConfirmService);
   private readonly auth = inject(AuthService);
+  private readonly assistant = inject(AssistantApi);
 
   readonly orderId = input.required<string>();
 
@@ -112,7 +117,7 @@ export class OrderDetailPage {
   protected readonly panelError = signal('');
   protected readonly shipmentReference = signal('');
   /** Tras un cambio de estado: avisar al cliente por WhatsApp con el mensaje de ese paso. */
-  protected readonly notify = signal<{ status: OrderStatus; link: string } | null>(null);
+  protected readonly notify = signal<{ status: OrderStatus; version: number; link: string; ota: OtaNotice; error?: string } | null>(null);
   protected readonly notifyLabels = NOTIFY_LABELS;
 
   protected readonly note = signal('');
@@ -185,6 +190,24 @@ export class OrderDetailPage {
     if (!o || !store) return null;
     return whatsappLink(o.customerPhone, `Hola ${o.customerName}, te escribimos de ${store.name} por tu pedido ${formatOrderNumber(o.number)}.`);
   });
+
+  /** Pregunta a Ota unas veces si avisó de esta versión del pedido (el aviso sale en segundo plano). */
+  private async followNotice(storeId: string, orderId: string, version: number): Promise<void> {
+    const update = (ota: OtaNotice, error?: string) =>
+      this.notify.update((n) => (n && n.version === version ? { ...n, ota, error } : n));
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      if (this.notify()?.version !== version) return;
+      try {
+        const notice = await this.assistant.orderNotice(storeId, orderId, version);
+        if (!notice) continue;
+        return notice.status === 'failed' ? update('failed', notice.error ?? undefined) : update('sent');
+      } catch {
+        return update('unknown');
+      }
+    }
+    update('unknown');
+  }
 
   constructor() {
     // La pestaña lleva el número del pedido.
@@ -263,7 +286,10 @@ export class OrderDetailPage {
       // El cliente no se entera solo: se ofrece avisarle con el mensaje de este paso.
       const text = statusMessage(saved, store.name);
       const link = text ? whatsappLink(saved.customerPhone, text) : null;
-      this.notify.set(link ? { status: saved.status, link } : null);
+      // Con Ota, la API ya le avisó por WhatsApp: se comprueba y el enlace queda de respaldo.
+      const withOta = Boolean(store.features.includes('assistant') && saved.customerPhone);
+      this.notify.set(link ? { status: saved.status, version: saved.version, link, ota: withOta ? 'waiting' : null } : null);
+      if (link && withOta) void this.followNotice(store.id, saved.id, saved.version);
       this.message.set(null);
       this.toast.ok(`Pedido ${ORDER_STATUS_LABELS[saved.status].toLowerCase()}.`);
       void this.attention.refresh(store.id, true);

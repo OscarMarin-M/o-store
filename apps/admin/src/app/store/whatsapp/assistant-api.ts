@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
+  OrderNoticeDto,
   AssistantPassDto,
   BusinessDto,
   ChannelInputDto,
@@ -95,6 +96,11 @@ export class AssistantApi {
   discard(storeId: string, messageId: string) {
     return this.request<void>(storeId, 'POST', `/business/messages/${messageId}/discard`, {});
   }
+  /** null: Ota aún no recibió el aviso de esa versión del pedido. */
+  async orderNotice(storeId: string, orderId: string, version: number) {
+    const res = await this.request<{ notice: OrderNoticeDto | null }>(storeId, 'GET', `/business/orders/${orderId}/notice?version=${version}`);
+    return res.notice;
+  }
   simulate(storeId: string, text: string, phone?: string, name?: string) {
     return this.request<{ conversationId: string }>(storeId, 'POST', '/business/simulator', { text, phone, name });
   }
@@ -125,13 +131,3 @@ export function formatPhone(digits: string): string {
   return digits.startsWith('591') && digits.length === 11 ? `+591 ${digits.slice(3)}` : `+${digits}`;
 }
 
-/** Nombre legible de cada herramienta, para «De dónde salió». */
-export const TOOL_LABELS: Record<string, string> = {
-  buscar_productos: 'Buscó en el catálogo',
-  ver_producto: 'Revisó un producto',
-  formas_de_entrega: 'Consultó las entregas',
-  datos_del_negocio: 'Consultó los datos de la tienda',
-  pedidos_del_cliente: 'Buscó pedidos de este número',
-  armar_carrito: 'Armó un enlace de compra',
-  pasar_a_persona: 'Pasó la conversación al equipo',
-};

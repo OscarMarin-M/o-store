@@ -103,14 +103,15 @@ export class Shell {
     await this.router.navigateByUrl('/entrar');
   }
 
-  /** Cuenta lo pendiente de Pedidos, solo si el rol ve Pedidos. */
+  /** Cuenta lo pendiente de Pedidos y de la Bandeja, solo si el rol las ve. */
   private refreshAttention(): Promise<void> {
     const store = this.stores.active();
-    const canSee = this.groupedSections().some((g) => g.sections.some((s) => s.path === 'pedidos'));
-    if (!store || !canSee) {
+    const sees = (path: string) => this.groupedSections().some((g) => g.sections.some((s) => s.path === path));
+    const scope = { orders: sees('pedidos'), whatsapp: sees('whatsapp') };
+    if (!store || (!scope.orders && !scope.whatsapp)) {
       this.attention.clear();
       return Promise.resolve();
     }
-    return this.attention.refresh(store.id);
+    return this.attention.refresh(store.id, false, scope);
   }
 }
