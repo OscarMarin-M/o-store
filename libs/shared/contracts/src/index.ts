@@ -503,3 +503,21 @@ export * from './reports';
 export * from './order-messages';
 export * from './assistant';
 export * from './cart-link';
+
+// ---- Migraciones pendientes (Plataforma, solo super_admin) ----
+
+export interface PendingMigrationsSchemaDto {
+  /** `platform` o `tenant_<slug>`. */
+  schema: string;
+  /** Nombre de la tienda; null para platform. */
+  storeName: string | null;
+  /** Claves como en schema_migrations: `tenant/base/0012_counter_and_stock.sql`. */
+  pending: string[];
+}
+
+export interface PendingMigrationsDto {
+  /** Solo los esquemas con algo pendiente. */
+  schemas: PendingMigrationsSchemaDto[];
+  /** Comando que junta todo en db/sql-editor/pendiente.sql; null si no falta nada. */
+  command: string | null;
+}

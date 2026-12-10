@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { sql, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
 const TENANT_SCHEMA = /^tenant_[a-z0-9_]+$/;
@@ -12,6 +12,19 @@ function quoteIdent(name: string): string {
     throw new Error(`Identificador de esquema no válido: ${name}`);
   }
   return `"${name}"`;
+}
+
+/** Carpetas que tocan a una tienda: la base y las de sus módulos activos. */
+function tenantScopes(schema: string, modules: readonly string[]): string[] {
+  if (!TENANT_SCHEMA.test(schema)) {
+    throw new Error(`Esquema de tienda no válido: ${schema}`);
+  }
+  for (const module of modules) {
+    if (!MODULE_NAME.test(module)) {
+      throw new Error(`Módulo no válido: ${module}`);
+    }
+  }
+  return ['tenant/base', ...modules.map((module) => `tenant/modules/${module}`)];
 }
 
 interface MigrationFile {
@@ -39,18 +52,37 @@ export class MigrationRunner {
     schema: string,
     modules: readonly string[],
   ): Promise<string[]> {
-    if (!TENANT_SCHEMA.test(schema)) {
-      throw new Error(`Esquema de tienda no válido: ${schema}`);
+    return this.apply(trx, schema, tenantScopes(schema, modules));
+  }
+
+  /** Migraciones del repositorio que aún no figuran en platform.schema_migrations. Solo lee. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  pendingPlatform(db: Kysely<any>): Promise<string[]> {
+    return this.pending(db, 'platform', ['platform']);
+  }
+
+  /** Lo mismo para una tienda: base y módulos activos. Solo lee. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  pendingTenant(db: Kysely<any>, schema: string, modules: readonly string[]): Promise<string[]> {
+    return this.pending(db, schema, tenantScopes(schema, modules));
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async pending(db: Kysely<any>, schema: string, scopes: string[]): Promise<string[]> {
+    const target = quoteIdent(schema);
+    const { rows } = await sql<{ table: string | null }>`select to_regclass(${`${target}.schema_migrations`})::text as table`.execute(db);
+    const applied = new Set<string>();
+    if (rows[0]?.table) {
+      const done = await sql<{ name: string }>`select name from ${sql.raw(target)}.schema_migrations`.execute(db);
+      for (const row of done.rows) applied.add(row.name);
     }
-    for (const module of modules) {
-      if (!MODULE_NAME.test(module)) {
-        throw new Error(`Módulo no válido: ${module}`);
+    const names: string[] = [];
+    for (const scope of scopes) {
+      for (const file of await this.list(scope)) {
+        if (!applied.has(file.name)) names.push(file.name);
       }
     }
-    return this.apply(trx, schema, [
-      'tenant/base',
-      ...modules.map((module) => `tenant/modules/${module}`),
-    ]);
+    return names;
   }
 
   /** Devuelve los nombres de las migraciones aplicadas en esta llamada. */

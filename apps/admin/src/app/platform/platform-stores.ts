@@ -17,6 +17,7 @@ import {
   reservedColorIssue,
   similarShade,
   slugify,
+  type PendingMigrationsDto,
   type StoreDto,
   type StoreFeature,
   type StoreModule,
@@ -55,6 +56,41 @@ export class PlatformStores {
   protected readonly moduleDraft = signal<Set<StoreModule>>(new Set());
   protected readonly savingModules = signal(false);
   protected readonly modulesError = signal<string | null>(null);
+
+  /** Migraciones sin aplicar en la base: sin ellas, secciones enteras fallan. */
+  protected readonly migrations = signal<PendingMigrationsDto | null>(null);
+  protected readonly checkingMigrations = signal(false);
+  protected readonly commandCopied = signal(false);
+
+  constructor() {
+    void this.checkMigrations();
+  }
+
+  protected async checkMigrations(): Promise<void> {
+    this.checkingMigrations.set(true);
+    try {
+      this.migrations.set(await this.stores.pendingMigrations());
+    } catch {
+      // Es una ayuda: si falla la comprobación, la página sigue igual.
+    } finally {
+      this.checkingMigrations.set(false);
+    }
+  }
+
+  protected async copyCommand(command: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(command);
+      this.commandCopied.set(true);
+      setTimeout(() => this.commandCopied.set(false), 2000);
+    } catch {
+      // Sin permiso de portapapeles: el comando sigue visible para copiarlo a mano.
+    }
+  }
+
+  /** «tenant/base/0012_counter_and_stock.sql» → «0012_counter_and_stock». */
+  protected migrationNames(pending: readonly string[]): string {
+    return pending.map((name) => name.split('/').pop()!.replace(/\.sql$/, '')).join(', ');
+  }
 
   protected name = '';
   protected slug = '';
