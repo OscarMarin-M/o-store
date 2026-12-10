@@ -160,6 +160,59 @@
         }
       </div>
     }
+
+    <os-card class="daily" heading="Día a día" icon="calendar_view_day" [flush]="true">
+      @if (daily()) {
+        <button mat-button osCardAction type="button" [disabled]="downloadingDaily()" (click)="downloadDaily()">
+          <mat-icon>download</mat-icon>Descargar CSV
+        </button>
+      }
+      @if (daily(); as d) {
+        <div class="os-table-wrap">
+          <table class="os-table">
+            <thead>
+              <tr>
+                <th>Día</th>
+                <th class="os-num">Ventas</th>
+                @for (c of d.channels; track c) {
+                  <th class="os-num">{{ channelLabel(c) }}</th>
+                }
+                <th class="os-num">Pedidos nuevos</th>
+                <th class="os-num">Entregados</th>
+                <th class="os-num">Cancelados</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (day of d.days; track day.day) {
+                <tr [class.quiet]="isQuiet(day)">
+                  <td class="os-cell-main">
+                    <a [routerLink]="['dia', day.day]" [queryParams]="returnParams()">{{ dayLabel(day.day) }}</a>
+                    @if (isQuiet(day)) {
+                      <span class="os-muted">Sin movimiento</span>
+                    }
+                  </td>
+                  <td class="os-num" data-label="Ventas" [class.none]="!day.sales">
+                    {{ day.sales ? money(day.revenue) : '—' }}
+                    @if (day.sales) {
+                      <span class="os-muted count">{{ day.sales }} {{ day.sales === 1 ? 'pedido' : 'pedidos' }}</span>
+                    }
+                  </td>
+                  @for (c of d.channels; track c) {
+                    <td class="os-num" [attr.data-label]="channelLabel(c)" [class.none]="channelRevenue(day, c) === '—'">{{ channelRevenue(day, c) }}</td>
+                  }
+                  <td class="os-num" data-label="Pedidos nuevos" [class.none]="!day.newOrders">{{ day.newOrders || '—' }}</td>
+                  <td class="os-num" data-label="Entregados" [class.none]="!day.delivered">{{ day.delivered || '—' }}</td>
+                  <td class="os-num" data-label="Cancelados" [class.none]="!day.cancelled">{{ day.cancelled || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="os-muted note">Toca un día para ver todo lo que pasó, quién lo hizo y por dónde.</p>
+      } @else {
+        <p class="os-muted note">Para verlo día a día, elige un periodo de 3 meses o menos.</p>
+      }
+    </os-card>
   </div>
 } @else if (state() === 'loading') {
   <p class="os-muted">Cargando…</p>

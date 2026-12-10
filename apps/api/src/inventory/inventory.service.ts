@@ -52,6 +52,7 @@ export class InventoryService {
             'o.number as orderNumber',
             'm.note',
             'm.createdByEmail',
+            'm.origin',
             'm.createdAt',
           ])
           .orderBy('m.createdAt', query.dir)
@@ -113,7 +114,7 @@ export class InventoryService {
       const [movementId] = await recordStock(
         db,
         [{ productId: product.id, variantId: hasVariants ? input.variantId : null, variantLabel, delta, stockAfter: after }],
-        { reason: input.reason, note: input.note, actor: user },
+        { reason: input.reason, note: input.note, actor: user, origin: 'admin' },
       );
       return movementId;
     });

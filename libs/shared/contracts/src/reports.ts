@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { OrderChannel, OrderStatus, PaymentMethod } from './orders';
+import type { ActionOrigin, OrderChannel, OrderStatus, PaymentMethod } from './orders';
 
 /*
  * Inicio y Reportes. Una venta es un pedido pagado (pagado, en preparación,
@@ -131,4 +131,54 @@ export interface StoreHomeDto {
   setup: { hasPublishedProducts: boolean; hasDeliveryMethods: boolean; hasPaymentQr: boolean };
   /** Solo para el dueño (y el super_admin); null para el personal. */
   sales: HomeSalesDto | null;
+}
+
+// ---- Día a día y bitácora ----
+
+/** Lo que pasó en un día (La Paz). Las ventas cuentan el día del pago; el resto, el día en que ocurrió. */
+export interface DaySummaryDto {
+  /** AAAA-MM-DD */
+  day: string;
+  /** Ventas: pedidos pagados ese día (no cancelados después). */
+  revenue: number;
+  sales: number;
+  /** Pedidos creados ese día, por cualquier canal. */
+  newOrders: number;
+  delivered: number;
+  cancelled: number;
+  /** Ingresos de ese día por canal (solo los que vendieron). */
+  byChannel: { channel: OrderChannel; revenue: number; sales: number }[];
+}
+
+export interface DailyReportDto {
+  from: string;
+  to: string;
+  /** Del más reciente al más antiguo, incluidos los días sin movimiento. */
+  days: DaySummaryDto[];
+  /** Canales con ventas en el periodo, para las columnas. */
+  channels: OrderChannel[];
+}
+
+export const dayActivityQuerySchema = z.object({ day: isoDay });
+
+export interface ActivityItemDto {
+  id: string;
+  at: string;
+  kind: 'order' | 'stock';
+  /** «Pedido creado», «Pasó a Enviado: guía 123», «Entrada de 10 u.»… */
+  text: string;
+  orderId: string | null;
+  orderNumber: number | null;
+  /** Cliente del pedido o producto del movimiento. */
+  subject: string | null;
+  /** Total del pedido (eventos de pedido) o cambio de stock con signo (movimientos). */
+  amount: number | null;
+  origin: ActionOrigin;
+  actorEmail: string | null;
+}
+
+export interface DayActivityDto {
+  summary: DaySummaryDto;
+  /** Del más reciente al más antiguo. */
+  items: ActivityItemDto[];
 }

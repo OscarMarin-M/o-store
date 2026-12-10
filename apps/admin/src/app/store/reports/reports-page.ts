@@ -2,10 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   MAX_REPORT_DAYS,
   daysInRange,
+  MONTHLY_FROM_DAYS,
+  type DailyReportDto,
+  type DaySummaryDto,
+  type OrderChannel,
   type SalesBreakdownDto,
   type SalesReportDto,
   type SalesTotalsDto,
@@ -20,6 +24,7 @@ import {
   DEFAULT_PERIOD,
   PERIODS,
   axisLabel,
+  dayLabel,
   formatRange,
   isIsoDay,
   isPeriodKey,
@@ -52,7 +57,7 @@ const units = new Intl.NumberFormat('es-BO');
  */
 @Component({
   selector: 'os-reports-page',
-  imports: [FormsModule, MatButtonModule, OS_UI, OsBarChart],
+  imports: [FormsModule, MatButtonModule, RouterLink, OS_UI, OsBarChart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reports-page.html',
   styleUrl: './reports-page.scss',
@@ -71,6 +76,24 @@ export class ReportsPage {
   protected readonly range = formatRange;
   protected readonly periodName = periodName;
   protected readonly pct = (n: number) => Math.round(n);
+  protected readonly dayLabel = dayLabel;
+  protected readonly channelLabel = (c: OrderChannel) => CHANNEL_LABELS[c];
+  protected readonly daily = signal<DailyReportDto | null>(null);
+  protected readonly downloadingDaily = signal(false);
+  /** Al volver de un día, Reportes conserva el periodo. */
+  protected readonly returnParams = computed(() => {
+    const p = this.params();
+    return { periodo: p.get('periodo'), desde: p.get('desde'), hasta: p.get('hasta') };
+  });
+
+  protected isQuiet(d: DaySummaryDto): boolean {
+    return !d.sales && !d.newOrders && !d.delivered && !d.cancelled;
+  }
+
+  protected channelRevenue(d: DaySummaryDto, c: OrderChannel): string {
+    const row = d.byChannel.find((b) => b.channel === c);
+    return row ? this.money(row.revenue) : '—';
+  }
 
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly store = computed(() => this.stores.active());
@@ -184,10 +207,15 @@ export class ReportsPage {
   protected async load(storeId: string, from: string, to: string): Promise<void> {
     this.state.set('loading');
     try {
-      const report = await this.api.sales(storeId, from, to);
+      // Día a día solo en periodos cortos: con meses de filas deja de servir.
+      const [report, daily] = await Promise.all([
+        this.api.sales(storeId, from, to),
+        daysInRange(from, to) <= MONTHLY_FROM_DAYS ? this.api.daily(storeId, from, to) : Promise.resolve(null),
+      ]);
       const current = this.dates();
       if (this.store()?.id !== storeId || current.from !== from || current.to !== to) return;
       this.report.set(report);
+      this.daily.set(daily);
       this.state.set('ready');
     } catch (error) {
       this.errorText.set(apiMessage(error, 'No se pudo cargar el reporte. Elige otro periodo o recarga la página'));
@@ -211,6 +239,20 @@ export class ReportsPage {
 
   private navigate(queryParams: Record<string, string | null>) {
     return this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  protected async downloadDaily(): Promise<void> {
+    const store = this.store();
+    if (!store) return;
+    const { from, to } = this.dates();
+    this.downloadingDaily.set(true);
+    try {
+      await this.api.downloadDailyCsv(store.id, from, to, `dia-a-dia-${store.slug}-${from}-a-${to}.csv`);
+    } catch (error) {
+      this.toast.error(apiMessage(error, 'No se pudo descargar el CSV. Vuelve a intentarlo'));
+    } finally {
+      this.downloadingDaily.set(false);
+    }
   }
 
   protected async download(): Promise<void> {

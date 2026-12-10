@@ -151,6 +151,7 @@ export class CheckoutPage {
       deliveryCarrier: delivery && m.asksCarrier ? c.carrier : '',
       deliveryAddress: delivery ? c.address : '',
       customerNote: this.note(),
+      origin: this.cart.origin(),
       items: this.cart.items(),
     });
     const extra: Record<string, string> = {};

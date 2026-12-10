@@ -307,7 +307,7 @@ export class ProductsService {
   private async recordEdit(db: TenantQuery, productId: string, before: Map<string, StockChange>, actor: AuthUser | null, note: string | null = null): Promise<void> {
     const after = await this.stockSnapshot(db, productId);
     const changes = [...after.entries()].map(([key, now]) => ({ ...now, delta: now.stockAfter - (before.get(key)?.stockAfter ?? 0) }));
-    await recordStock(db, changes, { reason: 'edit', actor, note });
+    await recordStock(db, changes, { reason: 'edit', actor, note, origin: 'admin' });
   }
 
   private productValues(input: ProductInput) {

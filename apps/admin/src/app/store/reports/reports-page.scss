@@ -150,3 +150,38 @@
     font-size: var(--os-text-sm);
   }
 }
+
+.daily {
+  display: block;
+  margin-top: var(--os-space-4);
+
+  .count {
+    display: block;
+    font-size: var(--os-text-sm);
+  }
+
+  .os-cell-main a {
+    font-weight: 600;
+  }
+
+  .os-cell-main .os-muted {
+    display: block;
+    font-size: var(--os-text-sm);
+  }
+
+  tr.quiet td {
+    color: var(--os-color-text-muted);
+  }
+
+  // En móvil cada día es una tarjeta: sin los «—» se lee de un vistazo.
+  @container (max-width: 560px) {
+    td.none {
+      display: none;
+    }
+
+    .count {
+      display: inline;
+      margin-left: var(--os-space-1);
+    }
+  }
+}

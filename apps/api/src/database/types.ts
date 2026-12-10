@@ -1,6 +1,8 @@
 import type {
+  ActionOrigin,
   DesignFile,
   DeliveryType,
+  OrderChannel,
   OrderEventType,
   OrderStatus,
   PaymentMethod,
@@ -144,7 +146,7 @@ export interface OrdersTable {
   number: Generated<number>;
   status: Generated<OrderStatus>;
   version: Generated<number>;
-  channel: Generated<'admin' | 'online' | 'counter'>;
+  channel: Generated<OrderChannel>;
   customerId: string | null;
   customerName: string;
   customerPhone: string | null;
@@ -207,6 +209,7 @@ export interface OrderEventsTable {
   message: string | null;
   actorId: string | null;
   actorEmail: string | null;
+  origin: ActionOrigin;
   createdAt: Generated<Date>;
 }
 
@@ -223,6 +226,7 @@ export interface StockMovementsTable {
   note: string | null;
   createdBy: string | null;
   createdByEmail: string | null;
+  origin: ActionOrigin;
   createdAt: Generated<Date>;
 }
 

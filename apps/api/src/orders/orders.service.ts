@@ -27,6 +27,7 @@ import {
   type OrderListDto,
   type OrderListQuery,
   type OrderNoteInput,
+  type ActionOrigin,
   type OrderStatus,
   type OrderStatusInput,
   type OrderUpdateInput,
@@ -271,10 +272,10 @@ export class OrdersService {
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow();
       await this.insertItems(db, order.id, items);
-      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user });
-      await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Pedido registrado en el admin' });
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user, origin: 'admin' });
+      await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Pedido registrado en el admin' }, 'admin');
       if (paid) {
-        await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' });
+        await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' }, 'admin');
       }
       return order.id;
     });
@@ -345,11 +346,11 @@ export class OrdersService {
         .returning('id')
         .executeTakeFirstOrThrow();
       await this.insertItems(db, order.id, items);
-      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user });
-      await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Venta en mostrador' });
-      await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' });
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user, origin: 'counter' });
+      await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Venta en mostrador' }, 'counter');
+      await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' }, 'counter');
       if (!toPrepare) {
-        await this.event(db, order.id, user, { type: 'status', fromStatus: 'paid', toStatus: 'delivered', message: 'Entregado en el momento' });
+        await this.event(db, order.id, user, { type: 'status', fromStatus: 'paid', toStatus: 'delivered', message: 'Entregado en el momento' }, 'counter');
       }
       return order.id;
     });
@@ -374,7 +375,7 @@ export class OrdersService {
           );
         }
         // Devuelve el stock de las líneas anteriores y toma el de las nuevas.
-        const edit = { reason: 'order_edit', orderId, actor: user } as const;
+        const edit = { reason: 'order_edit', orderId, actor: user, origin: 'admin' } as const;
         await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), edit);
         await db.deleteFrom('orderItems').where('orderId', '=', orderId).execute();
         const resolved = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
@@ -404,7 +405,7 @@ export class OrdersService {
       await this.event(db, orderId, user, {
         type: 'updated',
         message: input.items ? 'Datos y productos editados' : 'Datos del pedido editados',
-      });
+      }, 'admin');
     });
     return this.load(tenant.db, orderId);
   }
@@ -417,6 +418,7 @@ export class OrdersService {
   async checkout(storeId: string, input: CheckoutInput): Promise<CheckoutResultDto> {
     const tenant = await this.tenants.forStore(storeId, { public: true });
     const token = randomBytes(24).toString('base64url');
+    const channel = input.origin === 'whatsapp' ? 'whatsapp' : 'online';
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'online', tenant.storeId);
@@ -444,7 +446,7 @@ export class OrdersService {
           customerNote: input.customerNote,
           notes: null,
           status: 'pending_payment',
-          channel: 'online',
+          channel,
           ...totals,
           exchangeRate: rate,
           accessTokenHash: tokenHash(token),
@@ -452,8 +454,14 @@ export class OrdersService {
         .returning('id')
         .executeTakeFirstOrThrow();
       await this.insertItems(db, order.id, items);
-      await recordStock(db, taken, { reason: 'sale', orderId: order.id });
-      await this.event(db, order.id, null, { type: 'created', toStatus: 'pending_payment', message: 'Pedido hecho en la tienda online' });
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id, origin: channel });
+      await this.event(
+        db,
+        order.id,
+        null,
+        { type: 'created', toStatus: 'pending_payment', message: channel === 'whatsapp' ? 'Pedido hecho con el enlace de Ota' : 'Pedido hecho en la tienda online' },
+        channel,
+      );
       return order.id;
     });
     return { order: await this.publicLoad(tenant.db, { id: orderId }), accessToken: token };
@@ -546,7 +554,7 @@ export class OrdersService {
       await this.event(db, o.id, null, {
         type: 'note',
         message: current.paymentProofAt ? 'El cliente cambió el comprobante de pago' : 'El cliente envió el comprobante de pago',
-      });
+      }, 'online');
     });
     return this.publicLoad(tenant.db, { id: o.id });
   }
@@ -599,7 +607,7 @@ export class OrdersService {
         const current = await db.selectFrom('orders').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
         // Pudo pagarse o cancelarse mientras tanto.
         if (!current || current.status !== 'pending_payment' || current.paymentProofAt) return;
-        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id });
+        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id, origin: 'system' });
         await db
           .updateTable('orders')
           .set({ status: 'cancelled', version: current.version + 1, updatedAt: new Date() })
@@ -610,7 +618,7 @@ export class OrdersService {
           fromStatus: 'pending_payment',
           toStatus: 'cancelled',
           message: `Cancelado solo: no se pagó en ${hours} ${hours === 1 ? 'hora' : 'horas'}`,
-        });
+        }, 'system');
         cancelled++;
       });
     }
@@ -630,7 +638,7 @@ export class OrdersService {
         );
       }
       if (to === 'cancelled') {
-        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user });
+        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user, origin: 'admin' });
       }
       const payment =
         to === 'paid' && current.status === 'pending_payment'
@@ -655,7 +663,7 @@ export class OrdersService {
         fromStatus: current.status,
         toStatus: to,
         message: input.note,
-      });
+      }, 'admin');
     });
     const order = await this.load(tenant.db, orderId);
     // Con Ota activo, el cliente recibe el aviso por WhatsApp sin que nadie lo envíe a mano.
@@ -668,7 +676,7 @@ export class OrdersService {
     const { db } = await this.tenants.forStore(storeId);
     const exists = await db.selectFrom('orders').select('id').where('id', '=', orderId).executeTakeFirst();
     if (!exists) throw new NotFoundException('Pedido no encontrado');
-    await this.event(db, orderId, user, { type: 'note', message: input.message });
+    await this.event(db, orderId, user, { type: 'note', message: input.message }, 'admin');
     return this.load(db, orderId);
   }
 
@@ -984,6 +992,7 @@ export class OrdersService {
     orderId: string,
     user: Actor,
     e: { type: 'created' | 'status' | 'updated' | 'note'; fromStatus?: OrderStatus; toStatus?: OrderStatus; message?: string | null },
+    origin: ActionOrigin,
   ): Promise<void> {
     await db
       .insertInto('orderEvents')
@@ -995,6 +1004,7 @@ export class OrdersService {
         message: e.message ?? null,
         actorId: user?.id ?? null,
         actorEmail: user?.email ?? null,
+        origin,
         // now() es la hora de inicio de la transacción: varios eventos de una
         // misma escritura empatarían y el historial saldría desordenado.
         createdAt: sql<Date>`clock_timestamp()`,
@@ -1075,6 +1085,7 @@ export class OrdersService {
       })),
       events: events.map((e) => ({
         id: e.id,
+        origin: e.origin,
         type: e.type,
         fromStatus: e.fromStatus,
         toStatus: e.toStatus,
