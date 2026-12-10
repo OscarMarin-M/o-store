@@ -8,6 +8,32 @@
   }
 </header>
 
+@if (migrations()?.command; as command) {
+  <os-notice kind="warning" class="migrations">
+    <p><strong>Faltan migraciones en la base.</strong> Sin ellas, algunas secciones fallan («relation does not exist»).</p>
+    <ul>
+      @for (s of migrations()!.schemas; track s.schema) {
+        <li><strong>{{ s.storeName ?? 'Plataforma' }}</strong> ({{ s.schema }}): {{ migrationNames(s.pending) }}</li>
+      }
+    </ul>
+    <ol>
+      <li>En la terminal del proyecto, ejecuta: <code>{{ command }}</code></li>
+      <li>Abre <code>db/sql-editor/pendiente.sql</code>, cópialo y ejecútalo en el SQL Editor de Supabase.</li>
+      <li>Vuelve aquí y pulsa «Comprobar de nuevo».</li>
+    </ol>
+    <div class="migrations-actions">
+      <button mat-button type="button" (click)="copyCommand(command)">
+        <mat-icon>{{ commandCopied() ? 'check' : 'content_copy' }}</mat-icon>
+        {{ commandCopied() ? 'Copiado' : 'Copiar comando' }}
+      </button>
+      <button mat-button type="button" [disabled]="checkingMigrations()" (click)="checkMigrations()">
+        <mat-icon>refresh</mat-icon>
+        Comprobar de nuevo
+      </button>
+    </div>
+  </os-notice>
+}
+
 @if (creating()) {
   <form class="create" (ngSubmit)="create()" novalidate>
     <os-form-section heading="Nueva tienda" icon="add_business" description="Se crea sin productos y con el tema inicial; después se ajustan logo, colores y dominios.">

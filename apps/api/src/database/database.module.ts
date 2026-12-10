@@ -3,6 +3,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppConfig } from '../config/app-config';
 import { DatabaseService } from './database.service';
 import { MigrationRunner } from './migration-runner';
+import { MigrationStatus } from './migration-status';
 
 /** Cliente de Supabase con la clave secreta: invitaciones y URLs firmadas de Storage. */
 export const SUPABASE_ADMIN = Symbol('SUPABASE_ADMIN');
@@ -13,6 +14,7 @@ export type SupabaseAdmin = SupabaseClient;
   providers: [
     AppConfig,
     DatabaseService,
+    MigrationStatus,
     {
       provide: MigrationRunner,
       useFactory: (config: AppConfig) => new MigrationRunner(config.migrationsDir),
@@ -27,6 +29,6 @@ export type SupabaseAdmin = SupabaseClient;
       inject: [AppConfig],
     },
   ],
-  exports: [AppConfig, DatabaseService, MigrationRunner, SUPABASE_ADMIN],
+  exports: [AppConfig, DatabaseService, MigrationRunner, MigrationStatus, SUPABASE_ADMIN],
 })
 export class DatabaseModule {}

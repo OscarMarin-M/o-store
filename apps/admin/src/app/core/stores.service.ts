@@ -4,6 +4,7 @@ import type {
   CreateStoreInput,
   LogoUploadDto,
   LogoUploadInput,
+  PendingMigrationsDto,
   StoreDto,
   StoreModule,
   UpdateStoreInput,
@@ -83,6 +84,11 @@ export class StoresService {
     );
     this.replace(store);
     return store;
+  }
+
+  /** Migraciones del repositorio sin aplicar en la base (solo super_admin). */
+  pendingMigrations(): Promise<PendingMigrationsDto> {
+    return firstValueFrom(this.http.get<PendingMigrationsDto>('/api/platform/migrations/pending'));
   }
 
   /** Pide a la API una URL firmada para subir el logo directo a Storage. */

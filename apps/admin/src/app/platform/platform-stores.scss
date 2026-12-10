@@ -69,3 +69,22 @@
   padding: 0;
   border: 0;
 }
+
+.migrations {
+  margin-block-end: var(--os-space-4, 1rem);
+
+  p, ul, ol { margin: 0 0 0.5rem; }
+  ul, ol { padding-inline-start: 1.25rem; }
+
+  code {
+    font-family: var(--os-font-mono, ui-monospace, monospace);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+}
+
+.migrations-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

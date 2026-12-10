@@ -24,7 +24,7 @@ import type { TenantDB } from '../database/types';
  * servicios tal como lo harían contra Supabase.
  */
 
-const MIGRATIONS = fileURLToPath(new URL('../../../../db/migrations', import.meta.url));
+export const MIGRATIONS = fileURLToPath(new URL('../../../../db/migrations', import.meta.url));
 
 /** Conecta Kysely con PGlite: una sola conexión, como un cliente de pg. */
 class PGliteDriver implements Driver {

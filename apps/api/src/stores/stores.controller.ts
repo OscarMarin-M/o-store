@@ -32,6 +32,7 @@ import {
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, IsSuperAdmin, Public, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
+import { MigrationStatus } from '../database/migration-status';
 import { StoresService } from './stores.service';
 
 @Controller('stores')
@@ -159,5 +160,17 @@ export class PublicStoresController {
   @Get('resolve')
   resolve(@Query('host') host?: string) {
     return this.stores.resolveByHost(typeof host === 'string' ? host : '');
+  }
+}
+
+/** Estado de la base para Plataforma: migraciones del repositorio sin aplicar. */
+@Controller('platform')
+export class PlatformController {
+  constructor(private readonly migrations: MigrationStatus) {}
+
+  @Get('migrations/pending')
+  @Roles('super_admin')
+  pendingMigrations() {
+    return this.migrations.check();
   }
 }

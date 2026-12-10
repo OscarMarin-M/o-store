@@ -6,6 +6,7 @@ import { AppModule } from './app/app.module';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { trustProxySetting } from './common/rate-limit';
 import { runCli } from './cli';
+import { MigrationStatus } from './database/migration-status';
 
 // Nx ya carga .env al usar `nx serve`; esto cubre ejecutar el bundle directo con node.
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -28,6 +29,8 @@ async function bootstrap() {
   const port = process.env.PORT || 3000;
   await app.listen(port);
   Logger.log(`API en http://localhost:${port}/${globalPrefix}`);
+  // Avisa de migraciones sin aplicar (sin esperar: el arranque no depende de ello).
+  void app.get(MigrationStatus).warnAtStartup();
 }
 
 bootstrap().catch((error) => {
