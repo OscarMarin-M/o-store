@@ -37,6 +37,7 @@ export const STORE_SECTIONS: StoreSection[] = [
   { path: 'clientes', label: 'Clientes', icon: 'group', roles: ownerOnly, group: 'Ventas' },
   { path: 'whatsapp', label: 'Bandeja', icon: 'forum', roles: everyone, group: 'WhatsApp', feature: 'assistant' },
   { path: 'ota', label: 'Ota', icon: 'support_agent', roles: ownerOnly, group: 'WhatsApp', feature: 'assistant' },
+  { path: 'ota-para-ti', label: 'Ota para ti', icon: 'mark_chat_read', roles: ownerOnly, group: 'WhatsApp', feature: 'assistant_owner' },
   { path: 'whatsapp-conexion', label: 'Conexión', icon: 'link', roles: ownerOnly, group: 'WhatsApp', feature: 'assistant' },
   { path: 'equipo', label: 'Equipo', icon: 'badge', roles: ownerOnly, group: 'Tienda', feature: 'team' },
   { path: 'apariencia', label: 'Logo y colores', icon: 'palette', roles: ownerOnly, group: 'Tienda' },

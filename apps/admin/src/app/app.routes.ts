@@ -34,6 +34,7 @@ const SECTION_PAGES: Record<string, Loader> = {
     import('./store/settings/settings-page').then((m) => m.SettingsPage),
   whatsapp: () => import('./store/whatsapp/inbox-page').then((m) => m.InboxPage),
   ota: () => import('./store/whatsapp/ota-page').then((m) => m.OtaPage),
+  'ota-para-ti': () => import('./store/whatsapp/owner-ota-page').then((m) => m.OwnerOtaPage),
   'whatsapp-conexion': () => import('./store/whatsapp/connection-page').then((m) => m.ConnectionPage),
 };
 

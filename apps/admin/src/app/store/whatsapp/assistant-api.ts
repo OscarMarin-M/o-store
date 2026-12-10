@@ -12,6 +12,8 @@ import type {
   ConversationStatus,
   ConversationSummaryDto,
   InboxSummaryDto,
+  OwnerLinkCodeDto,
+  OwnerPanelDto,
   UpdateBusinessDto,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -40,7 +42,7 @@ export class AssistantApi {
     return this.pending;
   }
 
-  private async request<T>(storeId: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown, retried = false): Promise<T> {
+  private async request<T>(storeId: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, retried = false): Promise<T> {
     const pass = await this.ensurePass(storeId, retried);
     try {
       return await firstValueFrom(
@@ -103,6 +105,23 @@ export class AssistantApi {
   }
   simulate(storeId: string, text: string, phone?: string, name?: string) {
     return this.request<{ conversationId: string }>(storeId, 'POST', '/business/simulator', { text, phone, name });
+  }
+
+  // ---- Ota para el dueño ----
+  ownerPanel(storeId: string) {
+    return this.request<OwnerPanelDto>(storeId, 'GET', '/business/owner');
+  }
+  ownerCode(storeId: string) {
+    return this.request<OwnerLinkCodeDto>(storeId, 'POST', '/business/owner/code', {});
+  }
+  ownerUnlink(storeId: string, linkId: string) {
+    return this.request<void>(storeId, 'DELETE', `/business/owner/links/${linkId}`);
+  }
+  ownerTestHistory(storeId: string) {
+    return this.request<ChatMessageDto[]>(storeId, 'GET', '/business/owner/test');
+  }
+  ownerTest(storeId: string, text: string) {
+    return this.request<ChatMessageDto[]>(storeId, 'POST', '/business/owner/test', { text });
   }
 }
 

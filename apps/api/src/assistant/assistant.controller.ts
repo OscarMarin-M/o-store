@@ -22,7 +22,7 @@ import { NoRateLimit } from '../common/rate-limit';
 import { ZodBody } from '../common/zod-body.pipe';
 import { AppConfig } from '../config/app-config';
 import { DatabaseService } from '../database/database.service';
-import { signAssistantPass, verifyAssistantPass } from './assistant-pass';
+import { readAssistantPass, signAssistantPass, type AssistantClaims } from './assistant-pass';
 import { IntegrationsService } from './integrations.service';
 
 /** Duración del pase del admin; el admin pide otro antes de que venza. */
@@ -72,13 +72,14 @@ export class IntegrationGuard implements CanActivate {
   constructor(private readonly config: AppConfig) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<AuthedRequest>();
+    const req = context.switchToHttp().getRequest<AuthedRequest & { assistantPass?: AssistantClaims }>();
     const secret = this.config.assistantSecret;
     const header = req.headers['authorization'];
     const token = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : '';
-    const storeId = secret && token ? await verifyAssistantPass(secret, token) : null;
-    if (!storeId) throw new UnauthorizedException('Pase de integración inválido');
-    if (storeId !== req.params['storeId']) throw new ForbiddenException('El pase es de otra tienda');
+    const claims = secret && token ? await readAssistantPass(secret, token) : null;
+    if (!claims) throw new UnauthorizedException('Pase de integración inválido');
+    if (claims.storeId !== req.params['storeId']) throw new ForbiddenException('El pase es de otra tienda');
+    req.assistantPass = claims;
     return true;
   }
 }

@@ -194,3 +194,138 @@ export interface OrderNoticeDto {
   conversationId: string;
   createdAt: string;
 }
+
+// ---- Ota para el dueño: consultas por WhatsApp (solo lectura) ----
+//
+// El asistente llama a /integrations/stores/:storeId/owner/* con un pase de tipo
+// «owner» que lleva el usuario vinculado (sub). O-stores comprueba en cada
+// llamada que siga siendo dueño de esa tienda y que la opción esté activa. Los
+// textos ya van en español para que el asistente no tenga que traducir estados.
+
+export const OWNER_SALES_PERIODS = ['today', 'yesterday', 'last7', 'last30', 'this_month', 'last_month'] as const;
+export type OwnerSalesPeriod = (typeof OWNER_SALES_PERIODS)[number];
+export const OWNER_SALES_PERIOD_LABELS: Record<OwnerSalesPeriod, string> = {
+  today: 'Hoy',
+  yesterday: 'Ayer',
+  last7: 'Últimos 7 días',
+  last30: 'Últimos 30 días',
+  this_month: 'Este mes',
+  last_month: 'Mes pasado',
+};
+
+export const ownerSalesQuerySchema = z.object({ period: z.enum(OWNER_SALES_PERIODS).default('today') });
+
+export const OWNER_ORDER_VIEWS = ['open', 'to_collect', 'to_prepare', 'to_deliver', 'delivered', 'cancelled', 'all'] as const;
+export const ownerOrdersQuerySchema = z.object({
+  view: z.enum(OWNER_ORDER_VIEWS).default('open'),
+  q: z.string().trim().max(100).default(''),
+});
+
+export const ownerStockQuerySchema = z.object({ q: z.string().trim().max(100).default('') });
+
+export interface OwnerAccessDto {
+  storeName: string;
+}
+
+export interface OwnerMoneyDto {
+  revenue: number;
+  orders: number;
+  units: number;
+  averageOrder: number;
+}
+
+export interface OwnerSalesDto {
+  period: OwnerSalesPeriod;
+  periodText: string;
+  /** AAAA-MM-DD, días de La Paz. */
+  from: string;
+  to: string;
+  totals: OwnerMoneyDto;
+  /** Mismo número de días justo antes. */
+  previous: OwnerMoneyDto;
+  topProducts: { name: string; units: number; revenue: number }[];
+  /** «Tienda online», «Mostrador»… */
+  byChannel: { label: string; orders: number; revenue: number }[];
+  byPayment: { label: string; orders: number; revenue: number }[];
+}
+
+export interface OwnerOrderSummaryDto {
+  /** #0042 */
+  code: string;
+  statusText: string;
+  customerName: string;
+  total: number;
+  units: number;
+  /** El cliente subió el comprobante y falta revisarlo. */
+  proofToReview: boolean;
+  createdAt: string;
+}
+
+export interface OwnerOrderListDto {
+  viewText: string;
+  total: number;
+  /** Los 10 más recientes. */
+  items: OwnerOrderSummaryDto[];
+}
+
+export interface OwnerOrderDto extends OwnerOrderSummaryDto {
+  customerPhone: string | null;
+  channelText: string;
+  deliveryText: string;
+  shipmentReference: string | null;
+  paymentText: string | null;
+  paidAt: string | null;
+  subtotal: number;
+  discount: number;
+  deliveryCost: number;
+  customerNote: string | null;
+  items: { name: string; quantity: number; lineTotal: number; madeToOrder: boolean }[];
+  /** Últimos cambios, del más reciente al más antiguo. */
+  history: { at: string; text: string }[];
+}
+
+export interface OwnerOverviewDto {
+  /** Lo que espera al equipo. */
+  attention: { toReview: number; toPrepare: number; toDeliver: number; expiringSoon: number };
+  today: OwnerMoneyDto;
+  last7: OwnerMoneyDto;
+  previous7: OwnerMoneyDto;
+  lowStock: { name: string; stock: number }[];
+  lowStockTotal: number;
+  recentOrders: OwnerOrderSummaryDto[];
+}
+
+export interface OwnerStockItemDto {
+  /** Nombre con la variante: «Polera Cóndor, M / Negro». */
+  name: string;
+  code: string;
+  /** null = bajo pedido, sin stock. */
+  stock: number | null;
+  priceBob: number;
+  published: boolean;
+}
+
+// Panel «Ota para ti» (copia de whatsapp-assistant/src/contracts).
+
+export interface OwnerLinkDto {
+  id: string;
+  /** Solo dígitos, con código de país. */
+  phone: string;
+  /** Lo vinculó quien mira el panel. */
+  mine: boolean;
+  linkedAt: string;
+}
+
+export interface OwnerPanelDto {
+  /** false si Ota no usa O-stores como fuente (sin ventas ni pedidos que consultar). */
+  available: boolean;
+  links: OwnerLinkDto[];
+  pendingCodeExpiresAt: string | null;
+}
+
+export interface OwnerLinkCodeDto {
+  code: string;
+  expiresAt: string;
+  /** Lo que hay que enviar por WhatsApp. */
+  command: string;
+}

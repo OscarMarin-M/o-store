@@ -19,5 +19,6 @@ import { PaymentsService } from '../payments/payments.service';
   imports: [AuthModule, CatalogModule, AssistantModule],
   controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController],
   providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

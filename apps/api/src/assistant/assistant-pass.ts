@@ -6,7 +6,8 @@ import { jwtVerify, SignJWT } from 'jose';
  * quién es (aud), para qué tienda (sid) y para qué sirve (typ):
  * - typ «admin»: el admin llama al asistente en nombre de un usuario (rol incluido).
  * - typ «event»: la API avisa al asistente de un cambio de pedido.
- * - el asistente llama a /integrations con iss «whatsapp-assistant».
+ * - el asistente llama a /integrations con iss «whatsapp-assistant»; para las
+ *   consultas del dueño, con typ «owner» y el usuario vinculado en sub.
  */
 
 export const OSTORES_ISSUER = 'o-stores';
@@ -36,16 +37,33 @@ export async function signAssistantPass(
   return { token, expiresAt };
 }
 
-/** Pase del asistente para las rutas de integración: devuelve la tienda (sid) o null. */
-export async function verifyAssistantPass(secret: string, token: string): Promise<string | null> {
+/** Lo que dice un pase del asistente: tienda, tipo («owner» al consultar por el dueño) y usuario. */
+export interface AssistantClaims {
+  storeId: string;
+  typ: string | null;
+  userId: string | null;
+}
+
+/** Pase del asistente para las rutas de integración: sus datos, o null si no es válido. */
+export async function readAssistantPass(secret: string, token: string): Promise<AssistantClaims | null> {
   try {
     const { payload } = await jwtVerify(token, key(secret), {
       issuer: ASSISTANT_ISSUER,
       audience: OSTORES_ISSUER,
       algorithms: ['HS256'],
     });
-    return typeof payload['sid'] === 'string' ? payload['sid'] : null;
+    if (typeof payload['sid'] !== 'string') return null;
+    return {
+      storeId: payload['sid'],
+      typ: typeof payload['typ'] === 'string' ? payload['typ'] : null,
+      userId: typeof payload.sub === 'string' ? payload.sub : null,
+    };
   } catch {
     return null;
   }
+}
+
+/** Pase del asistente para las rutas de integración: devuelve la tienda (sid) o null. */
+export async function verifyAssistantPass(secret: string, token: string): Promise<string | null> {
+  return (await readAssistantPass(secret, token))?.storeId ?? null;
 }
