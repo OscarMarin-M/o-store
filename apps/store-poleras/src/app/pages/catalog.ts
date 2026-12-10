@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  afterNextRender,
   Component,
   DestroyRef,
   ElementRef,
@@ -12,6 +13,7 @@ import {
   linkedSignal,
   resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -24,6 +26,7 @@ import {
   type StorefrontSort,
 } from '@o-stores/contracts';
 import { CatalogApi, Seo, StoreContext } from '@o-stores/storefront-core';
+import { NavigationMemory, type ListSnapshot } from '../navigation-memory';
 import { SpProductCard } from '../ui/product-card';
 
 const SORTS: { value: StorefrontSort; label: string }[] = [
@@ -180,6 +183,7 @@ export class CatalogPage {
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(Seo);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly memory = inject(NavigationMemory);
 
   /** De la ruta /categoria/:slug; vacío en /productos. */
   readonly slug = input<string>();
@@ -225,15 +229,36 @@ export class CatalogPage {
     ),
   }));
 
-  /** Primera página: se pinta en el servidor. */
-  protected readonly first = resource({ params: () => this.query(), loader: ({ params }) => this.catalog.products(params) });
+  /** Identifica la lista (categoría + filtros) para recordarla al volver de una ficha. */
+  private readonly key = computed(() => JSON.stringify([this.slug() ?? '', this.query()]));
+  /** Lo que ya estaba cargado si se vuelve con «atrás»; al cambiar de filtros se olvida. */
+  private readonly restored = linkedSignal<string, ListSnapshot | null>({
+    source: this.key,
+    // untracked: restore() lee la navegación en curso, que no debe volver a calcular esto al terminar.
+    computation: (key, prev) => (prev ? null : untracked(() => this.memory.restore(key))),
+  });
+
+  /** Primera página: se pinta en el servidor (no se pide si se recuperó la lista). */
+  protected readonly first = resource({
+    params: () => (this.restored() ? undefined : this.query()),
+    loader: ({ params }) => this.catalog.products(params),
+  });
   /** Las siguientes se añaden al final; al cambiar filtros vuelve a la primera. */
-  protected readonly items = linkedSignal<ProductCardDto[]>(() => this.first.value()?.items ?? []);
-  protected readonly next = linkedSignal<string | null>(() => this.first.value()?.nextCursor ?? null);
+  protected readonly items = linkedSignal<ProductCardDto[]>(() => this.restored()?.items ?? this.first.value()?.items ?? []);
+  protected readonly next = linkedSignal<string | null>(() => this.restored()?.next ?? this.first.value()?.nextCursor ?? null);
   protected readonly loadingMore = signal(false);
   private readonly more = viewChild<ElementRef<HTMLElement>>('more');
 
   constructor() {
+    // Volver atrás: la lista ya está pintada con lo de antes; se baja al mismo punto.
+    const back = this.restored();
+    if (back) afterNextRender(() => window.scrollTo({ top: back.scrollY, behavior: 'instant' }));
+    if (this.browser) {
+      // Copia viva de la lista: al destruirse la página, el resource ya se ha vaciado.
+      let shown: Omit<ListSnapshot, 'scrollY'> | null = null;
+      effect(() => (shown = { key: this.key(), items: this.items(), next: this.next() }));
+      inject(DestroyRef).onDestroy(() => shown && this.memory.save(shown));
+    }
     // Buscadores: la categoría con su foto; una categoría que no existe da 404 y
     // una búsqueda no se indexa (los filtros no cambian la canónica, que va sin ?).
     effect(() => {
@@ -246,7 +271,7 @@ export class CatalogPage {
       this.seo.set({
         title: this.q() ? `Buscar «${this.q()}»` : name,
         description: category ? `${category.name} en ${store.name}. ${store.tagline ?? ''}` : `Todo el catálogo de ${store.name}. ${store.tagline ?? ''}`,
-        image: this.first.value()?.items.find((p) => p.coverUrl)?.coverUrl ?? null,
+        image: this.items().find((p) => p.coverUrl)?.coverUrl ?? null,
         noindex: !!this.q(),
       });
     });

@@ -49,9 +49,14 @@
         </div>
 
         <div class="info">
-          @if (p.category; as c) {
-            <a class="crumb" [routerLink]="['/categoria', c.slug]">{{ c.parent ? c.parent.name + ' / ' : '' }}{{ c.name }}</a>
-          }
+          <nav class="trail" aria-label="Volver">
+            <button type="button" class="back" (click)="goBack()">
+              <sp-icon name="back" />{{ backLabel() }}
+            </button>
+            @if (p.category; as c) {
+              <a class="crumb" [routerLink]="['/categoria', c.slug]">{{ c.parent ? c.parent.name + ' / ' : '' }}{{ c.name }}</a>
+            }
+          </nav>
           <h1>{{ p.name }}</h1>
           @if (placement(); as where) {
             <p class="placement">{{ where }}</p>
