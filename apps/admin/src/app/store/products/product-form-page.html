@@ -138,6 +138,13 @@
             </os-field>
           }
 
+          @if (!isNew() && !madeToOrder()) {
+            <p class="stock-history os-field-message">
+              Para registrar mercadería que llega, un conteo o una merma, usa Inventario: queda anotado con su motivo.
+              <a [routerLink]="['/tienda', store.id, 'inventario']" [queryParams]="{ producto: productId() }">Ver movimientos de stock</a>
+            </p>
+          }
+
           <label class="os-check">
             <input type="checkbox" name="madeToOrder" [ngModel]="madeToOrder()" (ngModelChange)="madeToOrder.set($event)" />
             <strong>Bajo pedido</strong>

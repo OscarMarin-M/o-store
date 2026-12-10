@@ -481,6 +481,7 @@ export * from './errors';
 export * from './modules';
 export * from './customers';
 export * from './orders';
+export * from './inventory';
 export * from './designs';
 export * from './delivery';
 export * from './storefront';

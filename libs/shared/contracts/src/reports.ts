@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import type { OrderStatus, PaymentMethod } from './orders';
-
-export type OrderChannel = 'admin' | 'online';
+import type { OrderChannel, OrderStatus, PaymentMethod } from './orders';
 
 /*
  * Inicio y Reportes. Una venta es un pedido pagado (pagado, en preparación,

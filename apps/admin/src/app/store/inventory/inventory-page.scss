@@ -1,0 +1,143 @@
+.message,
+.movement,
+.filter-note {
+  display: block;
+  margin-bottom: var(--os-space-4);
+}
+
+.search {
+  width: min(320px, 100%);
+}
+
+.pick {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--os-space-2);
+}
+
+.results {
+  max-height: 280px;
+  margin: 0;
+  padding: var(--os-space-1);
+  overflow-y: auto;
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+  background: var(--os-color-bg);
+  list-style: none;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+  width: 100%;
+  padding: var(--os-space-2);
+  border: 0;
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--os-color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: -2px;
+  }
+}
+
+.result-main {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  .os-muted {
+    font-weight: 400;
+  }
+}
+
+.stock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chosen {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+  padding: var(--os-space-2) var(--os-space-3);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+
+  img,
+  .no-photo {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--os-radius-field);
+    object-fit: cover;
+    background: var(--os-color-surface-raised);
+  }
+
+  .now {
+    color: var(--os-color-text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.chosen-main {
+  display: grid;
+  flex: 1;
+  min-width: 160px;
+}
+
+.os-fieldset {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.preview {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+
+  &.bad {
+    color: var(--os-color-danger);
+  }
+}
+
+.when {
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.os-cell-main > * {
+  display: block;
+}
+
+.note {
+  display: block;
+  font-size: var(--os-text-sm);
+}
+
+.delta {
+  font-weight: 600;
+}
+
+.who {
+  font-size: var(--os-text-sm);
+  overflow-wrap: anywhere;
+}

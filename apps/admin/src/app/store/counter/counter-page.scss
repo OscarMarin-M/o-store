@@ -1,0 +1,302 @@
+// Vender: catálogo a la izquierda y la venta a la derecha (fija al bajar). En
+// móvil, una columna: buscar arriba y la venta debajo; «Cobrar» va en la barra
+// fija de la cabecera (.actions).
+
+.message {
+  margin-bottom: var(--os-space-4);
+}
+
+.layout {
+  display: grid;
+  gap: var(--os-space-5);
+  align-items: start;
+
+  @media (min-width: 960px) {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  }
+}
+
+.catalog {
+  display: grid;
+  gap: var(--os-space-3);
+  min-width: 0;
+}
+
+.results {
+  margin: 0;
+  padding: var(--os-space-1);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+  background: var(--os-color-bg);
+  list-style: none;
+}
+
+.catalog .results {
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+}
+
+.customers {
+  margin-top: var(--os-space-2);
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--os-space-2);
+  border: 0;
+  border-radius: var(--os-radius-field);
+  background: none;
+  color: var(--os-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--os-color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--os-color-focus);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  img,
+  .no-photo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--os-radius-field);
+    object-fit: cover;
+    background: var(--os-color-surface-raised);
+  }
+
+  .mat-icon {
+    flex: none;
+    color: var(--os-color-text-muted);
+  }
+}
+
+.result-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+
+  .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    .os-muted {
+      font-weight: 400;
+    }
+  }
+
+  .code {
+    font-size: var(--os-text-sm);
+  }
+}
+
+.price {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stock {
+  min-width: 80px;
+  font-size: var(--os-text-sm);
+  text-align: right;
+}
+
+// Cuántas unidades de ese producto ya están en la venta.
+.in-sale {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--os-store-color);
+  border-radius: 999px;
+  font-size: var(--os-text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .stock {
+    display: none;
+  }
+}
+
+// ---- La venta ----
+
+.ticket {
+  display: grid;
+  gap: var(--os-space-3);
+  padding: var(--os-space-4);
+
+  @media (min-width: 960px) {
+    position: sticky;
+    top: calc(var(--os-header-height, 88px) + var(--os-space-3));
+  }
+
+  h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    font-size: var(--os-text-lg);
+  }
+
+  .count {
+    font-size: var(--os-text-sm);
+    font-weight: 400;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: var(--os-space-4) 0;
+  text-align: center;
+}
+
+.lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: var(--os-space-2);
+    align-items: center;
+    padding: var(--os-space-2) 0;
+    border-bottom: 1px solid var(--os-color-line);
+
+    &.invalid .line-name {
+      color: var(--os-color-danger);
+    }
+  }
+}
+
+.line-name {
+  display: grid;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  .os-muted {
+    font-weight: 400;
+  }
+
+  .unit {
+    font-size: var(--os-text-sm);
+  }
+}
+
+.line-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+
+  input {
+    width: 40px;
+    padding: 4px;
+    border: 1px solid var(--os-color-line);
+    border-radius: var(--os-radius-field);
+    background: var(--os-color-bg);
+    color: var(--os-color-text);
+    font: inherit;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.line-total {
+  min-width: 72px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.os-totals {
+  margin: 0;
+}
+
+.pay {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  .os-segmented {
+    flex-wrap: wrap;
+  }
+}
+
+.cash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-3);
+  align-items: center;
+
+  os-field {
+    flex: 1 1 160px;
+  }
+}
+
+.change {
+  margin: 0;
+  font-size: var(--os-text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  // Faltar dinero no es un error (puede que aún esté escribiendo): tinta secundaria.
+  &.short {
+    color: var(--os-color-text-muted);
+  }
+}
+
+.customer {
+  display: grid;
+  gap: var(--os-space-3);
+}
+
+.new-customer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-3);
+
+  os-field {
+    flex: 1 1 140px;
+  }
+}
+
+.customer-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-2);
+  padding: var(--os-space-2) var(--os-space-3);
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-field);
+
+  span {
+    flex: 1;
+  }
+}
+
+.add-customer {
+  justify-self: start;
+}

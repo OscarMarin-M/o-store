@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   DELIVERY_TYPE_LABELS,
   formatOrderNumber,
+  ORDER_CHANNEL_LABELS,
   ORDER_STATUS_LABELS,
   orderListQuerySchema,
   OWNER_SALES_PERIOD_LABELS,
@@ -23,8 +24,6 @@ import { TenantDbService } from '../../catalog/tenant-db.service';
 import { OrdersService } from '../../orders/orders.service';
 import { addDays, ReportsService, todayInLaPaz } from '../../reports/reports.service';
 
-/** Canales de venta en palabras (un canal nuevo sin etiqueta se muestra tal cual). */
-const CHANNEL_TEXT: Record<string, string> = { online: 'Tienda online', admin: 'Desde el admin', counter: 'Mostrador' };
 
 const VIEW_TEXT: Record<string, string> = {
   open: 'Pedidos abiertos',
@@ -104,7 +103,7 @@ export class OwnerQueriesService {
       totals: money(report.totals),
       previous: money(report.previous),
       topProducts: report.topProducts.slice(0, 5).map((p) => ({ name: p.name, units: p.units, revenue: p.revenue })),
-      byChannel: report.byChannel.map((b) => ({ label: CHANNEL_TEXT[b.key] ?? b.key, orders: b.orders, revenue: b.revenue })),
+      byChannel: report.byChannel.map((b) => ({ label: ORDER_CHANNEL_LABELS[b.key], orders: b.orders, revenue: b.revenue })),
       byPayment: report.byPayment.map((b) => ({
         label: b.key ? PAYMENT_METHOD_LABELS[b.key] : 'Sin indicar',
         orders: b.orders,
@@ -175,7 +174,7 @@ function orderDetail(o: OrderDto): OwnerOrderDto {
     units: o.items.reduce((n, i) => n + i.quantity, 0),
     proofToReview: o.status === 'pending_payment' && o.paymentProof !== null,
     createdAt: o.createdAt,
-    channelText: CHANNEL_TEXT[o.channel] ?? o.channel,
+    channelText: ORDER_CHANNEL_LABELS[o.channel],
     deliveryText: delivery,
     shipmentReference: o.shipmentReference,
     paymentText: o.paymentMethod ? PAYMENT_METHOD_LABELS[o.paymentMethod] : null,

@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
+  CounterSaleInput,
   OrderDto,
   OrderInput,
   OrderListDto,
@@ -44,6 +45,11 @@ export class OrdersApi {
 
   addNote(storeId: string, id: string, message: string): Promise<OrderDto> {
     return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/notes`, { message }));
+  }
+
+  /** Venta en mostrador (Vender). */
+  counterSale(storeId: string, input: CounterSaleInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/counter`, input));
   }
 
   sellable(storeId: string, q: string): Promise<SellableDto[]> {

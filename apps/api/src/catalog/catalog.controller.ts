@@ -29,7 +29,8 @@ import {
   type SetProductStatusInput,
   type UpdateStoreSettingsInput,
 } from '@o-stores/contracts';
-import { Public, Roles } from '../auth/decorators';
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser, Public, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
 import { CategoriesService } from './categories.service';
 import { ExchangeRateService } from './exchange-rate.service';
@@ -70,8 +71,9 @@ export class CatalogController {
   create(
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(productInputSchema)) body: ProductInput,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.products.create(storeId, body);
+    return this.products.create(storeId, body, user);
   }
 
   @Post('products/image-upload')
@@ -99,8 +101,9 @@ export class CatalogController {
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Param('productId', ParseUUIDPipe) productId: string,
     @Body(new ZodBody(productInputSchema)) body: ProductInput,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.products.update(storeId, productId, body);
+    return this.products.update(storeId, productId, body, user);
   }
 
   /** Publicar, pasar a borrador o archivar. */

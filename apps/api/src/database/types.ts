@@ -5,6 +5,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Role,
+  StockReason,
 } from '@o-stores/contracts';
 import type { Generated } from 'kysely';
 
@@ -143,7 +144,7 @@ export interface OrdersTable {
   number: Generated<number>;
   status: Generated<OrderStatus>;
   version: Generated<number>;
-  channel: Generated<'admin' | 'online'>;
+  channel: Generated<'admin' | 'online' | 'counter'>;
   customerId: string | null;
   customerName: string;
   customerPhone: string | null;
@@ -197,6 +198,8 @@ export interface OrderItemsTable {
 
 export interface OrderEventsTable {
   id: Generated<string>;
+  /** Orden de inserción (bigint como texto). */
+  seq: Generated<string>;
   orderId: string;
   type: OrderEventType;
   fromStatus: OrderStatus | null;
@@ -204,6 +207,22 @@ export interface OrderEventsTable {
   message: string | null;
   actorId: string | null;
   actorEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
+export interface StockMovementsTable {
+  id: Generated<string>;
+  seq: Generated<string>;
+  productId: string;
+  variantId: string | null;
+  variantLabel: string | null;
+  delta: number;
+  stockAfter: number;
+  reason: StockReason;
+  orderId: string | null;
+  note: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
   createdAt: Generated<Date>;
 }
 
@@ -242,4 +261,5 @@ export interface TenantDB {
   orderEvents: OrderEventsTable;
   deliveryMethods: DeliveryMethodsTable;
   deliveryZones: DeliveryZonesTable;
+  stockMovements: StockMovementsTable;
 }
