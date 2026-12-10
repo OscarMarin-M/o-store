@@ -70,7 +70,7 @@
                     <td class="os-cell-main">
                       <a class="number" [routerLink]="['/tienda', s.id, 'pedidos', o.id]">{{ orderNumber(o.number) }}</a>
                     </td>
-                    <td data-label="Cliente">{{ o.customerName }}</td>
+                    <td class="customer" data-label="Cliente" [title]="o.customerName">{{ o.customerName }}</td>
                     <td data-label="Estado">
                       @if (o.proofToReview) {
                         <os-badge tone="warning">Comprobante</os-badge>
@@ -79,7 +79,7 @@
                       }
                     </td>
                     <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
-                    <td class="os-num os-muted" data-label="Registrado">{{ when(o.createdAt) }}</td>
+                    <td class="os-num os-muted when" data-label="Registrado">{{ when(o.createdAt) }}</td>
                   </tr>
                 }
               </tbody>

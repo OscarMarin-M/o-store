@@ -46,7 +46,7 @@ export class OsCardAction {}
         width: 20px;
         height: 20px;
         font-size: 20px;
-        color: var(--os-color-text-muted);
+        color: var(--os-color-info);
       }
     }
     h2 {

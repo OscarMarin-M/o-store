@@ -147,12 +147,19 @@ export const appRoutes: Route[] = [
           import('./platform/platform-stores').then((m) => m.PlatformStores),
       },
       {
+        path: 'roles',
+        title: 'Roles y permisos',
+        loadComponent: () => import('./roles/roles-page').then((m) => m.RolesPage),
+      },
+      {
         path: 'tienda/:storeId',
         canActivate: [storeAccessGuard],
         loadComponent: () =>
           import('./store/store-layout').then((m) => m.StoreLayout),
         children: [
           { path: '', pathMatch: 'full', redirectTo: STORE_SECTIONS[0].path },
+          // Fuera del menú de la tienda: se abre desde tu rol (pie del menú) y desde Plataforma.
+          { path: 'roles', title: 'Roles y permisos', loadComponent: () => import('./roles/roles-page').then((m) => m.RolesPage) },
           ...STORE_SECTIONS.map(
             (section): Route => ({
               path: section.path,

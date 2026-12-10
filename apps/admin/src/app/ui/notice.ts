@@ -27,6 +27,7 @@ const ICONS: Record<NoticeKind, string> = {
     '[class.os-notice-ok]': "kind() === 'ok'",
     '[class.os-notice-error]': "kind() === 'error'",
     '[class.os-notice-warning]': "kind() === 'warning'",
+    '[class.os-notice-info]': "kind() === 'info'",
     '[attr.role]': "kind() === 'error' ? 'alert' : 'status'",
   },
   template: `
@@ -49,6 +50,7 @@ const ICONS: Record<NoticeKind, string> = {
     :host(.os-notice-ok) { --tone: var(--os-color-success); }
     :host(.os-notice-error) { --tone: var(--os-color-danger); }
     :host(.os-notice-warning) { --tone: var(--os-color-accent); }
+    :host(.os-notice-info) { --tone: var(--os-color-info); background: linear-gradient(var(--os-color-info-soft), var(--os-color-info-soft)), var(--os-color-surface); }
     mat-icon { flex: none; color: var(--tone); }
     .os-notice-body { min-width: 0; padding-top: 1px; }
   `,
