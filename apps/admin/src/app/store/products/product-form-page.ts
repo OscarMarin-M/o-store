@@ -496,6 +496,8 @@ export class ProductFormPage {
   private buildInput() {
     const number = (value: string) => (value.trim() === '' ? NaN : Number(value.replace(',', '.')));
     const variants = this.hasVariants();
+    const loaded = this.product();
+    const loadedVariants = new Map(loaded?.variants.map((v) => [keyOf(v.optionValues), v.stock]));
     return {
       name: this.name(),
       code: this.code().trim() ? this.code().trim().toUpperCase() : undefined,
@@ -504,6 +506,8 @@ export class ProductFormPage {
       compareAtPrice: this.compareAtPrice().trim() === '' ? null : number(this.compareAtPrice()),
       priceCurrency: this.currency(),
       stock: variants || this.madeToOrder() ? 0 : number(this.stock()),
+      // Lo que se veía al abrir: la API conserva las ventas hechas mientras se edita.
+      stockBase: loaded?.stock,
       madeToOrder: this.madeToOrder(),
       status: this.status(),
       categoryId: this.categoryId(),
@@ -523,6 +527,7 @@ export class ProductFormPage {
               optionValues: row.values,
               price: d.price.trim() === '' ? null : number(d.price),
               stock: this.madeToOrder() ? 0 : number(d.stock),
+              stockBase: loadedVariants.get(row.key),
             };
           })
         : [],

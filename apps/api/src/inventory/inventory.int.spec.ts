@@ -222,4 +222,38 @@ describe('mostrador e inventario (Postgres en memoria)', () => {
     expect((await movements({ q: 'condor' })).items.every((m) => m.productName === 'Polera Cóndor')).toBe(true);
     expect((await movements({ reason: 'loss' })).items).toHaveLength(1);
   });
+
+  it('guardar la ficha no pisa el stock que cambió mientras se editaba', async () => {
+    // Se abre la ficha con 20; mientras tanto entran 3 (o se vende algo).
+    const llaveroInput = (v: Record<string, unknown>) => productInputSchema.parse({ name: 'Llavero', price: 15, status: 'active', ...v });
+    await inventory.record(storeId, stockMovementInputSchema.parse({ productId: llavero.id, reason: 'restock', quantity: 3 }), user);
+    // Sin tocar el stock: se conserva el de la base.
+    await products.update(storeId, llavero.id, llaveroInput({ name: 'Llavero metálico', stock: 20, stockBase: 20 }), user);
+    expect((await products.get(storeId, llavero.id)).stock).toBe(23);
+    // Tocándolo con la base desfasada: 409 con el número actual.
+    const conflict = await rejection(products.update(storeId, llavero.id, llaveroInput({ stock: 30, stockBase: 20 }), user));
+    expect(fieldsOf(conflict).stock).toContain('ahora hay 23');
+    // Con la base al día, manda lo escrito.
+    await products.update(storeId, llavero.id, llaveroInput({ stock: 30, stockBase: 23 }), user);
+    expect((await products.get(storeId, llavero.id)).stock).toBe(30);
+
+    // Variantes: lo mismo por cada una.
+    const p = await products.get(storeId, polera.id);
+    const [s, m] = p.variants;
+    const poleraInput = (sStock: number) =>
+      productInputSchema.parse({
+        name: 'Polera Cóndor',
+        price: 120,
+        status: 'active',
+        optionNames: ['Talla'],
+        variants: [
+          { optionValues: ['S'], stock: sStock, stockBase: s.stock },
+          { optionValues: ['M'], stock: m.stock, stockBase: m.stock },
+        ],
+      });
+    await inventory.record(storeId, stockMovementInputSchema.parse({ productId: polera.id, variantId: s.id, reason: 'restock', quantity: 2 }), user);
+    await products.update(storeId, polera.id, poleraInput(s.stock), user);
+    expect((await products.get(storeId, polera.id)).variants[0].stock).toBe(s.stock + 2);
+    expect(fieldsOf(await rejection(products.update(storeId, polera.id, poleraInput(50), user)))['variants.0.stock']).toMatch(/^S: El stock cambió/);
+  });
 });
