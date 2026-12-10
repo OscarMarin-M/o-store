@@ -266,6 +266,8 @@ export const variantInputSchema = z.strictObject({
   /** null = usa el precio del producto. */
   price: money.nullable().default(null),
   stock: stock.default(0),
+  /** Stock que mostraba el formulario al abrirse (ver productInputSchema.stockBase). */
+  stockBase: stock.optional(),
 });
 export type VariantInput = z.infer<typeof variantInputSchema>;
 
@@ -284,6 +286,12 @@ export const productInputSchema = z
     priceCurrency: z.enum(CURRENCIES).default('BOB'),
     /** Solo cuenta si el producto no tiene variantes ni es bajo pedido. */
     stock: stock.default(0),
+    /**
+     * Al editar: stock que mostraba el formulario al abrirse. Si no se tocó, se
+     * conserva el de la base (pudo venderse algo mientras tanto); si se tocó y
+     * la base también cambió, la API responde 409 en vez de pisar la venta.
+     */
+    stockBase: stock.optional(),
     /** Se fabrica al comprar: no lleva stock y nunca se agota. */
     madeToOrder: z.boolean().default(false),
     status: z.enum(PRODUCT_STATUSES).default('draft'),

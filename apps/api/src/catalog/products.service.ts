@@ -218,6 +218,7 @@ export class ProductsService {
         .executeTakeFirst();
       if (!current) throw new NotFoundException('Producto no encontrado');
       const before = await this.stockSnapshot(trx.withSchema(tenant.schema), productId);
+      input = keepConcurrentStock(input, before);
       const code = input.code ?? current.code;
       // La dirección sigue al nombre; los enlaces viejos llevan el código al final
       // y la tienda los redirige (StorefrontService.product busca por código).
@@ -483,4 +484,28 @@ export class ProductsService {
       updatedAt: row.updatedAt.toISOString(),
     };
   }
+}
+
+/**
+ * Stock final al guardar la ficha. El formulario manda el stock que mostraba al
+ * abrirse (`stockBase`): si el usuario no lo tocó, se conserva el de la base,
+ * que pudo cambiar por una venta mientras tanto; si lo tocó y la base también
+ * cambió, 409 en vez de pisar la venta. Sin `stockBase` (otros clientes), manda
+ * lo recibido, como antes.
+ */
+export function keepConcurrentStock(input: ProductInput, before: Map<string, StockChange>): ProductInput {
+  if (input.madeToOrder) return input;
+  const resolve = (wanted: number, base: number | undefined, current: number | undefined, field: string, what = ''): number => {
+    if (base === undefined || current === undefined || current === base) return wanted;
+    if (wanted === base) return current;
+    throw new ConflictException(fieldError(field, `${what}El stock cambió mientras editabas (¿una venta?): ahora hay ${current}. Revisa el número y guarda de nuevo`));
+  };
+  return {
+    ...input,
+    stock: input.optionNames.length ? input.stock : resolve(input.stock, input.stockBase, before.get('')?.stockAfter, 'stock'),
+    variants: input.variants.map((v, i) => ({
+      ...v,
+      stock: resolve(v.stock, v.stockBase, before.get(v.optionValues.join('\u0000'))?.stockAfter, `variants.${i}.stock`, `${v.optionValues.join(' / ')}: `),
+    })),
+  };
 }
