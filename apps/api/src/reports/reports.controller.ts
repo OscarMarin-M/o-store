@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { salesReportQuerySchema, type SalesReportQuery } from '@o-stores/contracts';
+import { dayActivityQuerySchema, salesReportQuerySchema, type SalesReportQuery } from '@o-stores/contracts';
+import type { z } from 'zod';
 import type { Access } from '../auth/auth.types';
 import { CurrentAccess, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
@@ -35,5 +36,35 @@ export class ReportsController {
     @Query(new ZodBody(salesReportQuerySchema)) query: SalesReportQuery,
   ) {
     return this.reports.salesCsv(storeId, query.from, query.to);
+  }
+
+  /** Un resumen por día del periodo (ventas por canal, pedidos nuevos, entregados, cancelados). */
+  @Get('reports/daily')
+  @Roles('store_owner')
+  daily(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(salesReportQuerySchema)) query: SalesReportQuery,
+  ) {
+    return this.reports.daily(storeId, query.from, query.to);
+  }
+
+  @Get('reports/daily.csv')
+  @Roles('store_owner')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  dailyCsv(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(salesReportQuerySchema)) query: SalesReportQuery,
+  ) {
+    return this.reports.dailyCsv(storeId, query.from, query.to);
+  }
+
+  /** Bitácora: todo lo que pasó un día y por dónde. */
+  @Get('reports/activity')
+  @Roles('store_owner')
+  activity(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(dayActivityQuerySchema)) query: z.infer<typeof dayActivityQuerySchema>,
+  ) {
+    return this.reports.activity(storeId, query.day);
   }
 }

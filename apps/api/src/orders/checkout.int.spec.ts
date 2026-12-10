@@ -16,6 +16,7 @@ import type { AppConfig } from '../config/app-config';
 import type { SupabaseAdmin } from '../database/database.module';
 import { DeliveryService } from '../delivery/delivery.service';
 import { PaymentsService } from '../payments/payments.service';
+import { ReportsService, todayInLaPaz } from '../reports/reports.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
@@ -279,5 +280,29 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     const withProof = await store.tenant.db.selectFrom('orders').select('status').where('paymentProofAt', 'is not', null).executeTakeFirstOrThrow();
     expect(withProof.status).toBe('pending_payment');
     expect(await orders.expireUnpaid(storeId, later)).toBe(0);
+  });
+
+  it('la compra con el enlace de Ota cuenta como WhatsApp y la bitácora dice por dónde pasó cada cosa', async () => {
+    const { order } = await orders.checkout(storeId, guest({ origin: 'whatsapp', deliveryZoneId: envio.zones[0].id }));
+    const row = await store.tenant.db.selectFrom('orders').select(['id', 'channel']).where('number', '=', order.number).executeTakeFirstOrThrow();
+    expect(row.channel).toBe('whatsapp');
+
+    const reports = new ReportsService(store.tenants as unknown as TenantDbService);
+    const today = todayInLaPaz();
+    const { summary, items } = await reports.activity(storeId, today);
+    expect(summary.day).toBe(today);
+    expect(summary.newOrders).toBeGreaterThanOrEqual(8);
+    expect(summary.cancelled).toBe(7);
+    // Lo último primero: la compra por WhatsApp.
+    expect(items[0]).toMatchObject({ kind: 'order', origin: 'whatsapp', text: 'Pedido hecho con el enlace de Ota', orderId: row.id });
+    const origins = new Set(items.map((i) => i.origin));
+    expect([...origins]).toEqual(expect.arrayContaining(['online', 'whatsapp', 'admin', 'system']));
+    expect(items.find((i) => i.origin === 'system')?.text).toBe('Pasó a «Cancelado»: Cancelado solo: no se pagó en 24 horas');
+
+    const daily = await reports.daily(storeId, today, today);
+    expect(daily.days).toHaveLength(1);
+    expect(daily.days[0]?.cancelled).toBe(7);
+    const csv = await reports.dailyCsv(storeId, today, today);
+    expect(csv.split('\r\n')[0]).toContain('Día;Ventas (Bs);Pedidos pagados');
   });
 });

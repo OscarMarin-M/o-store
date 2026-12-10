@@ -19,7 +19,6 @@ const SECTION_PAGES: Record<string, Loader> = {
   inicio: () => import('./store/home/home-page').then((m) => m.HomePage),
   vender: () => import('./store/counter/counter-page').then((m) => m.CounterPage),
   inventario: () => import('./store/inventory/inventory-page').then((m) => m.InventoryPage),
-  reportes: () => import('./store/reports/reports-page').then((m) => m.ReportsPage),
   categorias: () =>
     import('./store/categories/categories-page').then((m) => m.CategoriesPage),
   apariencia: () =>
@@ -57,6 +56,14 @@ const sizeGuideForm: Loader = () =>
 
 /** Secciones con varias pantallas dentro (lista y detalle). */
 const SECTION_CHILDREN: Record<string, Route[]> = {
+  reportes: [
+    { path: '', loadComponent: () => import('./store/reports/reports-page').then((m) => m.ReportsPage) },
+    {
+      path: 'dia/:dia',
+      title: 'Bitácora del día',
+      loadComponent: () => import('./store/reports/day-activity-page').then((m) => m.DayActivityPage),
+    },
+  ],
   productos: [
     {
       path: '',

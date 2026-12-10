@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { optionalText } from './customers';
 import { listQuerySchema } from './lists';
+import type { ActionOrigin } from './orders';
 
 /*
  * Movimientos de stock. Cada cambio de stock queda anotado con su motivo; los
@@ -68,5 +69,6 @@ export interface StockMovementDto {
   orderNumber: number | null;
   note: string | null;
   createdByEmail: string | null;
+  origin: ActionOrigin;
   createdAt: string;
 }

@@ -67,6 +67,14 @@ const weekdayShort = fmt({ weekday: 'short' });
 const monthYear = fmt({ month: 'long', year: 'numeric' });
 const monthShort = fmt({ month: 'short' });
 
+const weekdayDayMonth = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+
+/** «Mar, 9 dic»: un día en una fila de tabla. */
+export function dayLabel(day: string): string {
+  const text = weekdayDayMonth.format(noon(day)).replace(/\./g, '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** «3 nov – 2 dic 2026»; el año solo una vez si coincide. */
 export function formatRange(from: string, to: string): string {
   if (from === to) return dayMonthYear.format(noon(from));

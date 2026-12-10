@@ -24,13 +24,28 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const DELIVERY_TYPES = ['pickup', 'delivery'] as const;
 export type DeliveryType = (typeof DELIVERY_TYPES)[number];
 
-/** Por dónde entró: el admin (WhatsApp, a mano), la tienda online o el mostrador (Vender). */
-export const ORDER_CHANNELS = ['admin', 'online', 'counter'] as const;
+/**
+ * Por dónde entró: el admin (a mano), la tienda online, el mostrador (Vender) o
+ * WhatsApp (el cliente pagó con el enlace de carrito que le armó Ota).
+ */
+export const ORDER_CHANNELS = ['admin', 'online', 'counter', 'whatsapp'] as const;
 export type OrderChannel = (typeof ORDER_CHANNELS)[number];
 export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
   online: 'Tienda online',
+  whatsapp: 'WhatsApp (Ota)',
   admin: 'Desde el admin',
   counter: 'Mostrador',
+};
+
+/** Por dónde se hizo una acción (evento de pedido o movimiento de stock). */
+export const ACTION_ORIGINS = ['online', 'whatsapp', 'admin', 'counter', 'system'] as const;
+export type ActionOrigin = (typeof ACTION_ORIGINS)[number];
+export const ACTION_ORIGIN_LABELS: Record<ActionOrigin, string> = {
+  online: 'Tienda online',
+  whatsapp: 'WhatsApp (Ota)',
+  admin: 'Admin',
+  counter: 'Mostrador',
+  system: 'Automático',
 };
 
 export const PAYMENT_METHODS = ['qr', 'cash', 'transfer', 'card', 'other'] as const;
@@ -353,6 +368,7 @@ export interface OrderEventDto {
   toStatus: OrderStatus | null;
   message: string | null;
   actorEmail: string | null;
+  origin: ActionOrigin;
   createdAt: string;
 }
 
@@ -417,6 +433,8 @@ export const checkoutInputSchema = z.strictObject({
   deliveryCarrier: optionalText(80),
   deliveryAddress: optionalText(500),
   customerNote: optionalText(1000),
+  /** El carrito llegó por un enlace de Ota: la venta cuenta como WhatsApp. */
+  origin: z.enum(['whatsapp']).optional(),
   items: z
     .array(orderItemInputSchema)
     .min(1, 'Tu carrito está vacío')

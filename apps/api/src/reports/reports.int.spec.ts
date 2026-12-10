@@ -189,6 +189,40 @@ describe('reportes de ventas (Postgres en memoria)', () => {
     expect(staff.sales).toBeNull();
   });
 
+  it('día a día: ventas por canal, pedidos nuevos y cancelados', async () => {
+    const r = await reports.daily(storeId, addDays(today, -2), today);
+    expect(r.days.map((d) => d.day)).toEqual([today, addDays(today, -1), addDays(today, -2)]);
+    expect(r.days[0]).toEqual({
+      day: today,
+      revenue: 390,
+      sales: 2,
+      newOrders: 5,
+      delivered: 0,
+      cancelled: 1,
+      byChannel: [{ channel: 'admin', revenue: 390, sales: 2 }],
+    });
+    expect(r.days[1]).toMatchObject({ revenue: 0, newOrders: 0 });
+    expect(r.channels).toEqual(['admin']);
+
+    const csv = (await reports.dailyCsv(storeId, today, today)).replace('\uFEFF', '').trim().split('\r\n');
+    expect(csv[0]).toBe('Día;Ventas (Bs);Pedidos pagados;Desde el admin (Bs);Pedidos nuevos;Entregados;Cancelados');
+    expect(csv[1]).toBe(`${today};390.00;2;390.00;5;0;1`);
+  });
+
+  it('bitácora del día: quién, qué y por dónde, lo más reciente primero', async () => {
+    const { summary, items } = await reports.activity(storeId, today);
+    expect(summary.sales).toBe(2);
+    const orderItems = items.filter((i) => i.kind === 'order');
+    // 5 pedidos creados, 4 pagados y 1 cancelado.
+    expect(orderItems).toHaveLength(10);
+    expect(orderItems.every((i) => i.origin === 'admin' && i.actorEmail === user.email)).toBe(true);
+    expect(orderItems[0]).toMatchObject({ subject: 'Leo', text: 'Pedido registrado en el admin' });
+    expect(items.some((i) => i.text.startsWith('Pasó a «Cancelado»'))).toBe(true);
+    const sorted = [...items].sort((a, b) => b.at.localeCompare(a.at));
+    expect(items.map((i) => i.at)).toEqual(sorted.map((i) => i.at));
+    expect(items.filter((i) => i.kind === 'stock').every((i) => i.orderId === null)).toBe(true);
+  });
+
   it('avisa de los pedidos online que vencen pronto', async () => {
     const pending = await store.tenant.db.selectFrom('orders').select('id').where('customerName', '=', 'Leo').executeTakeFirstOrThrow();
     await store.tenant.db

@@ -30,6 +30,9 @@ const lineKey = (productId: string, variantId: string | null) => `${productId}/$
  * Carrito de la tienda: vive en el navegador (localStorage por tienda), así se
  * conserva al recargar o al volver otro día, sin cuenta.
  */
+/** Días que una compra sigue contando como «llegó por WhatsApp». */
+const ORIGIN_DAYS = 7;
+
 @Injectable({ providedIn: 'root' })
 export class Cart {
   private readonly context = inject(StoreContext);
@@ -102,6 +105,23 @@ export class Cart {
 
   clear(): void {
     this.lines.set([]);
+    const id = this.context.id();
+    if (this.browser && id) localStorage.removeItem(this.originKey(id));
+  }
+
+  /**
+   * «whatsapp» si el cliente llegó con un enlace de carrito de Ota en los últimos
+   * días: la venta cuenta para WhatsApp aunque termine de pagar en la web.
+   */
+  origin(): 'whatsapp' | undefined {
+    const id = this.context.id();
+    if (!this.browser || !id) return undefined;
+    const at = Number(localStorage.getItem(this.originKey(id)));
+    return at && Date.now() - at < ORIGIN_DAYS * 86_400_000 ? 'whatsapp' : undefined;
+  }
+
+  private originKey(storeId: string): string {
+    return `o-stores:cart-origin:${storeId}`;
   }
 
   /** Las líneas como las pide la API al comprar. */
@@ -151,7 +171,11 @@ export class Cart {
         // Producto que ya no existe o dejó de publicarse: se salta.
       }
     }
-    if (added) this.open.set(true);
+    if (added) {
+      this.open.set(true);
+      const id = this.context.id();
+      if (id) localStorage.setItem(this.originKey(id), String(Date.now()));
+    }
   }
 
   private storageKey(storeId: string): string {

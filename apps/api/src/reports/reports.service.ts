@@ -7,6 +7,12 @@ import {
   MONTHLY_FROM_DAYS,
   daysInRange,
   ORDER_CHANNEL_LABELS,
+  ORDER_CHANNELS,
+  STOCK_REASON_LABELS,
+  type ActivityItemDto,
+  type DailyReportDto,
+  type DayActivityDto,
+  type DaySummaryDto,
   type DeliveryType,
   type HomeSalesDto,
   type LowStockItemDto,
@@ -30,6 +36,12 @@ const SALE_STATUSES: OrderStatus[] = ['paid', 'preparing', 'ready_for_pickup', '
 
 /** Día del pago en hora de La Paz. */
 const paidDay = sql<string>`(orders.paid_at at time zone 'America/La_Paz')::date`;
+const createdDay = sql<string>`(orders.created_at at time zone 'America/La_Paz')::date`;
+const eventDay = sql<string>`(order_events.created_at at time zone 'America/La_Paz')::date`;
+const movementDay = sql<string>`(stock_movements.created_at at time zone 'America/La_Paz')::date`;
+const asText = (day: RawBuilder<string>) => sql<string>`to_char(${day}, 'YYYY-MM-DD')`;
+/** Tope de filas de la bitácora de un día. */
+const ACTIVITY_LIMIT = 500;
 
 /** Hoy en La Paz, AAAA-MM-DD. */
 export function todayInLaPaz(now = new Date()): string {
@@ -104,6 +116,175 @@ export class ReportsService {
       byCity,
       byPayment,
       customers,
+    };
+  }
+
+  // ---- Día a día y bitácora ----
+
+  async daily(storeId: string, from: string, to: string): Promise<DailyReportDto> {
+    const { db } = await this.tenants.forStore(storeId);
+    return this.dailyIn(db, from, to);
+  }
+
+  private async dailyIn(db: Db, from: string, to: string): Promise<DailyReportDto> {
+    const [sales, created, closed] = await Promise.all([
+      this.saleOrders(db, from, to)
+        .select([asText(paidDay).as('day'), 'orders.channel', sql<string>`count(*)`.as('sales'), sql<string>`sum(orders.total)`.as('revenue')])
+        .groupBy([sql`1`, 'orders.channel'])
+        .execute(),
+      db
+        .selectFrom('orders')
+        .select([asText(createdDay).as('day'), sql<string>`count(*)`.as('n')])
+        .where(createdDay, '>=', from)
+        .where(createdDay, '<=', to)
+        .groupBy(sql`1`)
+        .execute(),
+      db
+        .selectFrom('orderEvents')
+        .select([asText(eventDay).as('day'), 'orderEvents.toStatus', sql<string>`count(distinct order_events.order_id)`.as('n')])
+        .where('orderEvents.type', '=', 'status')
+        .where('orderEvents.toStatus', 'in', ['delivered', 'cancelled'])
+        .where(eventDay, '>=', from)
+        .where(eventDay, '<=', to)
+        .groupBy([sql`1`, 'orderEvents.toStatus'])
+        .execute(),
+    ]);
+    const days = new Map<string, DaySummaryDto>(
+      periods(from, to, 'day').map((day) => [day, { day, revenue: 0, sales: 0, newOrders: 0, delivered: 0, cancelled: 0, byChannel: [] }]),
+    );
+    const channels = new Set<OrderChannel>();
+    for (const r of sales) {
+      const d = days.get(r.day);
+      if (!d) continue;
+      const revenue = money(r.revenue);
+      d.revenue = money(d.revenue + revenue);
+      d.sales += Number(r.sales);
+      d.byChannel.push({ channel: r.channel, revenue, sales: Number(r.sales) });
+      channels.add(r.channel);
+    }
+    for (const r of created) {
+      const d = days.get(r.day);
+      if (d) d.newOrders = Number(r.n);
+    }
+    for (const r of closed) {
+      const d = days.get(r.day);
+      if (d && r.toStatus === 'delivered') d.delivered = Number(r.n);
+      if (d && r.toStatus === 'cancelled') d.cancelled = Number(r.n);
+    }
+    const order = (c: OrderChannel) => ORDER_CHANNELS.indexOf(c);
+    for (const d of days.values()) d.byChannel.sort((a, b) => order(a.channel) - order(b.channel));
+    return { from, to, days: [...days.values()].reverse(), channels: [...channels].sort((a, b) => order(a) - order(b)) };
+  }
+
+  async dailyCsv(storeId: string, from: string, to: string): Promise<string> {
+    const report = await this.daily(storeId, from, to);
+    const channels = ORDER_CHANNELS.filter((c) => report.channels.includes(c));
+    const header = ['Día', 'Ventas (Bs)', 'Pedidos pagados', ...channels.map((c) => `${ORDER_CHANNEL_LABELS[c]} (Bs)`), 'Pedidos nuevos', 'Entregados', 'Cancelados'];
+    const lines = report.days.map((d) =>
+      [
+        d.day,
+        d.revenue.toFixed(2),
+        d.sales,
+        ...channels.map((c) => (d.byChannel.find((b) => b.channel === c)?.revenue ?? 0).toFixed(2)),
+        d.newOrders,
+        d.delivered,
+        d.cancelled,
+      ]
+        .map((v) => csvCell(String(v)))
+        .join(';'),
+    );
+    return '\uFEFF' + [header.map(csvCell).join(';'), ...lines].join('\r\n') + '\r\n';
+  }
+
+  /** Todo lo que pasó un día: eventos de pedidos y movimientos de stock hechos a mano. */
+  async activity(storeId: string, day: string): Promise<DayActivityDto> {
+    const { db } = await this.tenants.forStore(storeId);
+    const [report, events, movements] = await Promise.all([
+      this.dailyIn(db, day, day),
+      db
+        .selectFrom('orderEvents')
+        .innerJoin('orders', 'orders.id', 'orderEvents.orderId')
+        .select([
+          'orderEvents.id',
+          'orderEvents.createdAt',
+          'orderEvents.seq',
+          'orderEvents.type',
+          'orderEvents.toStatus',
+          'orderEvents.message',
+          'orderEvents.actorEmail',
+          'orderEvents.origin',
+          'orders.id as orderId',
+          'orders.number',
+          'orders.customerName',
+          'orders.total',
+        ])
+        .where(eventDay, '=', day)
+        .orderBy('orderEvents.createdAt', 'desc')
+        .orderBy('orderEvents.seq', 'desc')
+        .limit(ACTIVITY_LIMIT)
+        .execute(),
+      // Las ventas, cancelaciones y ediciones de pedidos ya salen como eventos del pedido.
+      db
+        .selectFrom('stockMovements')
+        .innerJoin('products', 'products.id', 'stockMovements.productId')
+        .select([
+          'stockMovements.id',
+          'stockMovements.createdAt',
+          'stockMovements.seq',
+          'stockMovements.reason',
+          'stockMovements.delta',
+          'stockMovements.stockAfter',
+          'stockMovements.note',
+          'stockMovements.variantLabel',
+          'stockMovements.createdByEmail',
+          'stockMovements.origin',
+          'products.name',
+        ])
+        .where('stockMovements.orderId', 'is', null)
+        .where(movementDay, '=', day)
+        .orderBy('stockMovements.createdAt', 'desc')
+        .orderBy('stockMovements.seq', 'desc')
+        .limit(ACTIVITY_LIMIT)
+        .execute(),
+    ]);
+    const items: (ActivityItemDto & { seq: number })[] = [
+      ...events.map((e) => ({
+        id: e.id,
+        at: new Date(e.createdAt).toISOString(),
+        seq: Number(e.seq),
+        kind: 'order' as const,
+        text: eventText(e.type, e.toStatus, e.message, e.origin),
+        orderId: e.orderId,
+        orderNumber: e.number,
+        subject: e.customerName,
+        amount: money(e.total),
+        origin: e.origin,
+        actorEmail: e.actorEmail,
+      })),
+      ...movements.map((m) => ({
+        id: m.id,
+        at: new Date(m.createdAt).toISOString(),
+        seq: Number(m.seq),
+        kind: 'stock' as const,
+        text: `${STOCK_REASON_LABELS[m.reason]}: ${m.delta > 0 ? '+' : ''}${m.delta} u., quedan ${m.stockAfter}${m.note ? `. ${m.note}` : ''}`,
+        orderId: null,
+        orderNumber: null,
+        subject: m.variantLabel ? `${m.name}, ${m.variantLabel}` : m.name,
+        amount: m.delta,
+        origin: m.origin,
+        actorEmail: m.createdByEmail,
+      })),
+    ];
+    items.sort((a, b) => b.at.localeCompare(a.at) || b.seq - a.seq);
+    const [summary] = report.days;
+    if (!summary) throw new Error('El reporte de un día siempre tiene ese día');
+    return {
+      summary,
+      items: items.slice(0, ACTIVITY_LIMIT).map((item) => {
+        const copy: Partial<typeof item> = { ...item };
+        delete copy.seq;
+        return copy as ActivityItemDto;
+      }),
     };
   }
 
@@ -440,3 +621,10 @@ function csvCell(value: unknown): string {
   return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/** Una línea de la bitácora para un evento de pedido. */
+function eventText(type: string, toStatus: OrderStatus | null, message: string | null, origin: string): string {
+  if (type === 'status' && toStatus) return `Pasó a «${ORDER_STATUS_LABELS[toStatus]}»${message ? `: ${message}` : ''}`;
+  if (type === 'created') return message ?? 'Pedido creado';
+  if (type === 'note') return origin === 'admin' ? `Nota: ${message ?? ''}` : (message ?? 'Nota');
+  return message ?? 'Pedido editado';
+}

@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import {
   ORDER_CHANNEL_LABELS,
   PAYMENT_METHOD_LABELS,
+  type DailyReportDto,
+  type DayActivityDto,
   type OrderChannel,
   type PaymentMethod,
   type SalesReportDto,
@@ -24,10 +26,26 @@ export class ReportsApi {
     );
   }
 
+  daily(storeId: string, from: string, to: string): Promise<DailyReportDto> {
+    return firstValueFrom(this.http.get<DailyReportDto>(`/api/stores/${storeId}/reports/daily`, { params: { from, to } }));
+  }
+
+  activity(storeId: string, day: string): Promise<DayActivityDto> {
+    return firstValueFrom(this.http.get<DayActivityDto>(`/api/stores/${storeId}/reports/activity`, { params: { day } }));
+  }
+
+  downloadSalesCsv(storeId: string, from: string, to: string, fileName: string): Promise<void> {
+    return this.downloadCsv(storeId, 'sales', from, to, fileName);
+  }
+
+  downloadDailyCsv(storeId: string, from: string, to: string, fileName: string): Promise<void> {
+    return this.downloadCsv(storeId, 'daily', from, to, fileName);
+  }
+
   /** El CSV llega con la sesión (no basta un enlace): se descarga como archivo desde aquí. */
-  async downloadSalesCsv(storeId: string, from: string, to: string, fileName: string): Promise<void> {
+  private async downloadCsv(storeId: string, kind: 'sales' | 'daily', from: string, to: string, fileName: string): Promise<void> {
     const blob = await firstValueFrom(
-      this.http.get(`/api/stores/${storeId}/reports/sales.csv`, { params: { from, to }, responseType: 'blob' }),
+      this.http.get(`/api/stores/${storeId}/reports/${kind}.csv`, { params: { from, to }, responseType: 'blob' }),
     );
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

@@ -1,4 +1,4 @@
-import type { StockReason } from '@o-stores/contracts';
+import type { ActionOrigin, StockReason } from '@o-stores/contracts';
 import { sql, type QueryCreator } from 'kysely';
 import type { AuthUser } from '../auth/auth.types';
 import type { TenantDB } from '../database/types';
@@ -19,6 +19,8 @@ export interface StockContext {
   orderId?: string | null;
   note?: string | null;
   actor?: AuthUser | null;
+  /** Por dónde se hizo (bitácora). */
+  origin: ActionOrigin;
 }
 
 /**
@@ -40,6 +42,7 @@ export async function recordStock(db: Db, changes: StockChange[], ctx: StockCont
       note: ctx.note ?? null,
       createdBy: ctx.actor?.id ?? null,
       createdByEmail: ctx.actor?.email ?? null,
+      origin: ctx.origin,
       // Hora real de cada fila (no la del inicio de la transacción): ordena bien
       // una devolución y una nueva toma hechas en la misma edición.
       createdAt: sql<Date>`clock_timestamp()`,
