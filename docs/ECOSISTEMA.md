@@ -39,6 +39,7 @@ Datos que cruzan y deben coincidir:
 - **Origen de cada acción** en O-stores (`ACTION_ORIGINS`: online, whatsapp, admin, counter, system). Cuando Ota haga acciones del dueño (cerrar venta, cambiar estado, stock), deben quedar con origen `whatsapp` y el usuario vinculado como autor.
 - **Opciones de tienda:** `assistant` y `assistant_owner` en `platform.stores.features`; solo las activa el super_admin. `OwnerPassGuard` las comprueba en cada consulta del dueño.
 - **Teléfonos:** los pedidos por teléfono se buscan por los últimos 8 dígitos.
+- **Números de WhatsApp (decisión de Oscar 2026-12-10):** cada tienda tiene su propio número, sus accesos y su disponibilidad de Ota (conexión por negocio en el motor). Primero se usa el número de Oscar (el WhatsApp provisional de O-store en el admin) y después uno propio solo para O-store. **Requisito: el número debe seguir funcionando en la app de WhatsApp**, así que solo puede conectarse a la Cloud API con la «coexistencia» (app WhatsApp Business ≥ 2.24.17); sin confirmar para +591. Hasta comprobarlo, las pruebas usan el número de prueba de Meta con el celular de Oscar como destinatario.
 
 ## Despliegue conjunto (borrador; decide Oscar)
 
@@ -63,4 +64,5 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 ## Registro
 
 - 2026-12-09: integración fusionada en `main` de ambos (pase del admin, rutas de integración, eventos de pedido, enlace de carrito). Ota para el dueño, solo lectura (`typ: owner`, rutas `owner/*`, opción `assistant_owner`).
+- 2026-12-10: decisión de números por tienda y requisito de coexistencia (ver «Números de WhatsApp»). `.env` del motor y `ASSISTANT_*` de O-stores configurados en desarrollo.
 - 2026-12-10: canal de pedido `whatsapp` para compras con el enlace de carrito de Ota y origen por acción en O-stores (migración `tenant/base/0013_activity_origin.sql`). El motor no cambia.
