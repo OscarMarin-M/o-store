@@ -341,8 +341,8 @@
           </os-field>
         </os-form-section>
 
-        <!-- ---- Resumen ---- -->
-        <os-form-section heading="Resumen" icon="receipt_long">
+        <!-- ---- Descuento y total ---- -->
+        <os-form-section heading="Descuento y total" icon="receipt_long" description="Cuánto paga el cliente: productos, descuento y entrega.">
           <os-field label="Descuento" span="third" prefix="Bs" optional hint="Se resta del subtotal." [error]="errors()['discount']">
             <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="discount()" (input)="discount.set($any($event.target).value); clearError('discount')" />
           </os-field>
@@ -354,7 +354,7 @@
               <dd>−{{ money(discountAmount()) }}</dd>
             }
             @if (deliveryType() === 'delivery') {
-              <dt>Envío</dt>
+              <dt>{{ method()?.asksCarrier ? 'Comisión de encomienda' : 'Envío' }}</dt>
               <dd>{{ money(deliveryAmount()) }}</dd>
             }
             <dt class="os-total">Total</dt>
