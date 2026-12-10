@@ -30,6 +30,7 @@ Cuidado con el modo oscuro: "fondo casi negro con un único acento ácido" es un
   - Oscuro: Pizarra `#1C2624` (fondo), Mesa `#243230` (paneles), Grafito `#3A4A47` (bordes), Papel `#E6E9E2` (texto), Ceniza `#9AA8A3` (texto secundario), Ámbar etiqueta `#E9B949` (solo la acción principal de cada pantalla). Claro: los mismos tokens invertidos.
   - Tipografía: Atkinson Hyperlegible Next para todo, cifras tabulares alineadas a la derecha; Atkinson Hyperlegible Mono solo para SKU, dominios y slugs.
   - Layout: barra lateral con selector de tiendas y menú; contenido en tablas y listas alineadas a la izquierda, no cuadrícula de tarjetas. En móvil, selector arriba y menú desplegable.
+  - Ampliado (Oscar 2026-12-10, «se veía simplón»): Cielo `#8DBFE6` (`--os-color-info`: títulos de bloque del menú, avisos info, iconos de ficha, consultas de Ota) y Malva `#D4A8DC` (`--os-color-role`: rol y Plataforma), con sus `-soft`. Letra base 1rem (sm .875, lg 1.1875, xl 1.625). El botón principal `.os-primary` mide 40 px, en negrita y con halo ámbar; los de cabecera y pie de formulario llevan borde.
   - Elevación por superficies más claras, sin sombras. Radio 4 px en campos, 8 px en paneles. Sin animación decorativa.
 - Tienda TCG: _pendiente_
 - Tienda poleras, ahora "O-store" (encargo de Oscar 2026-12-02; sustituye al plan "taller de estampado"):
