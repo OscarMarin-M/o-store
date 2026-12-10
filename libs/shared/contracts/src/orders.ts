@@ -24,6 +24,15 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const DELIVERY_TYPES = ['pickup', 'delivery'] as const;
 export type DeliveryType = (typeof DELIVERY_TYPES)[number];
 
+/** Por dónde entró: el admin (WhatsApp, a mano), la tienda online o el mostrador (Vender). */
+export const ORDER_CHANNELS = ['admin', 'online', 'counter'] as const;
+export type OrderChannel = (typeof ORDER_CHANNELS)[number];
+export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
+  online: 'Tienda online',
+  admin: 'Desde el admin',
+  counter: 'Mostrador',
+};
+
 export const PAYMENT_METHODS = ['qr', 'cash', 'transfer', 'card', 'other'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -202,6 +211,37 @@ export const orderInputSchema = z
   .superRefine(checkOrder);
 export type OrderInput = z.infer<typeof orderInputSchema>;
 
+/** Nombre del pedido de mostrador cuando no se apunta quién compró. */
+export const COUNTER_CUSTOMER_NAME = 'Cliente de mostrador';
+
+/**
+ * Venta en mostrador («Vender»): pagada en el acto y entregada salvo que tenga
+ * algo bajo pedido. El cliente es opcional; sin él no se crea ficha de cliente.
+ */
+export const counterSaleSchema = z
+  .strictObject({
+    items: z
+      .array(orderItemInputSchema.pick({ productId: true, variantId: true, quantity: true }))
+      .min(1, 'Añade al menos un producto')
+      .max(100),
+    paymentMethod: z.enum(PAYMENT_METHODS, { error: 'Elige cómo pagó' }),
+    /** Descuento en BOB sobre el subtotal (una rebaja en el momento). */
+    discount: money.default(0),
+    customerId: z.uuid().nullable().default(null),
+    customerName: optionalText(120),
+    customerPhone: phoneSchema,
+    notes: optionalText(1000),
+  })
+  .superRefine((o, ctx) => {
+    const seen = new Set<string>();
+    o.items.forEach((item, i) => {
+      const key = `${item.productId}/${item.variantId ?? ''}`;
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', path: ['items', i], message: 'Este producto ya está en la venta; cambia la cantidad' });
+      seen.add(key);
+    });
+  });
+export type CounterSaleInput = z.infer<typeof counterSaleSchema>;
+
 export const orderUpdateSchema = z
   .strictObject({
     ...orderFields,
@@ -322,7 +362,7 @@ export interface OrderDto {
   status: OrderStatus;
   /** Sube con cada cambio; se devuelve al editar para detectar ediciones simultáneas. */
   version: number;
-  channel: 'admin' | 'online';
+  channel: OrderChannel;
   customerId: string | null;
   customerName: string;
   customerPhone: string | null;

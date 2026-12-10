@@ -29,6 +29,7 @@ import {
 import { apiError, apiFields, apiMessage } from '../../core/api-error';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
+import { debounced } from '../../core/debounced';
 import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from '../customers/customers-api';
 import { DeliveryApi, priceSummary } from '../delivery/delivery-api';
@@ -75,22 +76,6 @@ const SHOWN = [
   'items',
   'paymentMethod',
 ];
-
-/** Busca después de una pausa al escribir y solo cuenta la última respuesta. */
-function debounced<T>(load: (q: string) => Promise<T>, apply: (value: T) => void, delay = 250) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let latest = 0;
-  return (q: string) => {
-    clearTimeout(timer);
-    const id = ++latest;
-    timer = setTimeout(() => {
-      load(q).then(
-        (value) => id === latest && apply(value),
-        () => undefined,
-      );
-    }, delay);
-  };
-}
 
 @Component({
   selector: 'os-order-form-page',

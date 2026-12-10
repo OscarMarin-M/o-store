@@ -41,7 +41,7 @@
           </div>
         </header>
         <p class="meta os-muted">
-          Registrado el {{ when(o.createdAt) }}{{ o.channel === 'online' ? ' en la tienda online' : ' en el admin' }}.
+          Registrado el {{ when(o.createdAt) }}{{ o.channel === 'online' ? ' en la tienda online' : o.channel === 'counter' ? ' en el mostrador' : ' en el admin' }}.
         </p>
 
         <ol class="rail" [class.cancelled]="o.status === 'cancelled'" aria-label="Recorrido del pedido">

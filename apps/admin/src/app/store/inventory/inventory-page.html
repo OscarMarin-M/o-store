@@ -1,0 +1,193 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Inventario</h1>
+    <div class="actions">
+      @if (formOpen()) {
+        <button mat-button type="button" (click)="closeForm()">Cancelar</button>
+        <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+          <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : 'Guardar movimiento' }}
+        </button>
+      } @else {
+        <button mat-flat-button class="os-primary" type="button" (click)="openForm()">
+          <mat-icon>add</mat-icon>Registrar movimiento
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (formOpen()) {
+    @if (errors()['form']; as e) {
+      <os-notice class="message" kind="error">{{ e }}</os-notice>
+    }
+    <form class="movement" (submit)="$event.preventDefault(); save()" novalidate>
+      <os-form-section heading="Registrar movimiento" icon="swap_vert" description="Las ventas y cancelaciones se anotan solas. Aquí va lo demás: mercadería que llega, conteos y mermas.">
+        @if (chosen(); as c) {
+          <div class="chosen">
+            @if (c.coverUrl) {
+              <img [src]="c.coverUrl" alt="" />
+            } @else {
+              <span class="no-photo" aria-hidden="true"></span>
+            }
+            <span class="chosen-main">
+              <strong>{{ sellableLabel(c) }}</strong>
+              <span class="os-mono os-muted">{{ c.code }}</span>
+            </span>
+            <span class="os-muted">Stock actual: <strong class="now">{{ c.stock }}</strong></span>
+            <button type="button" class="os-icon-button" aria-label="Elegir otro producto" title="Elegir otro producto" (click)="chosen.set(null)">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        } @else {
+          <div class="pick">
+            <os-field label="Producto" icon="search" hint="Busca por nombre o código; cada talla o color es una línea." [error]="errors()['productId'] || errors()['variantId']">
+              <input
+                osControl
+                type="search"
+                autocomplete="off"
+                placeholder="Buscar producto"
+                [value]="productQuery()"
+                (focus)="browseProducts()"
+                (input)="onProductQuery($any($event.target).value)"
+              />
+            </os-field>
+            @if (productResults(); as rows) {
+              @if (rows.length) {
+                <ul class="results" aria-label="Productos encontrados">
+                  @for (s of rows; track s.productId + (s.variantId ?? '')) {
+                    <li>
+                      <button type="button" class="result" (click)="choose(s)">
+                        <span class="result-main">
+                          {{ s.name }}@if (s.variantLabel) {<span class="os-muted">, {{ s.variantLabel }}</span>}
+                        </span>
+                        <span class="os-mono os-muted">{{ s.code }}</span>
+                        <span class="os-muted stock">Stock {{ s.stock }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="os-field-message">Ningún producto con stock coincide con «{{ productQuery() }}». Los productos bajo pedido no llevan stock.</p>
+              }
+            }
+          </div>
+        }
+
+        <fieldset class="os-fieldset">
+          <legend class="os-field-label">¿Qué pasó?</legend>
+          <div class="os-choices">
+            @for (r of manualReasons; track r) {
+              <label class="os-choice">
+                <input type="radio" name="reason" [checked]="reason() === r" (change)="setReason(r)" />
+                <strong>{{ manualInfo[r].label }}</strong>
+                <small>{{ manualInfo[r].hint }}</small>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <os-field [label]="manualInfo[reason()].quantityLabel" span="third" [error]="errors()['quantity']" hint="Ej.: 12">
+          <input osControl class="num" inputmode="numeric" autocomplete="off" [value]="quantity()" (input)="quantity.set($any($event.target).value); clearError('quantity')" />
+        </os-field>
+        <os-field label="Nota" optional span="two-thirds" hint="Ej.: Proveedor Juan, factura 123 · Fallada en la costura" [error]="errors()['note']">
+          <input osControl maxlength="300" autocomplete="off" [value]="note()" (input)="note.set($any($event.target).value)" />
+        </os-field>
+
+        @if (preview(); as p) {
+          <p class="preview" [class.bad]="p.after < 0" aria-live="polite">
+            @if (p.after < 0) {
+              No alcanza: hay {{ p.before }} en stock.
+            } @else if (p.after === p.before) {
+              El stock ya es {{ p.before }}.
+            } @else {
+              El stock pasa de {{ p.before }} a <strong>{{ p.after }}</strong>.
+            }
+          </p>
+        }
+      </os-form-section>
+    </form>
+  }
+
+  <div class="os-list-toolbar">
+    <os-field class="search" label="Buscar movimientos" labelHidden icon="search">
+      <input osControl type="search" placeholder="Producto, código o talla" [value]="list.q()" (input)="list.search($any($event.target).value)" />
+    </os-field>
+    <div class="os-segmented" role="group" aria-label="Motivo">
+      @for (f of reasonFilters; track f.value) {
+        <button type="button" [attr.aria-pressed]="list.filters().motivo === f.value" (click)="list.setFilter('motivo', f.value)">{{ f.label }}</button>
+      }
+    </div>
+  </div>
+  @if (filteredProduct(); as name) {
+    <os-notice class="filter-note" kind="info">
+      Solo los movimientos de {{ name }}.
+      <button mat-button type="button" (click)="list.setFilter('producto', '')"><mat-icon>filter_alt_off</mat-icon>Ver todos</button>
+    </os-notice>
+  }
+
+  @switch (movements.status()) {
+    @case ('error') {
+      <os-notice kind="error">
+        No se pudo cargar el historial.
+        <button mat-button type="button" (click)="movements.reload()"><mat-icon>refresh</mat-icon>Reintentar</button>
+      </os-notice>
+    }
+    @default {
+      @if (movements.data(); as d) {
+        @if (d.items.length) {
+          <div class="os-panel os-table-wrap" [attr.aria-busy]="movements.status() === 'loading'">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th osSort="createdAt" [list]="list">Fecha</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col">Motivo</th>
+                  <th scope="col" class="os-num">Cambio</th>
+                  <th scope="col" class="os-num">Queda</th>
+                  <th scope="col">Quién</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of d.items; track m.id) {
+                  <tr>
+                    <td class="os-muted when" data-label="Fecha">{{ when(m.createdAt) }}</td>
+                    <td class="os-cell-main">
+                      <a class="name" [routerLink]="['/tienda', store.id, 'productos', m.productId]">{{ m.productName }}</a>
+                      <span class="os-muted">
+                        @if (m.variantLabel) { {{ m.variantLabel }} · }<span class="os-mono">{{ m.productCode }}</span>
+                      </span>
+                    </td>
+                    <td data-label="Motivo">
+                      {{ reasonLabels[m.reason] }}
+                      @if (m.orderId && m.orderNumber) {
+                        <a [routerLink]="['/tienda', store.id, 'pedidos', m.orderId]">{{ orderNumber(m.orderNumber) }}</a>
+                      }
+                      @if (m.note) {
+                        <span class="note os-muted">{{ m.note }}</span>
+                      }
+                    </td>
+                    <td class="os-num delta" data-label="Cambio">{{ signed(m.delta) }}</td>
+                    <td class="os-num" data-label="Queda">{{ m.stockAfter }}</td>
+                    <td class="os-muted who" data-label="Quién">{{ who(m) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <os-pager [list]="list" [data]="d" noun="movimientos" />
+        } @else if (list.q() || list.filters().motivo || list.filters().producto) {
+          <os-empty icon="search_off" heading="Ningún movimiento con estos filtros">
+            Prueba con otro motivo o busca por nombre o código.
+            <button mat-button osEmptyAction type="button" (click)="list.clearFilters()"><mat-icon>filter_alt_off</mat-icon>Quitar filtros</button>
+          </os-empty>
+        } @else {
+          <os-empty icon="swap_vert" heading="Aún no hay movimientos">
+            Desde ahora, cada venta, cancelación o cambio de stock queda anotado aquí. Si te llega mercadería o cuentas lo que hay, regístralo.
+            <button mat-button osEmptyAction type="button" (click)="openForm()"><mat-icon>add</mat-icon>Registrar el primero</button>
+          </os-empty>
+        }
+      } @else {
+        <p class="os-muted">Cargando el historial…</p>
+      }
+    }
+  }
+}

@@ -12,11 +12,13 @@ import { OrdersService } from './orders.service';
 import { PublicOrdersController } from './public-orders.controller';
 import { PaymentsController } from '../payments/payments.controller';
 import { PaymentsService } from '../payments/payments.service';
+import { InventoryController } from '../inventory/inventory.controller';
+import { InventoryService } from '../inventory/inventory.service';
 
-/** Pedidos, clientes, entregas y cobros: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
+/** Pedidos, clientes, entregas, cobros e inventario: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
 @Module({
   imports: [AuthModule, CatalogModule],
-  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController],
-  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService],
+  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController, InventoryController],
+  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService, InventoryService],
 })
 export class OrdersModule {}

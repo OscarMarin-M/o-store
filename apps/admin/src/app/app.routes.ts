@@ -17,6 +17,8 @@ const pendingSection: Loader = () =>
 /** Secciones de tienda ya construidas; las demás muestran el aviso de pendiente. */
 const SECTION_PAGES: Record<string, Loader> = {
   inicio: () => import('./store/home/home-page').then((m) => m.HomePage),
+  vender: () => import('./store/counter/counter-page').then((m) => m.CounterPage),
+  inventario: () => import('./store/inventory/inventory-page').then((m) => m.InventoryPage),
   reportes: () => import('./store/reports/reports-page').then((m) => m.ReportsPage),
   categorias: () =>
     import('./store/categories/categories-page').then((m) => m.CategoriesPage),

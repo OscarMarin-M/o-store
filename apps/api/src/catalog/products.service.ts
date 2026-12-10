@@ -19,13 +19,15 @@ import type {
   StoreSettingsDto,
   UpdateStoreSettingsInput,
 } from '@o-stores/contracts';
-import { sql, type Selectable, type Transaction } from 'kysely';
+import { sql, type QueryCreator, type Selectable, type Transaction } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { paginate } from '../common/paginate';
 import { isForeignKeyViolation, isUniqueViolation } from '../common/pg-errors';
 import { AppConfig, STORE_ASSETS_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
 import type { ProductVariantsTable, ProductsTable, TenantDB } from '../database/types';
+import type { AuthUser } from '../auth/auth.types';
+import { recordStock, type StockChange } from '../inventory/stock-ledger';
 import { cleanImageValues, productCode, productSlug, variantCode } from '@o-stores/contracts';
 import {
   checkModules,
@@ -35,6 +37,8 @@ import {
   saveModuleData,
 } from '../store-modules/module-data';
 import { TenantDbService, type Tenant } from './tenant-db.service';
+
+type TenantQuery = QueryCreator<TenantDB>;
 
 type ProductRow = Selectable<ProductsTable>;
 type VariantRow = Selectable<ProductVariantsTable>;
@@ -177,7 +181,7 @@ export class ProductsService {
     return this.load(tenant, productId);
   }
 
-  async create(storeId: string, input: ProductInput): Promise<ProductDto> {
+  async create(storeId: string, input: ProductInput, actor: AuthUser | null = null): Promise<ProductDto> {
     const tenant = await this.tenants.forStore(storeId);
     this.checkImages(storeId, input.images);
     checkModules(tenant.modules, input.modules);
@@ -195,12 +199,13 @@ export class ProductsService {
         .executeTakeFirstOrThrow();
       await this.syncVariants(trx, tenant.schema, row.id, row.code, input);
       await saveModuleData(trx.withSchema(tenant.schema), row.id, input.modules);
+      await this.recordEdit(trx.withSchema(tenant.schema), row.id, new Map(), actor, 'Stock inicial');
       return row.id;
     });
     return this.load(tenant, id);
   }
 
-  async update(storeId: string, productId: string, input: ProductInput): Promise<ProductDto> {
+  async update(storeId: string, productId: string, input: ProductInput, actor: AuthUser | null = null): Promise<ProductDto> {
     const tenant = await this.tenants.forStore(storeId);
     this.checkImages(storeId, input.images);
     checkModules(tenant.modules, input.modules);
@@ -212,6 +217,7 @@ export class ProductsService {
         .where('id', '=', productId)
         .executeTakeFirst();
       if (!current) throw new NotFoundException('Producto no encontrado');
+      const before = await this.stockSnapshot(trx.withSchema(tenant.schema), productId);
       const code = input.code ?? current.code;
       // La dirección sigue al nombre; los enlaces viejos llevan el código al final
       // y la tienda los redirige (StorefrontService.product busca por código).
@@ -223,6 +229,7 @@ export class ProductsService {
         .execute();
       await this.syncVariants(trx, tenant.schema, productId, code, input);
       await saveModuleData(trx.withSchema(tenant.schema), productId, input.modules);
+      await this.recordEdit(trx.withSchema(tenant.schema), productId, before, actor);
       return productId;
     });
     return this.load(tenant, productId);
@@ -275,6 +282,33 @@ export class ProductsService {
   }
 
   // ---- Interno ----
+
+  /**
+   * Stock del producto y de cada variante, bloqueado hasta el final de la
+   * transacción. Clave: '' para el producto, valores de la variante para ellas.
+   */
+  private async stockSnapshot(db: TenantQuery, productId: string): Promise<Map<string, StockChange>> {
+    const product = await db.selectFrom('products').select('stock').where('id', '=', productId).forUpdate().executeTakeFirst();
+    const variants = await db
+      .selectFrom('productVariants')
+      .select(['id', 'optionValues', 'stock'])
+      .where('productId', '=', productId)
+      .forUpdate()
+      .execute();
+    const map = new Map<string, StockChange>();
+    if (product) map.set('', { productId, variantId: null, variantLabel: null, delta: 0, stockAfter: product.stock });
+    for (const v of variants) {
+      map.set(v.optionValues.join('\u0000'), { productId, variantId: v.id, variantLabel: v.optionValues.join(' / '), delta: 0, stockAfter: v.stock });
+    }
+    return map;
+  }
+
+  /** Anota en el historial lo que cambió el stock al guardar la ficha. */
+  private async recordEdit(db: TenantQuery, productId: string, before: Map<string, StockChange>, actor: AuthUser | null, note: string | null = null): Promise<void> {
+    const after = await this.stockSnapshot(db, productId);
+    const changes = [...after.entries()].map(([key, now]) => ({ ...now, delta: now.stockAfter - (before.get(key)?.stockAfter ?? 0) }));
+    await recordStock(db, changes, { reason: 'edit', actor, note });
+  }
 
   private productValues(input: ProductInput) {
     return {

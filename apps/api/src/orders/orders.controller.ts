@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import {
+  counterSaleSchema,
+  type CounterSaleInput,
   orderInputSchema,
   orderListQuerySchema,
   orderNoteInputSchema,
@@ -55,6 +57,17 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.orders.create(storeId, body, user);
+  }
+
+  /** Venta en mostrador (sección Vender). Antes que ':orderId'. */
+  @Post('counter')
+  @Roles('store_owner', 'store_staff')
+  counter(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(counterSaleSchema)) body: CounterSaleInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.createCounterSale(storeId, body, user);
   }
 
   @Get(':orderId')

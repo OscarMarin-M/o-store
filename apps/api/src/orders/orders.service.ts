@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  COUNTER_CUSTOMER_NAME,
+  type CounterSaleInput,
   ORDER_VIEWS,
   canTransition,
   ORDER_STATUS_LABELS,
@@ -35,6 +37,7 @@ import {
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type Selectable } from 'kysely';
 import type { AuthUser } from '../auth/auth.types';
+import { recordStock, type StockChange } from '../inventory/stock-ledger';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
@@ -240,7 +243,7 @@ export class OrdersService {
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
-      await this.takeStock(db, items);
+      const taken = await this.takeStock(db, items);
       const customerId = await this.customerFor(db, input);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'admin');
@@ -264,9 +267,85 @@ export class OrdersService {
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow();
       await this.insertItems(db, order.id, items);
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user });
       await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Pedido registrado en el admin' });
       if (paid) {
         await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' });
+      }
+      return order.id;
+    });
+    return this.load(tenant.db, orderId);
+  }
+
+  /**
+   * Venta en mostrador: pagada en el acto. Si nada es bajo pedido queda
+   * entregada; si algo lo es, queda pagada para prepararla. Con nombre se
+   * crea o se usa la ficha del cliente; sin nombre, «Cliente de mostrador».
+   */
+  async createCounterSale(storeId: string, input: CounterSaleInput, user: AuthUser): Promise<OrderDto> {
+    const tenant = await this.tenants.forStore(storeId);
+    const orderId = await tenant.conn.transaction().execute(async (trx) => {
+      const db = trx.withSchema(tenant.schema);
+      const lines = input.items.map((i) => ({ ...i, notes: null, designs: [] }));
+      const { items, rate } = await this.resolveItems(db, lines, 'admin', tenant.storeId);
+      const taken = await this.takeStock(db, items);
+
+      let customer: { id: string | null; name: string; phone: string | null } = {
+        id: null,
+        name: input.customerName ?? COUNTER_CUSTOMER_NAME,
+        phone: input.customerPhone,
+      };
+      if (input.customerId) {
+        const found = await db.selectFrom('customers').select(['id', 'name', 'phone']).where('id', '=', input.customerId).executeTakeFirst();
+        if (!found) throw new BadRequestException(fieldError('customerId', 'Ese cliente ya no existe; elige otro'));
+        customer = { id: found.id, name: input.customerName ?? found.name ?? COUNTER_CUSTOMER_NAME, phone: input.customerPhone ?? found.phone };
+      } else if (input.customerName) {
+        customer.id = await this.customerFor(db, {
+          customerId: null,
+          customerName: input.customerName,
+          customerPhone: input.customerPhone,
+          customerEmail: null,
+          billingDocument: null,
+          billingName: null,
+        });
+      }
+
+      const totals = orderTotals(sumCents(items), { discount: input.discount, deliveryCost: 0 });
+      const toPrepare = items.some((i) => !i.stockTracked);
+      const order = await db
+        .insertInto('orders')
+        .values({
+          customerId: customer.id,
+          customerName: customer.name,
+          customerPhone: customer.phone,
+          customerEmail: null,
+          billingDocument: null,
+          billingName: null,
+          deliveryType: 'pickup',
+          deliveryMethodId: null,
+          deliveryMethodName: null,
+          deliveryZoneName: null,
+          deliveryCarrier: null,
+          deliveryCity: null,
+          deliveryAddress: null,
+          customerNote: null,
+          notes: input.notes,
+          status: toPrepare ? 'paid' : 'delivered',
+          channel: 'counter',
+          ...totals,
+          exchangeRate: rate,
+          paymentMethod: input.paymentMethod,
+          paidAt: new Date(),
+          createdBy: user.id,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await this.insertItems(db, order.id, items);
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id, actor: user });
+      await this.event(db, order.id, user, { type: 'created', toStatus: 'pending_payment', message: 'Venta en mostrador' });
+      await this.event(db, order.id, user, { type: 'status', fromStatus: 'pending_payment', toStatus: 'paid' });
+      if (!toPrepare) {
+        await this.event(db, order.id, user, { type: 'status', fromStatus: 'paid', toStatus: 'delivered', message: 'Entregado en el momento' });
       }
       return order.id;
     });
@@ -291,10 +370,11 @@ export class OrdersService {
           );
         }
         // Devuelve el stock de las líneas anteriores y toma el de las nuevas.
-        await this.releaseStock(db, await this.itemRows(db, orderId));
+        const edit = { reason: 'order_edit', orderId, actor: user } as const;
+        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), edit);
         await db.deleteFrom('orderItems').where('orderId', '=', orderId).execute();
         const resolved = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
-        await this.takeStock(db, resolved.items);
+        await recordStock(db, await this.takeStock(db, resolved.items), edit);
         await this.insertItems(db, orderId, resolved.items);
         rate = resolved.rate;
         subtotalCents = sumCents(resolved.items);
@@ -336,7 +416,7 @@ export class OrdersService {
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'online', tenant.storeId);
-      await this.takeStock(db, items);
+      const taken = await this.takeStock(db, items);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'online');
       const totals = orderTotals(subtotalCents, { discount: 0, deliveryCost: delivery.deliveryCostCents / 100 });
@@ -368,6 +448,7 @@ export class OrdersService {
         .returning('id')
         .executeTakeFirstOrThrow();
       await this.insertItems(db, order.id, items);
+      await recordStock(db, taken, { reason: 'sale', orderId: order.id });
       await this.event(db, order.id, null, { type: 'created', toStatus: 'pending_payment', message: 'Pedido hecho en la tienda online' });
       return order.id;
     });
@@ -514,7 +595,7 @@ export class OrdersService {
         const current = await db.selectFrom('orders').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
         // Pudo pagarse o cancelarse mientras tanto.
         if (!current || current.status !== 'pending_payment' || current.paymentProofAt) return;
-        await this.releaseStock(db, await this.itemRows(db, id));
+        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id });
         await db
           .updateTable('orders')
           .set({ status: 'cancelled', version: current.version + 1, updatedAt: new Date() })
@@ -545,7 +626,7 @@ export class OrdersService {
         );
       }
       if (to === 'cancelled') {
-        await this.releaseStock(db, await this.itemRows(db, orderId));
+        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user });
       }
       const payment =
         to === 'paid' && current.status === 'pending_payment'
@@ -683,7 +764,8 @@ export class OrdersService {
    * Descuenta el stock solo si alcanza: "where stock >= cantidad" en la misma
    * sentencia, así dos ventas a la vez no pueden dejarlo en negativo.
    */
-  private async takeStock(db: Db, items: ResolvedItem[]): Promise<void> {
+  private async takeStock(db: Db, items: ResolvedItem[]): Promise<StockChange[]> {
+    const changes: StockChange[] = [];
     for (const item of items) {
       if (!item.stockTracked) continue;
       const q = item.quantity;
@@ -693,14 +775,18 @@ export class OrdersService {
             .set((eb) => ({ stock: eb('stock', '-', q) }))
             .where('id', '=', item.variantId)
             .where('stock', '>=', q)
+            .returning('stock')
             .executeTakeFirst()
         : await db
             .updateTable('products')
             .set((eb) => ({ stock: eb('stock', '-', q) }))
             .where('id', '=', item.productId)
             .where('stock', '>=', q)
+            .returning('stock')
             .executeTakeFirst();
-      if (result.numUpdatedRows === 0n) {
+      if (result) {
+        changes.push({ productId: item.productId, variantId: item.variantId, variantLabel: item.variantLabel, delta: -q, stockAfter: result.stock });
+      } else {
         const left = item.variantId
           ? await db.selectFrom('productVariants').select('stock').where('id', '=', item.variantId).executeTakeFirst()
           : await db.selectFrom('products').select('stock').where('id', '=', item.productId).executeTakeFirst();
@@ -714,27 +800,35 @@ export class OrdersService {
         );
       }
     }
+    return changes;
   }
 
   /** Devuelve al stock lo que descontaron estas líneas (al cancelar o al cambiarlas). */
-  private async releaseStock(db: Db, rows: ItemRow[]): Promise<void> {
+  private async releaseStock(db: Db, rows: ItemRow[]): Promise<StockChange[]> {
+    const changes: StockChange[] = [];
     for (const row of rows) {
-      if (!row.stockTracked) continue;
-      if (row.variantId) {
-        await db
-          .updateTable('productVariants')
-          .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
-          .where('id', '=', row.variantId)
-          .execute();
-      } else if (row.productId && row.variantLabel === null) {
-        await db
-          .updateTable('products')
-          .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
-          .where('id', '=', row.productId)
-          .execute();
-      }
+      if (!row.stockTracked || !row.productId) continue;
+      const back = row.variantId
+        ? await db
+            .updateTable('productVariants')
+            .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
+            .where('id', '=', row.variantId)
+            .returning('stock')
+            .executeTakeFirst()
+        : row.variantLabel === null
+          ? await db
+              .updateTable('products')
+              .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
+              .where('id', '=', row.productId)
+              .returning('stock')
+              .executeTakeFirst()
+          : undefined;
       // Si la variante se borró del producto, no hay a dónde devolverlo.
+      if (back) {
+        changes.push({ productId: row.productId, variantId: row.variantId, variantLabel: row.variantLabel, delta: row.quantity, stockAfter: back.stock });
+      }
     }
+    return changes;
   }
 
   private itemRows(db: Db, orderId: string): Promise<ItemRow[]> {
@@ -894,6 +988,9 @@ export class OrdersService {
         message: e.message ?? null,
         actorId: user?.id ?? null,
         actorEmail: user?.email ?? null,
+        // now() es la hora de inicio de la transacción: varios eventos de una
+        // misma escritura empatarían y el historial saldría desordenado.
+        createdAt: sql<Date>`clock_timestamp()`,
       })
       .execute();
   }
@@ -915,7 +1012,7 @@ export class OrdersService {
         .selectAll()
         .where('orderId', '=', orderId)
         .orderBy('createdAt')
-        .orderBy('id')
+        .orderBy('seq')
         .execute(),
     ]);
     const [designs, paymentProof] = await Promise.all([
@@ -1004,7 +1101,7 @@ export class OrdersService {
         .where('orderId', '=', o.id)
         .where('toStatus', 'is not', null)
         .orderBy('createdAt')
-        .orderBy('id')
+        .orderBy('seq')
         .execute(),
       db
         .selectFrom('settings')

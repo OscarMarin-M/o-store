@@ -1,0 +1,220 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Vender</h1>
+    <div class="actions">
+      <button mat-flat-button class="os-primary" type="button" [disabled]="busy()" (click)="charge()">
+        <mat-icon>point_of_sale</mat-icon>
+        {{ busy() ? 'Registrando…' : lines().length ? 'Cobrar ' + money(total()) : 'Cobrar' }}
+      </button>
+    </div>
+  </header>
+
+  @if (message(); as m) {
+    <os-notice class="message" kind="error">{{ m }}</os-notice>
+  }
+  @if (lastSale(); as sale) {
+    <os-notice class="message" kind="ok">
+      Venta {{ orderNumber(sale.number) }} por {{ money(sale.total) }} registrada{{ sale.status === 'paid' ? ': tiene productos bajo pedido y quedó en Pedidos para prepararla' : '' }}.
+      <a mat-button [routerLink]="['/tienda', store.id, 'pedidos', sale.id]"><mat-icon>receipt_long</mat-icon>Ver la venta</a>
+    </os-notice>
+  }
+
+  <div class="layout">
+    <!-- ---- Productos ---- -->
+    <section class="catalog" aria-label="Productos">
+      <os-field label="Buscar producto" labelHidden icon="search" hint="Nombre o código. Con un lector de códigos, escanea y se añade solo.">
+        <input
+          #search
+          osControl
+          type="search"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder="Buscar por nombre o código"
+          [value]="query()"
+          (focus)="browse()"
+          (input)="onQuery($any($event.target).value)"
+          (keydown.enter)="onSearchEnter($event)"
+        />
+      </os-field>
+
+      @if (results(); as rows) {
+        @if (rows.length) {
+          <ul class="results" aria-label="Productos encontrados">
+            @for (s of rows; track s.productId + (s.variantId ?? '')) {
+              <li>
+                <button type="button" class="result" [disabled]="s.stock === 0" (click)="add(s)">
+                  @if (s.coverUrl) {
+                    <img [src]="s.coverUrl" alt="" loading="lazy" />
+                  } @else {
+                    <span class="no-photo" aria-hidden="true"></span>
+                  }
+                  <span class="result-main">
+                    <span class="name">{{ s.name }}@if (s.variantLabel) {<span class="os-muted">, {{ s.variantLabel }}</span>}</span>
+                    <span class="os-mono os-muted code">{{ s.code }}</span>
+                  </span>
+                  <span class="price">{{ money(s.priceBob) }}</span>
+                  <span class="stock os-muted" [class.out]="s.stock === 0">{{ stockText(s) }}</span>
+                  @if (inSale(s); as n) {
+                    <span class="in-sale" [attr.aria-label]="n + ' en la venta'">{{ n }}</span>
+                  } @else {
+                    <mat-icon aria-hidden="true">add</mat-icon>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        } @else if (query().trim()) {
+          <os-empty icon="search_off" [heading]="'Nada coincide con «' + query().trim() + '»'">
+            Busca por nombre o por el código de la etiqueta.
+          </os-empty>
+        } @else {
+          <os-empty icon="inventory_2" heading="Aún no hay productos para vender">
+            Crea tus productos y vuelve aquí para registrar ventas en el local.
+            <a osEmptyAction mat-stroked-button [routerLink]="['/tienda', store.id, 'productos', 'nuevo']"><mat-icon>add</mat-icon>Crear producto</a>
+          </os-empty>
+        }
+      } @else {
+        <p class="os-muted">Busca un producto o toca el buscador para ver todos.</p>
+      }
+    </section>
+
+    <!-- ---- La venta ---- -->
+    <section class="os-panel ticket" aria-labelledby="ticket-title">
+      <h2 id="ticket-title">
+        Venta
+        @if (units()) { <span class="os-muted count">{{ units() }} {{ units() === 1 ? 'unidad' : 'unidades' }}</span> }
+      </h2>
+
+      @if (lines().length) {
+        <ul class="lines">
+          @for (l of lines(); track l.item.productId + (l.item.variantId ?? ''); let i = $index) {
+            <li [class.invalid]="errors()['items.' + i]">
+              <span class="line-name">
+                {{ l.item.name }}
+                @if (l.item.variantLabel) { <span class="os-muted">{{ l.item.variantLabel }}</span> }
+                <span class="os-muted unit">{{ money(l.item.priceBob) }} c/u</span>
+              </span>
+              <span class="qty" role="group" [attr.aria-label]="'Cantidad de ' + label(l.item)">
+                <button type="button" class="os-icon-button" aria-label="Una menos" title="Una menos" [disabled]="l.quantity <= 1" (click)="setQuantity(i, l.quantity - 1)">
+                  <mat-icon>remove</mat-icon>
+                </button>
+                <input
+                  class="num"
+                  inputmode="numeric"
+                  [attr.aria-label]="'Cantidad de ' + label(l.item)"
+                  [value]="l.quantity"
+                  (change)="setQuantity(i, +$any($event.target).value)"
+                />
+                <button type="button" class="os-icon-button" aria-label="Una más" title="Una más" [disabled]="l.quantity >= maxFor(l)" (click)="setQuantity(i, l.quantity + 1)">
+                  <mat-icon>add</mat-icon>
+                </button>
+              </span>
+              <span class="line-total">{{ money(l.item.priceBob * l.quantity) }}</span>
+              <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + label(l.item)" title="Quitar" (click)="remove(i)">
+                <mat-icon>close</mat-icon>
+              </button>
+              @if (errors()['items.' + i]; as e) {
+                <p class="os-field-message os-field-error line-error" role="alert">{{ e }}</p>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="empty os-muted" [class.os-error]="errors()['items']">
+          {{ errors()['items'] || 'Toca un producto para añadirlo a la venta.' }}
+        </p>
+      }
+
+      <dl class="os-totals">
+        <div>
+          <dt>Subtotal</dt>
+          <dd>{{ money(subtotal()) }}</dd>
+        </div>
+      </dl>
+      <os-field label="Descuento" prefix="Bs" optional hint="Una rebaja en el momento. Ej.: 10" [error]="errors()['discount']">
+        <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="discount()" (input)="discount.set($any($event.target).value); clearError('discount')" />
+      </os-field>
+      <dl class="os-totals">
+        <div class="os-total">
+          <dt>Total</dt>
+          <dd>{{ money(total()) }}</dd>
+        </div>
+      </dl>
+
+      <fieldset class="os-fieldset pay">
+        <legend class="os-field-label">¿Cómo pagó?</legend>
+        <div class="os-segmented">
+          @for (m of methods; track m) {
+            <button type="button" [attr.aria-pressed]="method() === m" (click)="method.set(m); clearError('paymentMethod')">{{ methodLabels[m] }}</button>
+          }
+        </div>
+        @if (errors()['paymentMethod']; as e) {
+          <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+        }
+      </fieldset>
+
+      @if (method() === 'cash') {
+        <div class="cash">
+          <os-field label="Recibido" prefix="Bs" optional hint="Lo que te dio el cliente, para el vuelto." span="half">
+            <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="received()" (input)="received.set($any($event.target).value)" />
+          </os-field>
+          @if (change(); as c) {
+            <p class="change" [class.short]="c < 0" aria-live="polite">
+              {{ c < 0 ? 'Faltan ' + money(-c) : 'Vuelto ' + money(c) }}
+            </p>
+          } @else if (change() === 0) {
+            <p class="change" aria-live="polite">Pago exacto</p>
+          }
+        </div>
+      }
+
+      <!-- Cliente opcional -->
+      @if (customer(); as c) {
+        <div class="customer-chosen">
+          <mat-icon aria-hidden="true">person</mat-icon>
+          <span>{{ c.name }}@if (c.phone) {<span class="os-muted os-mono"> · {{ c.phone }}</span>}</span>
+          <button type="button" class="os-icon-button" aria-label="Quitar cliente" title="Quitar cliente" (click)="clearCustomer()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      } @else if (customerOpen()) {
+        <div class="customer">
+          <os-field label="Cliente que ya te compró" labelHidden icon="person_search">
+            <input osControl type="search" autocomplete="off" placeholder="Buscar cliente por nombre o teléfono" [value]="customerQuery()" (input)="onCustomerQuery($any($event.target).value)" />
+          </os-field>
+          @if (customerResults().length) {
+            <ul class="results customers" aria-label="Clientes encontrados">
+              @for (c of customerResults(); track c.id) {
+                <li>
+                  <button type="button" class="result" (click)="chooseCustomer(c)">
+                    <span class="result-main"><span class="name">{{ c.name }}</span></span>
+                    <span class="os-mono os-muted">{{ c.phone ?? '' }}</span>
+                    <span class="os-muted">{{ c.orderCount }} {{ c.orderCount === 1 ? 'pedido' : 'pedidos' }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+          <div class="new-customer">
+            <os-field label="O su nombre" optional span="half" hint="Se guarda en Clientes." [error]="errors()['customerName']">
+              <input osControl autocomplete="off" maxlength="120" [value]="customerName()" (input)="customerName.set($any($event.target).value)" />
+            </os-field>
+            <os-field label="Teléfono" optional span="half" hint="Ej.: 71234567" [error]="errors()['customerPhone']">
+              <input osControl inputmode="tel" autocomplete="off" [value]="customerPhone()" (input)="customerPhone.set($any($event.target).value)" />
+            </os-field>
+          </div>
+          <os-field label="Nota" optional hint="Solo la ve tu equipo. Ej.: se lo lleva el viernes">
+            <input osControl autocomplete="off" maxlength="1000" [value]="notes()" (input)="notes.set($any($event.target).value)" />
+          </os-field>
+        </div>
+      } @else {
+        <button mat-button type="button" class="add-customer" (click)="customerOpen.set(true)">
+          <mat-icon>person_add</mat-icon>Añadir cliente o nota
+        </button>
+      }
+      @if (errors()['customerId']; as e) {
+        <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+      }
+    </section>
+  </div>
+}

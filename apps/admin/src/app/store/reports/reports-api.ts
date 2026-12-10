@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
+  ORDER_CHANNEL_LABELS,
   PAYMENT_METHOD_LABELS,
   type OrderChannel,
   type PaymentMethod,
@@ -37,10 +38,7 @@ export class ReportsApi {
   }
 }
 
-export const CHANNEL_LABELS: Record<OrderChannel, string> = {
-  online: 'Tienda online',
-  admin: 'Desde el admin',
-};
+export const CHANNEL_LABELS: Record<OrderChannel, string> = ORDER_CHANNEL_LABELS;
 
 export function paymentLabel(method: PaymentMethod | null): string {
   return method ? PAYMENT_METHOD_LABELS[method] : 'Sin indicar';
