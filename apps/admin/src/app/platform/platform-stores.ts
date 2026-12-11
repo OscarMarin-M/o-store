@@ -89,7 +89,7 @@ export class PlatformStores {
 
   /** «tenant/base/0012_counter_and_stock.sql» → «0012_counter_and_stock». */
   protected migrationNames(pending: readonly string[]): string {
-    return pending.map((name) => name.split('/').pop()!.replace(/\.sql$/, '')).join(', ');
+    return pending.map((name) => (name.split('/').slice(-1)[0] ?? name).replace(/\.sql$/, '')).join(', ');
   }
 
   protected name = '';

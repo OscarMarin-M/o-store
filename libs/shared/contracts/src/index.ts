@@ -490,6 +490,7 @@ export * from './modules';
 export * from './customers';
 export * from './orders';
 export * from './inventory';
+export * from './purchases';
 export * from './designs';
 export * from './delivery';
 export * from './storefront';

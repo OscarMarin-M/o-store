@@ -124,9 +124,8 @@ describe('filtros de módulo', () => {
     expect(moduleFiltersSchema.parse({ 'apparel.fit': 'women', page: '2', q: 'x' })).toEqual({
       'apparel.fit': 'women',
     });
-    expect(moduleFiltersSchema.parse({ 'apparel.customizable': 'true' })).toEqual({
-      'apparel.customizable': 'true',
-    });
+    // Un campo oculto (hidden) no tiene filtro: el parámetro se ignora.
+    expect(moduleFiltersSchema.parse({ 'apparel.customizable': 'true' })).toEqual({});
     expect(moduleFiltersSchema.safeParse({ 'apparel.fit': 'gigante' }).success).toBe(false);
   });
 

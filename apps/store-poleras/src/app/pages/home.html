@@ -8,18 +8,46 @@
       <a class="sp-button sp-button-buy" routerLink="/productos">Ver la colección <sp-icon name="arrow" /></a>
       <a class="sp-button" routerLink="/" fragment="como-comprar">Cómo comprar</a>
     </div>
+    <ul class="perks" aria-label="Al comprar">
+      <li><sp-icon name="check" />Sin crear cuenta</li>
+      <li><sp-icon name="receipt" />Sigues tu pedido paso a paso</li>
+      <li><sp-icon name="chat" />Te confirmamos por WhatsApp</li>
+    </ul>
   </div>
 
-  @if (featured(); as f) {
-    <a class="feature" [routerLink]="['/producto', f.slug]" [attr.aria-label]="f.name + ', ' + money(f.priceFrom)">
-      <span class="frame">
-        <img [src]="f.coverUrl" alt="" fetchpriority="high" />
-      </span>
-      <span class="feature-label">
+  <!-- Vitrina: las novedades se turnan solas (pausa al pasar el cursor o al enfocar);
+       cada miniatura es el emblema de cerca. -->
+  @if (slide(); as f) {
+    <div
+      class="feature"
+      [class.paused]="paused()"
+      (mouseenter)="paused.set(true)"
+      (mouseleave)="paused.set(false)"
+      (focusin)="paused.set(true)"
+      (focusout)="paused.set(false)"
+    >
+      <a class="frame" [routerLink]="['/producto', f.slug]" [attr.aria-label]="f.name + ', ' + money(f.priceFrom)">
+        @for (p of slides(); track p.id; let i = $index) {
+          <img [src]="p.coverUrl" alt="" [class.active]="i === current()" [attr.fetchpriority]="i === 0 ? 'high' : null" [attr.loading]="i === 0 ? null : 'lazy'" />
+        }
+      </a>
+      <span class="feature-label" aria-live="polite">
         <span>{{ f.name }}</span>
         <span class="sp-price">{{ money(f.priceFrom) }}</span>
       </span>
-    </a>
+      @if (slides().length > 1) {
+        <div class="picker" role="group" aria-label="Prendas destacadas">
+          @for (p of slides(); track p.id; let i = $index) {
+            <button type="button" class="pick" [class.on]="i === current()" [attr.aria-pressed]="i === current()" [attr.aria-label]="p.name" (click)="go(i)">
+              <img [src]="p.hoverUrl ?? p.coverUrl" alt="" loading="lazy" />
+              @if (i === current()) {
+                <span class="pick-progress" aria-hidden="true"></span>
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
   } @else {
     <div class="feature placeholder" aria-hidden="true"></div>
   }
@@ -72,6 +100,43 @@
   <p class="sp-page sp-muted">Pronto habrá emblemas nuevos por aquí.</p>
 }
 
+<!-- Comprar aquí: lo que de verdad pasa al comprar, con un vistazo de cada cosa. -->
+<section class="sp-page easy" aria-labelledby="easy-title">
+  <h2 id="easy-title">Comprar aquí es corto</h2>
+  <div class="easy-grid">
+    <article class="easy-card sp-reveal">
+      <div class="mock mock-form" aria-hidden="true">
+        <span class="mock-field">Tu nombre</span>
+        <span class="mock-field">Tu celular</span>
+        <span class="mock-button">Hacer pedido</span>
+      </div>
+      <h3>Sin crear cuenta</h3>
+      <p>Tu nombre y tu celular bastan. Nada de contraseñas ni correos de verificación.</p>
+    </article>
+    <article class="easy-card sp-reveal">
+      <ol class="mock mock-steps" aria-hidden="true">
+        <li class="done">Recibido</li>
+        <li class="done">Pagado</li>
+        <li class="now">En preparación</li>
+        <li>Enviado</li>
+      </ol>
+      <h3>Sigues tu pedido</h3>
+      <p>
+        Tu pedido tiene un enlace privado con el paso en el que va y, si es encomienda, el número de guía. Queda guardado en
+        <a routerLink="/mis-pedidos">Mis pedidos</a> de tu celular.
+      </p>
+    </article>
+    <article class="easy-card sp-reveal">
+      <div class="mock mock-chat" aria-hidden="true">
+        <span class="bubble out">Hola, tengo una duda sobre esta prenda.</span>
+        <span class="bubble in">¡Hola! Cuéntanos.</span>
+      </div>
+      <h3>Hablas con personas</h3>
+      <p>Cada prenda tiene su botón de WhatsApp con el mensaje ya escrito. Confirmamos tu pedido por ahí y te avisamos cuando está listo.</p>
+    </article>
+  </div>
+</section>
+
 <section class="sp-page values" aria-label="Por qué comprar aquí">
   <sp-value-band />
 </section>
@@ -85,3 +150,20 @@
     <li class="sp-reveal"><span class="n">4</span><strong>Recíbelo.</strong> Recógelo en La Paz o en la terminal de tu ciudad.</li>
   </ol>
 </section>
+
+<!-- Al final, la colección con más guiños: Anime. -->
+@if (anime.value(); as a) {
+  @if (a.items.length) {
+    <section class="sp-page news anime" aria-labelledby="anime-title">
+      <div class="head">
+        <h2 id="anime-title">{{ a.name }}</h2>
+        <a class="more" [routerLink]="['/categoria', a.slug]">Ver todo {{ a.name }} <sp-icon name="arrow" /></a>
+      </div>
+      <div class="grid">
+        @for (p of a.items; track p.id) {
+          <sp-product-card class="sp-reveal" [product]="p" [morph]="!inLatest(p.id)" />
+        }
+      </div>
+    </section>
+  }
+}

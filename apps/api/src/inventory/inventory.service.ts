@@ -26,7 +26,8 @@ export class InventoryService {
     let base = db
       .selectFrom('stockMovements as m')
       .innerJoin('products as p', 'p.id', 'm.productId')
-      .leftJoin('orders as o', 'o.id', 'm.orderId');
+      .leftJoin('orders as o', 'o.id', 'm.orderId')
+      .leftJoin('purchases as pu', 'pu.id', 'm.purchaseId');
     if (query.reason) base = base.where('m.reason', '=', query.reason);
     if (query.productId) base = base.where('m.productId', '=', query.productId);
     if (query.q) {
@@ -50,6 +51,8 @@ export class InventoryService {
             'm.reason',
             'm.orderId',
             'o.number as orderNumber',
+            'm.purchaseId',
+            'pu.number as purchaseNumber',
             'm.note',
             'm.createdByEmail',
             'm.origin',
@@ -61,6 +64,8 @@ export class InventoryService {
       (r) => ({
         ...r,
         orderNumber: r.orderNumber ?? null,
+        purchaseId: r.purchaseId ?? null,
+        purchaseNumber: r.purchaseNumber ?? null,
         createdAt: new Date(r.createdAt).toISOString(),
       }),
     );

@@ -173,6 +173,31 @@
   }
 }
 
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-space-2) var(--sp-space-4);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-space-1);
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--sp-seam);
+  border-radius: 999px;
+  background: none;
+  color: var(--sp-cotton);
+  font: inherit;
+  font-size: var(--sp-text-sm);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--sp-heather);
+  }
+}
+
 .crumb {
   color: var(--sp-heather);
   font-size: var(--sp-text-sm);

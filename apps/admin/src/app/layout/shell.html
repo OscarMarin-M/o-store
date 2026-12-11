@@ -128,15 +128,26 @@
 
     <div class="foot">
       @if (auth.isSuperAdmin()) {
-        <section class="block" aria-labelledby="grupo-plataforma">
+        <section class="block platform-block" aria-labelledby="grupo-plataforma">
           <h2 class="group-title" id="grupo-plataforma">Plataforma</h2>
           <a class="link" routerLink="/plataforma/tiendas" routerLinkActive="active">
             <mat-icon aria-hidden="true">storefront</mat-icon>
             <span class="label">Gestionar tiendas</span>
           </a>
+          <a class="link" [routerLink]="stores.active() ? ['/tienda', stores.active()!.id, 'roles'] : '/roles'" routerLinkActive="active">
+            <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
+            <span class="label">Roles y permisos</span>
+          </a>
         </section>
       }
 
+      @if (role(); as r) {
+        <a class="role" [routerLink]="stores.active() ? ['/tienda', stores.active()!.id, 'roles'] : '/roles'" [title]="'Qué puedes hacer como ' + roleLabels[r].toLowerCase()">
+          <mat-icon aria-hidden="true">{{ roleIcons[r] }}</mat-icon>
+          {{ roleLabels[r] }}
+          <span class="visually-hidden">: ver qué puedes hacer</span>
+        </a>
+      }
       <section class="block account" aria-label="Tu cuenta">
         <span class="email" [title]="auth.me()?.email ?? ''">{{ auth.me()?.email }}</span>
         <div class="account-actions">

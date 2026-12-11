@@ -83,8 +83,13 @@
                 <tr>
                   <th scope="col"><span class="visually-hidden">Foto</span></th>
                   <th osSort="name" [list]="list">Producto</th>
+                  <th osSort="code" [list]="list" class="wide">Código</th>
+                  @if (categories().length) {
+                    <th scope="col" class="wide">Categoría</th>
+                  }
                   <th scope="col">Estado</th>
                   <th scope="col" class="os-num">Precio</th>
+                  <th scope="col" class="os-num wide">Variantes</th>
                   <th osSort="stock" [list]="list" class="os-num">Stock</th>
                   <th osSort="updatedAt" [list]="list" class="os-num">Modificado</th>
                 </tr>
@@ -100,14 +105,16 @@
                       }
                     </td>
                     <td class="os-cell-main product">
-                      <a [routerLink]="['/tienda', store.id, 'productos', p.id]" (click)="$event.stopPropagation()">{{ p.name }}</a>
-                      <span class="os-mono os-muted">
-                        {{ p.code }}@if (p.variantCount) {, {{ p.variantCount }} variantes}
+                      <a [routerLink]="['/tienda', store.id, 'productos', p.id]" [title]="p.name" (click)="$event.stopPropagation()">{{ p.name }}</a>
+                      <!-- En pantallas estrechas, código y categoría van bajo el nombre (en una línea). -->
+                      <span class="os-muted narrow-meta">
+                        <span class="os-mono">{{ p.code }}</span>@if (categoryName(p.categoryId); as cat) {, {{ cat }}}
                       </span>
-                      @if (categoryName(p.categoryId); as cat) {
-                        <span class="os-muted">{{ cat }}</span>
-                      }
                     </td>
+                    <td class="os-mono os-muted wide">{{ p.code }}</td>
+                    @if (categories().length) {
+                      <td class="wide category-cell" [title]="categoryName(p.categoryId) ?? ''">{{ categoryName(p.categoryId) ?? '—' }}</td>
+                    }
                     <td><os-badge [tone]="statusTones[p.status]">{{ statusLabels[p.status] }}</os-badge></td>
                     <td class="os-num">
                       {{ money(p.price, p.priceCurrency) }}
@@ -115,6 +122,7 @@
                         <s class="os-muted compare-at" title="Precio antes (oferta)">{{ money(p.compareAtPrice, p.priceCurrency) }}</s>
                       }
                     </td>
+                    <td class="os-num os-muted wide">{{ p.variantCount || '—' }}</td>
                     <td class="os-num" data-label="Stock" [class.out]="!p.madeToOrder && p.totalStock === 0">
                       {{ p.madeToOrder ? 'Bajo pedido' : p.totalStock === 0 ? 'Agotado' : p.totalStock }}
                     </td>

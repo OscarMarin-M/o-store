@@ -15,7 +15,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { NavigationMemory } from '../navigation-memory';
 import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
 import { Cart, CatalogApi, MAX_LINE_QUANTITY, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
@@ -51,6 +53,10 @@ function swatchOf(value: string): string | null {
   return GARMENT_FABRICS.find((f) => f.name.toLowerCase() === name)?.fabric ?? SWATCHES[name] ?? null;
 }
 
+/** El diseño propio del cliente y «bajo pedido» quedan ocultos por ahora (ver CLAUDE.md). */
+const CUSTOM_DESIGNS = false;
+const SHOW_MADE_TO_ORDER = false;
+
 @Component({
   selector: 'sp-product',
   imports: [RouterLink, SpIcon, SpDesignSlots],
@@ -65,6 +71,23 @@ export class ProductPage {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly seo = inject(Seo);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  /** De dónde se llegó dentro de la tienda (null si se entró directo a la ficha). */
+  private readonly cameFrom = inject(NavigationMemory).cameFrom();
+  protected readonly backLabel = computed(() => {
+    const from = this.cameFrom;
+    if (from === '/') return 'Volver al inicio';
+    if (from && (from.startsWith('/productos') || from.startsWith('/categoria'))) return 'Volver a la lista';
+    if (from) return 'Volver';
+    return 'Ver más prendas';
+  });
+
+  /** Atrás del navegador si se vino de la tienda (la lista recupera su punto); si no, al catálogo. */
+  protected goBack(): void {
+    if (this.cameFrom) this.location.back();
+    else void this.router.navigate(['/productos']);
+  }
 
   readonly slug = input.required<string>();
 
@@ -185,7 +208,9 @@ export class ProductPage {
     return i >= 0 ? this.chosen()[i] : null;
   });
 
-  protected readonly customizable = computed(() => this.p()?.modules['apparel']?.['customizable'] === true);
+  protected readonly showMadeToOrder = SHOW_MADE_TO_ORDER;
+  /** Subir el diseño del cliente está en pausa (Oscar, 2026-12-10): vuelve con CUSTOM_DESIGNS = true. */
+  protected readonly customizable = computed(() => CUSTOM_DESIGNS && this.p()?.modules['apparel']?.['customizable'] === true);
 
   /** Zonas donde el cliente puede poner su diseño, con su nombre (Frente, Espalda…). */
   protected readonly printAreas = computed<PrintArea[]>(() => {

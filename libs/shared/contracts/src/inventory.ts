@@ -9,7 +9,7 @@ import type { ActionOrigin } from './orders';
  * Inventario.
  */
 
-export const STOCK_REASONS = ['sale', 'cancel', 'order_edit', 'restock', 'count', 'loss', 'edit'] as const;
+export const STOCK_REASONS = ['sale', 'cancel', 'order_edit', 'restock', 'count', 'loss', 'edit', 'purchase'] as const;
 export type StockReason = (typeof STOCK_REASONS)[number];
 
 export const STOCK_REASON_LABELS: Record<StockReason, string> = {
@@ -19,6 +19,7 @@ export const STOCK_REASON_LABELS: Record<StockReason, string> = {
   restock: 'Entrada',
   count: 'Conteo',
   loss: 'Merma',
+  purchase: 'Compra',
   edit: 'Editado en el producto',
 };
 
@@ -67,6 +68,9 @@ export interface StockMovementDto {
   reason: StockReason;
   orderId: string | null;
   orderNumber: number | null;
+  /** Compra por lote que lo causó (motivo «Compra»). */
+  purchaseId: string | null;
+  purchaseNumber: number | null;
   note: string | null;
   createdByEmail: string | null;
   origin: ActionOrigin;

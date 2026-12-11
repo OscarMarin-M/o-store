@@ -1,0 +1,43 @@
+<header class="os-page-header">
+  <h1>Roles y permisos</h1>
+</header>
+
+@if (mine(); as r) {
+  <p class="lead">
+    Entraste como <strong class="you">{{ labels[r] }}</strong>@if (r !== 'super_admin' && storeName()) { en {{ storeName() }}}.
+    Esto es lo que puede hacer cada rol.
+  </p>
+}
+
+<div class="roles">
+  @for (role of ordered(); track role) {
+    @let cap = capabilities[role];
+    <section class="role" [class.mine]="role === mine()" [attr.aria-labelledby]="'rol-' + role">
+      <header>
+        <span class="role-icon" aria-hidden="true"><mat-icon>{{ icons[role] }}</mat-icon></span>
+        <div>
+          <h2 [id]="'rol-' + role">
+            {{ labels[role] }}
+            @if (role === mine()) { <span class="tag">Tu rol</span> }
+          </h2>
+          <p>{{ cap.summary }}</p>
+        </div>
+      </header>
+      <ul class="can">
+        @for (c of cap.can; track c.title) {
+          <li>
+            <mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>
+            <span><strong>{{ c.title }}</strong> {{ c.detail }}</span>
+          </li>
+        }
+      </ul>
+      @if (cap.cannot.length) {
+        <ul class="cannot">
+          @for (c of cap.cannot; track c) {
+            <li><mat-icon aria-hidden="true">block</mat-icon><span>{{ c }}</span></li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

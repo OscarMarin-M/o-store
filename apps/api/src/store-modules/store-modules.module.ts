@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CatalogModule } from '../catalog/catalog.module';
+import { EmblemLibraryController } from './apparel/emblem-library.controller';
+import { EmblemLibraryService } from './apparel/emblem-library.service';
 import { EmblemsController } from './apparel/emblems.controller';
 import { EmblemsService } from './apparel/emblems.service';
 import { SizeGuidesController } from './apparel/size-guides.controller';
@@ -13,7 +15,7 @@ import { SizeGuidesService } from './apparel/size-guides.service';
  */
 @Module({
   imports: [AuthModule, CatalogModule],
-  controllers: [SizeGuidesController, EmblemsController],
-  providers: [SizeGuidesService, EmblemsService],
+  controllers: [SizeGuidesController, EmblemsController, EmblemLibraryController],
+  providers: [SizeGuidesService, EmblemsService, EmblemLibraryService],
 })
 export class StoreModulesModule {}

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { ToastService } from '../core/toast.service';
 
 const ICONS = { ok: 'check_circle', error: 'error', info: 'info' } as const;
@@ -7,7 +8,7 @@ const ICONS = { ok: 'check_circle', error: 'error', info: 'info' } as const;
 /** Dónde aparecen los avisos de `ToastService`; va una vez, en el marco del admin. */
 @Component({
   selector: 'os-toaster',
-  imports: [MatIcon],
+  imports: [MatIcon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stack" aria-live="polite" aria-relevant="additions">
@@ -15,6 +16,9 @@ const ICONS = { ok: 'check_circle', error: 'error', info: 'info' } as const;
         <div class="toast" [class]="t.kind" [attr.role]="t.kind === 'error' ? 'alert' : 'status'">
           <mat-icon aria-hidden="true">{{ icons[t.kind] }}</mat-icon>
           <span class="text">{{ t.text }}</span>
+          @if (t.link; as l) {
+            <a class="toast-link" [routerLink]="l.commands" (click)="toasts.dismiss(t.id)">{{ l.label }}</a>
+          }
           <button type="button" class="close" (click)="toasts.dismiss(t.id)" aria-label="Cerrar aviso" title="Cerrar aviso">
             <mat-icon aria-hidden="true">close</mat-icon>
           </button>
@@ -23,6 +27,13 @@ const ICONS = { ok: 'check_circle', error: 'error', info: 'info' } as const;
     </div>
   `,
   styles: `
+    .toast-link {
+      flex: none;
+      color: var(--os-color-accent-ink);
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: auto;
+    }
     .stack {
       position: fixed;
       right: var(--os-space-5);

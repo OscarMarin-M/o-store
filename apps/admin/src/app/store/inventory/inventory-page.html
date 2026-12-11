@@ -8,6 +8,9 @@
           <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : 'Guardar movimiento' }}
         </button>
       } @else {
+        @if (isOwner()) {
+          <a mat-stroked-button [routerLink]="['/tienda', store.id, 'inventario', 'compras']"><mat-icon>inventory</mat-icon>Compras por lote</a>
+        }
         <button mat-flat-button class="os-primary" type="button" (click)="openForm()">
           <mat-icon>add</mat-icon>Registrar movimiento
         </button>
@@ -161,7 +164,9 @@
                       @if (m.orderId && m.orderNumber) {
                         <a [routerLink]="['/tienda', store.id, 'pedidos', m.orderId]">{{ orderNumber(m.orderNumber) }}</a>
                       }
-                      @if (m.note) {
+                      @if (m.purchaseId && m.purchaseNumber && isOwner()) {
+                        <a [routerLink]="['/tienda', store.id, 'inventario', 'compras', m.purchaseId]">{{ purchaseNumber(m.purchaseNumber) }}</a>
+                      } @else if (m.note) {
                         <span class="note os-muted">{{ m.note }}</span>
                       }
                     </td>

@@ -69,7 +69,8 @@ export function storeRoleGuard(roles: Role[], feature?: StoreFeature): CanActiva
     const router = inject(Router);
     const toast = inject(ToastService);
     const stores = inject(StoresService);
-    const storeId = route.parent?.paramMap.get('storeId') ?? '';
+    // También en pantallas hijas de una sección (Inventario › Compras): se busca hacia arriba.
+    const storeId = route.pathFromRoot.map((r) => r.paramMap.get('storeId')).find(Boolean) ?? '';
     const role = auth.roleIn(storeId);
     if (!role) return router.createUrlTree(['/']);
     if (role === 'super_admin') return true;

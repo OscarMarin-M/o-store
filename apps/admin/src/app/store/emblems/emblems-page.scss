@@ -206,3 +206,111 @@
   gap: var(--os-space-1);
   padding: var(--os-space-3) var(--os-space-3) 0;
 }
+
+// ---- Revisar de cerca ----
+
+.review-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: var(--os-space-4);
+  background: rgb(0 0 0 / 0.6);
+}
+
+.review-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+
+.review {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-3);
+  width: min(920px, 100%);
+  max-height: 100%;
+  padding: var(--os-space-4);
+  overflow: auto;
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-panel);
+  background: var(--os-color-surface);
+}
+
+.review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    font-size: var(--os-text-lg);
+  }
+}
+
+.review-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3) var(--os-space-5);
+}
+
+.review-stage {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  padding: var(--os-space-4);
+  border-radius: var(--os-radius-field);
+
+  &.bg-fabric { background: var(--fabric, #1d1d1d); }
+  &.bg-white { background: #ffffff; }
+  &.bg-black { background: #0e0e0e; }
+  &.bg-checker {
+    background: repeating-conic-gradient(#cfcfcf 0 25%, #f4f4f4 0 50%) 0 0 / 24px 24px;
+  }
+}
+
+// Ampliado: lo bastante grande para ver un resto de pocos píxeles.
+.review-image {
+  position: relative;
+  width: min(640px, 100%);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 62vh;
+    object-fit: contain;
+  }
+}
+
+.review-mask {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: normal;
+  opacity: 0.85;
+}
+
+.review-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--os-space-2);
+  margin: 0;
+  color: var(--os-color-text-muted);
+}
+
+// «Tus emblemas»: tarjetas más chicas, solo el emblema sobre la tela.
+.cards.saved {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.saved-name {
+  margin: var(--os-space-3) var(--os-space-3) 0;
+  font-size: var(--os-text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

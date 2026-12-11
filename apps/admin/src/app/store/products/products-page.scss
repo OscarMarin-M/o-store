@@ -17,17 +17,52 @@
   color: var(--os-color-text-muted);
 }
 
+// Filas del mismo alto: nombre y datos en una línea, cortados con «…».
 .product {
   min-width: 200px;
+  max-width: 360px;
+
+  a,
+  .narrow-meta {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   a {
-    display: block;
     font-weight: 600;
     text-decoration: none;
   }
+}
 
-  span {
-    display: block;
+.category-cell {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// En tabla (no en las tarjetas del móvil), todas las filas miden lo mismo.
+@container (min-width: 561px) {
+  td {
+    height: 60px;
+  }
+}
+
+// Columnas extra (código, categoría, variantes) solo con sitio; en estrecho,
+// código y categoría van bajo el nombre.
+.wide {
+  display: none;
+}
+
+@container (min-width: 1000px) {
+  .wide {
+    display: table-cell;
+  }
+
+  .narrow-meta {
+    display: none !important;
   }
 }
 

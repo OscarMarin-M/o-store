@@ -19,6 +19,14 @@
   --os-color-danger: #f08a7e;
   --os-color-success: #7cc6a0;
   --os-color-focus: #e9b949;
+  // Dos tintas de apoyo (pedido de Oscar 2026-12-10: el admin se veía plano).
+  // Cielo: información y orientación (títulos de grupo, iconos de cabecera, avisos info).
+  // Malva: roles y Plataforma (tu rol, lo que solo hace el super_admin).
+  // Ninguna sirve para acciones, errores ni confirmaciones (ámbar, rojo, verde).
+  --os-color-info: #8dbfe6; // Cielo
+  --os-color-info-soft: rgb(141 191 230 / 0.12);
+  --os-color-role: #d4a8dc; // Malva
+  --os-color-role-soft: rgb(212 168 220 / 0.14);
 
   // Colores de la tienda activa (principal y secundario); el layout los reemplaza.
   // Solo se usan como identidad: franjas, marcas y etiquetas. Nunca para botones,
@@ -28,10 +36,11 @@
 
   --os-font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   --os-font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
-  --os-text-sm: 0.8125rem;
-  --os-text-base: 0.9375rem;
-  --os-text-lg: 1.125rem;
-  --os-text-xl: 1.5rem;
+  // Un punto más grandes que el plan inicial (pedido de Oscar 2026-12-10).
+  --os-text-sm: 0.875rem;
+  --os-text-base: 1rem;
+  --os-text-lg: 1.1875rem;
+  --os-text-xl: 1.625rem;
 
   --os-space-1: 4px;
   --os-space-2: 8px;
@@ -59,6 +68,10 @@
   --os-color-danger: #b3261e;
   --os-color-success: #2e7d55;
   --os-color-focus: #8a6510;
+  --os-color-info: #24618f;
+  --os-color-info-soft: rgb(36 97 143 / 0.1);
+  --os-color-role: #7a4486;
+  --os-color-role-soft: rgb(122 68 134 / 0.1);
 
   color-scheme: light;
 }
@@ -162,6 +175,28 @@ a {
   --mat-button-filled-container-color: var(--os-color-accent);
   --mat-button-filled-label-text-color: var(--os-color-on-accent);
   --mat-button-filled-container-shape: var(--os-radius-field);
+  --mat-button-filled-container-height: 40px;
+  --mat-button-filled-label-text-weight: 700;
+  --mat-button-filled-horizontal-padding: 20px;
+  box-shadow: 0 0 0 1px rgb(233 185 73 / 0.35), 0 2px 10px rgb(233 185 73 / 0.18);
+}
+
+// Acciones de cabecera y de pie de formulario (Archivar, Editar, Cancelar…):
+// con borde y fondo propios para que no se pierdan entre el contenido.
+.os-page-header > .actions,
+.os-form-actions {
+  .mat-mdc-button:not(.os-primary):not(.os-danger) {
+    --mat-button-text-container-height: 40px;
+    --mat-button-text-horizontal-padding: 14px;
+    --mat-button-text-label-text-weight: 600;
+    border: 1px solid var(--os-color-line);
+    background: var(--os-color-surface-raised);
+    border-radius: var(--os-radius-field);
+
+    &:hover {
+      border-color: var(--os-color-accent-ink);
+    }
+  }
 }
 
 // Botón que borra o cancela algo, siempre tras explicar qué se pierde.
@@ -169,6 +204,8 @@ a {
   --mat-button-filled-container-color: var(--os-color-danger);
   --mat-button-filled-label-text-color: var(--os-color-bg);
   --mat-button-filled-container-shape: var(--os-radius-field);
+  --mat-button-filled-container-height: 40px;
+  --mat-button-filled-label-text-weight: 700;
 }
 
 // Cabecera de página: título a la izquierda, acción principal a la derecha.

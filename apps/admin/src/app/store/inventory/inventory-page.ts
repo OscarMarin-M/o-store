@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import {
+  formatPurchaseNumber,
   MANUAL_STOCK_REASONS,
   MANUAL_STOCK_REASON_INFO,
   STOCK_MOVEMENT_SORTS,
@@ -13,6 +14,7 @@ import {
   type StockMovementDto,
   type StockReason,
 } from '@o-stores/contracts';
+import { AuthService } from '../../core/auth.service';
 import { apiFields, apiMessage, formErrors } from '../../core/api-error';
 import { formatDateTime } from '../../core/dates';
 import { debounced } from '../../core/debounced';
@@ -27,6 +29,7 @@ import { InventoryApi } from './inventory-api';
 const REASON_FILTERS: { value: '' | StockReason; label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'sale', label: 'Ventas' },
+  { value: 'purchase', label: 'Compras' },
   { value: 'restock', label: 'Entradas' },
   { value: 'count', label: 'Conteos' },
   { value: 'loss', label: 'Mermas' },
@@ -57,6 +60,13 @@ export class InventoryPage implements HasUnsavedChanges {
   protected readonly store = computed(() => this.stores.active());
   protected readonly when = formatDateTime;
   protected readonly orderNumber = formatOrderNumber;
+  protected readonly purchaseNumber = formatPurchaseNumber;
+  private readonly auth = inject(AuthService);
+  /** Compras (con costos): solo el dueño. */
+  protected readonly isOwner = computed(() => {
+    const role = this.auth.roleIn(this.store()?.id ?? '');
+    return role === 'store_owner' || role === 'super_admin';
+  });
   protected readonly reasonLabels = STOCK_REASON_LABELS;
   protected readonly reasonFilters = REASON_FILTERS;
   protected readonly manualReasons = MANUAL_STOCK_REASONS;

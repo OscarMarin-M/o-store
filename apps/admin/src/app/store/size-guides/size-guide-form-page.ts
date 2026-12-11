@@ -172,11 +172,9 @@ export class SizeGuideFormPage {
         : await this.api.update(store.id, this.guideId() as string, parsed.data);
       this.fill(saved);
       this.message.set(null);
-      this.toast.ok('Guía de tallas guardada.');
+      this.toast.ok(`Guía «${saved.name}» guardada.`, { label: 'Ver guía', commands: ['/tienda', store.id, 'guias-de-tallas', saved.id] });
       this.unsaved.mark();
-      if (this.isNew()) {
-        await this.router.navigate(['/tienda', store.id, 'guias-de-tallas', saved.id], { replaceUrl: true });
-      }
+      await this.router.navigate(['/tienda', store.id, 'guias-de-tallas']);
     } catch (error) {
       const fields = apiFields(error);
       if (Object.keys(fields).length) this.showErrors(fields);

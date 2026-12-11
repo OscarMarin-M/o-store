@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import {
+  isCarrierDispatch,
   APPAREL_MODULE,
   DELIVERY_TYPE_LABELS,
   FINAL_STATUSES,
@@ -139,22 +140,26 @@ export class OrderDetailPage {
   protected readonly steps = computed(() => {
     const o = this.order();
     if (!o) return [];
+    // Encomienda: el recorrido termina al despacharla (salvo que ya se marcara entregada).
+    const carrier = !!o.deliveryCarrier && o.status !== 'delivered';
     const flow: OrderStatus[] = [
       'pending_payment',
       'paid',
       'preparing',
       o.deliveryType === 'pickup' ? 'ready_for_pickup' : 'shipped',
-      'delivered',
+      ...(carrier ? [] : (['delivered'] as OrderStatus[])),
     ];
     const current = flow.indexOf(o.status);
     return flow.map((status, i) => ({
       status,
-      label: ORDER_STATUS_LABELS[status],
+      label: carrier && status === 'shipped' ? 'Despachado por encomienda' : ORDER_STATUS_LABELS[status],
       state: o.status === 'cancelled' ? 'muted' : i < current ? 'done' : i === current ? 'current' : 'next',
     }));
   });
 
   /** El siguiente paso habitual: el botón principal. */
+  protected readonly carrierDone = computed(() => { const o = this.order(); return !!o && isCarrierDispatch(o); });
+
   protected readonly primary = computed<OrderStatus | null>(() => {
     const o = this.order();
     if (!o) return null;
@@ -169,8 +174,10 @@ export class OrderDetailPage {
       case 'preparing':
         return handOver;
       case 'ready_for_pickup':
-      case 'shipped':
         return 'delivered';
+      case 'shipped':
+        // Encomienda: nuestra parte terminó; «entregado» queda en «Más cambios».
+        return isCarrierDispatch(o) ? null : 'delivered';
       default:
         return null;
     }

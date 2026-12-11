@@ -22,6 +22,7 @@ import { SpIcon } from './ui/icon';
 
 const THEME_KEY = 'o-stores:theme';
 
+import { NavigationMemory } from './navigation-memory';
 @Component({
   selector: 'sp-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, SpCartPanel, SpIcon],
@@ -57,6 +58,8 @@ export class App {
   });
 
   constructor() {
+    // Se crea al arrancar para saber siempre de qué página se viene.
+    inject(NavigationMemory);
     // El menú de móvil se abre como panel modal y se cierra al navegar.
     effect(() => {
       const open = this.menuOpen();

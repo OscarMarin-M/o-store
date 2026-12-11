@@ -8,6 +8,7 @@ import { filter } from 'rxjs';
 import { AttentionService } from '../core/attention.service';
 import { AuthService } from '../core/auth.service';
 import { ListMemory } from '../core/list-memory';
+import { ROLE_ICONS, ROLE_LABELS } from '../core/roles';
 import { AdminTitleStrategy } from '../core/title.strategy';
 import { StoresService } from '../core/stores.service';
 import { ThemeService } from '../core/theme.service';
@@ -41,6 +42,15 @@ export class Shell {
   protected readonly menuOpen = signal(false);
   protected readonly navigating = signal(false);
   protected readonly attention = inject(AttentionService);
+
+  protected readonly roleLabels = ROLE_LABELS;
+  protected readonly roleIcons = ROLE_ICONS;
+  /** Tu rol en la tienda activa (super_admin en todas). */
+  protected readonly role = computed(() => {
+    if (this.auth.isSuperAdmin()) return 'super_admin' as const;
+    const store = this.stores.active();
+    return store ? this.auth.roleIn(store.id) : null;
+  });
 
   /** Secciones de la tienda activa que el rol del usuario puede ver, por bloques. */
   protected readonly groupedSections = computed(() => {

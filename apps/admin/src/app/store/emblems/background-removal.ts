@@ -39,8 +39,6 @@ const GROW_FACTOR = 2.5;
 const MAX_GROW = 38;
 /** Ancho (px) de la franja de contorno junto al fondo: el antialias de estas imágenes ocupa 2 o 3 px. */
 const EDGE_BAND = 3;
-/** Ancho (px) donde se suprime el derrame de un fondo croma (la IA lo deja hasta 4–5 px dentro). */
-const SPILL_BAND = 6;
 /** Parte del borde de la imagen que deben cubrir los colores de fondo para fiarse. */
 const MIN_BORDER_SHARE = 0.8;
 
@@ -127,6 +125,16 @@ export function removeBackground(source: Pixels, { colors: background, tolerance
     }
   }
 
+  // Fondo croma (verde #00FF00…): cuenta como fondo todo píxel donde ese canal domina
+  // con fuerza, aunque sea más oscuro o más claro que la muestra del borde. Dentro de
+  // formas cerradas (eslabones) la IA deja el verde en sombra, lejos de #00FF00.
+  const channel = dominantChannel(background);
+  if (channel >= 0) {
+    for (let p = 0; p < count; p++) {
+      if (chromaStrength(data, p * 4, channel) >= CHROMA_FULL) dist[p] = 0;
+    }
+  }
+
   // Fondo: relleno desde las semillas (el borde de la imagen o, con `holes`, todo
   // píxel claramente del fondo) por píxeles parecidos al fondo.
   const grow = Math.min(MAX_GROW, Math.max(tolerance, tolerance * GROW_FACTOR));
@@ -189,20 +197,65 @@ export function removeBackground(source: Pixels, { colors: background, tolerance
     data[i + 3] = Math.round(data[i + 3] * alpha);
   }
 
-  // Derrame del croma: junto a un fondo verde (o rojo, o azul) puro, la IA mezcla
-  // ese color en el contorno. En esa franja, el canal del fondo no puede superar a
-  // los otros dos (como en el vídeo con fondo verde). El emblema no lleva ese color.
-  const channel = dominantChannel(background);
+  // Derrame del croma: la IA mezcla ese color en el contorno y en zonas sueltas. Lo
+  // que aún tiene algo de verde se vuelve en parte transparente (más cuanto más verde)
+  // y, en todo el dibujo, el canal del fondo no puede superar a los otros dos (como en
+  // el vídeo con fondo verde). El emblema no lleva ese color (emblemas/PROMPT.md).
   if (channel >= 0) {
-    const spill = edgeBand(isBackground, width, count, SPILL_BAND);
     const [o1, o2] = [0, 1, 2].filter((c) => c !== channel);
     for (let p = 0; p < count; p++) {
-      if (!spill[p]) continue;
+      if (isBackground[p]) continue;
       const i = p * 4;
+      const strength = chromaStrength(data, i, channel);
+      if (strength >= CHROMA_PARTIAL) {
+        const keep = Math.max(0, (CHROMA_FULL - strength) / (CHROMA_FULL - CHROMA_PARTIAL));
+        data[i + 3] = Math.round(data[i + 3] * keep);
+      }
       data[i + channel] = Math.min(data[i + channel], Math.max(data[i + o1], data[i + o2]));
     }
   }
   return { data, width, height };
+}
+
+/** Con esta fuerza de croma (ver chromaStrength) el píxel es fondo; desde PARTIAL, en parte. */
+const CHROMA_FULL = 0.5;
+const CHROMA_PARTIAL = 0.22;
+
+/**
+ * Cuánto domina el canal del croma en un píxel: (canal − el mayor de los otros) /
+ * canal. #00FF00 = 1; el verde en sombra (10, 90, 20) ≈ 0,78; un gris o un amarillo
+ * ≈ 0. Pide además una diferencia mínima para no contar ruido en los negros.
+ */
+function chromaStrength(data: Uint8ClampedArray, i: number, channel: number): number {
+  const value = data[i + channel];
+  const others = Math.max(data[i + ((channel + 1) % 3)], data[i + ((channel + 2) % 3)]);
+  const key = value - others;
+  return key < 18 ? 0 : key / Math.max(value, 1);
+}
+
+/**
+ * Restos del croma para revisar de cerca: píxeles que siguen visibles en el resultado
+ * donde la imagen original tenía algo del color del fondo. Devuelve cuántos son y una
+ * máscara (rosa sobre transparente) para pintarla encima del emblema.
+ */
+export function chromaResidue(original: Pixels, result: Pixels, background: Background): { count: number; mask: Pixels } {
+  const { width, height } = original;
+  const mask = new Uint8ClampedArray(width * height * 4);
+  const channel = dominantChannel(background.colors);
+  let count = 0;
+  if (channel >= 0) {
+    for (let p = 0; p < width * height; p++) {
+      const i = p * 4;
+      if (result.data[i + 3] < 48) continue;
+      if (chromaStrength(original.data, i, channel) < 0.12) continue;
+      count++;
+      mask[i] = 255;
+      mask[i + 1] = 0;
+      mask[i + 2] = 170;
+      mask[i + 3] = 255;
+    }
+  }
+  return { count, mask: { data: mask, width, height } };
 }
 
 /** Canal (0 R, 1 G, 2 B) de un fondo croma de un solo canal, como el verde #00FF00; -1 si no lo es. */

@@ -155,3 +155,17 @@
   font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
+
+// Últimos pedidos: una línea por fila; el nombre largo se corta con «…».
+@media (min-width: 768px) {
+  .customer {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .when {
+    white-space: nowrap;
+  }
+}

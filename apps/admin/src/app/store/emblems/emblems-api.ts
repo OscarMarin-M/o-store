@@ -5,6 +5,8 @@ import {
   type EmblemProposalDto,
   type EmblemProposalsDto,
   type EmblemRequest,
+  type SavedEmblemDto,
+  type SavedEmblemInput,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
 import type { Background, Pixels } from './background-removal';
@@ -27,6 +29,8 @@ export interface EmblemCleanup {
   holes: boolean;
   /** false = se usa el original. */
   applied: boolean;
+  /** Restos del croma que siguen visibles (para «Revisar de cerca»); null si no hay. */
+  residue?: { count: number; maskUrl: string } | null;
 }
 
 /** Una propuesta: dibujo SVG (generado o pegado) o imagen subida (`svg` vacío). */
@@ -128,6 +132,20 @@ export class EmblemsApi {
     this.rounds
       .get(storeId)
       ?.update((list) => list.filter((r) => r.id !== roundId));
+  }
+
+  // ---- Biblioteca: emblemas guardados (sin producto) ----
+
+  library(storeId: string): Promise<SavedEmblemDto[]> {
+    return firstValueFrom(this.http.get<SavedEmblemDto[]>(`/api/stores/${storeId}/apparel/emblem-library`));
+  }
+
+  saveToLibrary(storeId: string, input: SavedEmblemInput): Promise<SavedEmblemDto> {
+    return firstValueFrom(this.http.post<SavedEmblemDto>(`/api/stores/${storeId}/apparel/emblem-library`, input));
+  }
+
+  archiveFromLibrary(storeId: string, id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`/api/stores/${storeId}/apparel/emblem-library/${id}`));
   }
 }
 

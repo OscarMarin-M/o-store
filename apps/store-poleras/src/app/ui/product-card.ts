@@ -15,7 +15,7 @@ import { formatBs } from '@o-stores/storefront-core';
   template: `
     @let p = product();
     <a class="card" [routerLink]="['/producto', p.slug]" [class.sold-out]="!p.available">
-      <span class="media" [style.view-transition-name]="'foto-' + p.id">
+      <span class="media" [style.view-transition-name]="morph() ? 'foto-' + p.id : null">
         @if (p.coverUrl) {
           <img class="cover" [src]="p.coverUrl" [alt]="p.name" loading="lazy" />
           @if (p.hoverUrl) {
@@ -131,6 +131,8 @@ import { formatBs } from '@o-stores/storefront-core';
 })
 export class SpProductCard {
   readonly product = input.required<ProductCardDto>();
+  /** La foto viaja a la ficha al abrirla; false si la misma prenda ya está en otra lista de la página. */
+  readonly morph = input(true);
   protected readonly initial = computed(() => this.product().name.charAt(0));
   protected readonly discount = computed(() => discountPercent(this.product().priceFrom, this.product().compareAtBob));
   protected readonly was = computed(() => formatBs(this.product().compareAtBob ?? 0));
