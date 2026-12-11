@@ -22,10 +22,13 @@ import {
   type DrawnGarment,
   type EmblemApproach,
   type EmblemRequest,
+  type SavedEmblemDto,
   type GarmentOptions,
   type SizeGuideDto,
 } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
+import { ConfirmService } from '../../core/confirm.service';
+import { ToastService } from '../../core/toast.service';
 import { StoresService } from '../../core/stores.service';
 import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
@@ -107,9 +110,12 @@ const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 const DEFAULT_SIZES = ['S', 'M', 'L', 'XL'];
 
 interface Picked {
+  /** -1 si viene de «Tus emblemas». */
   roundId: number;
   index: number;
   proposal: EmblemItem;
+  /** Emblema guardado del que sale (su PNG ya está subido). */
+  saved?: SavedEmblemDto;
 }
 
 /**
@@ -131,6 +137,14 @@ export class EmblemsPage {
   private readonly sizeGuidesApi = inject(SizeGuidesApi);
   private readonly stores = inject(StoresService);
   private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
+
+  /** Emblemas guardados de la tienda (null mientras carga). */
+  protected readonly library = signal<SavedEmblemDto[] | null>(null);
+  /** Subidos que ya se guardaron: clave de tarjeta → id guardado. */
+  protected readonly savedKeys = signal<Record<string, string>>({});
+  protected readonly saving = signal<string | null>(null);
 
   protected readonly store = computed(() => this.stores.active());
   protected readonly approaches = EMBLEM_APPROACHES;
@@ -196,6 +210,11 @@ export class EmblemsPage {
     effect(() => {
       const store = this.store();
       if (!store) return;
+      this.library.set(null);
+      this.api.library(store.id).then(
+        (list) => this.library.set(list),
+        () => this.library.set([]),
+      );
       this.generator.set(null);
       this.api.status(store.id).then(
         (on) => this.generator.set(on),
@@ -414,9 +433,79 @@ export class EmblemsPage {
     if (this.picked()?.roundId === round.id) this.picked.set(null);
   }
 
-  protected pick(round: EmblemRound, index: number): void {
+  /** Guarda un emblema subido en «Tus emblemas» (el PNG tal como se ve: limpio o el original). */
+  protected async save(round: EmblemRound, index: number): Promise<void> {
+    const store = this.store();
     const p = round.proposals[index];
-    this.picked.set({ roundId: round.id, index, proposal: p });
+    const k = this.key(round.id, index);
+    if (!store || !p.image || this.saving()) return;
+    this.saving.set(k);
+    try {
+      const saved = await this.storeEmblem(store.id, p.title, p.image);
+      this.savedKeys.update((m) => ({ ...m, [k]: saved.id }));
+      this.toast.ok(`«${saved.name}» guardado en tus emblemas`);
+    } catch (e) {
+      this.toast.error(apiMessage(e, 'No se pudo guardar el emblema. Inténtalo otra vez'));
+    } finally {
+      this.saving.set(null);
+    }
+  }
+
+  private async storeEmblem(storeId: string, title: string, image: EmblemImage, path?: string): Promise<SavedEmblemDto> {
+    const imagePath = path ?? (await this.upload(storeId, image.file));
+    const saved = await this.api.saveToLibrary(storeId, {
+      name: title.trim().slice(0, 80) || 'Emblema',
+      imagePath,
+      width: image.width,
+      height: image.height,
+    });
+    this.library.update((list) => [saved, ...(list ?? [])]);
+    return saved;
+  }
+
+  /** Crear producto con un emblema guardado: su PNG se trae como archivo local (el lienzo no acepta imágenes de otro origen). */
+  protected async pickSaved(saved: SavedEmblemDto, index: number): Promise<void> {
+    try {
+      const blob = await fetch(saved.imageUrl).then((r) => (r.ok ? r.blob() : Promise.reject()));
+      const file = new File([blob], saved.imagePath.split('/').slice(-1)[0] ?? 'emblema.png', { type: blob.type || 'image/png' });
+      const proposal: EmblemItem = {
+        title: saved.name,
+        concept: '',
+        svg: '',
+        image: { file, url: URL.createObjectURL(blob), width: saved.width, height: saved.height },
+      };
+      this.startProduct({ roundId: -1, index, proposal, saved });
+    } catch {
+      this.toast.error('No se pudo abrir la imagen del emblema. Inténtalo otra vez');
+    }
+  }
+
+  protected async archive(saved: SavedEmblemDto): Promise<void> {
+    const store = this.store();
+    if (!store) return;
+    const ok = await this.confirm.ask({
+      title: `¿Archivar «${saved.name}»?`,
+      message: 'Deja de salir en tus emblemas. Los productos que ya creaste con él no cambian.',
+      confirmLabel: 'Archivar emblema',
+    });
+    if (!ok) return;
+    try {
+      await this.api.archiveFromLibrary(store.id, saved.id);
+      this.library.update((list) => (list ?? []).filter((e) => e.id !== saved.id));
+      if (this.picked()?.saved?.id === saved.id) this.picked.set(null);
+      this.toast.ok(`«${saved.name}» archivado`);
+    } catch (e) {
+      this.toast.error(apiMessage(e, 'No se pudo archivar. Inténtalo otra vez'));
+    }
+  }
+
+  protected pick(round: EmblemRound, index: number): void {
+    this.startProduct({ roundId: round.id, index, proposal: round.proposals[index] });
+  }
+
+  private startProduct(picked: Picked): void {
+    const p = picked.proposal;
+    this.picked.set(picked);
     this.productName.set(p.title);
     this.productDescription.set(p.concept);
     this.createError.set(null);
@@ -448,7 +537,8 @@ export class EmblemsPage {
   }
 
   /**
-   * Crea el producto en borrador, bajo pedido, con una variante por color y talla.
+   * Crea el producto en borrador, con stock 0 (se carga con una compra en Inventario),
+   * y una variante por color y talla.
    * Cada color lleva sus fotos (prenda entera y primer plano) ligadas a ese color,
    * para que la tienda muestre la del color elegido. El archivo original va al final.
    */
@@ -485,10 +575,10 @@ export class EmblemsPage {
           imageValues[path] = color.name;
         }
       }
-      // El archivo original del emblema, como última foto: sirve para imprimir.
+      // El archivo del emblema, como última foto: sirve para imprimir. Si ya estaba guardado, se reusa.
       if (image) {
         this.creating.set(`Subiendo foto ${total} de ${total}…`);
-        images.push(await this.upload(store.id, image.file));
+        images.push(picked.saved?.imagePath ?? (await this.upload(store.id, image.file)));
       }
       this.creating.set('Creando el producto…');
       const o = this.options();
@@ -498,9 +588,9 @@ export class EmblemsPage {
         price,
         compareAtPrice: null,
         priceCurrency: 'BOB',
+        // Stock 0: se carga al registrar la compra del lote (decisión de Oscar 2026-12-10).
         stock: 0,
-        // Se estampa al comprar: no lleva stock.
-        madeToOrder: true,
+        madeToOrder: false,
         status: 'draft',
         categoryId: null,
         images,
@@ -511,6 +601,15 @@ export class EmblemsPage {
           apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex', sizeGuideId: this.productGuideId() },
         },
       });
+      // Un emblema subido que aún no estaba guardado queda también en «Tus emblemas».
+      const k = this.key(picked.roundId, picked.index);
+      if (image && !picked.saved && picked.roundId >= 0 && !this.savedKeys()[k]) {
+        await this.storeEmblem(store.id, picked.proposal.title, image, images[images.length - 1]).then(
+          (saved) => this.savedKeys.update((m) => ({ ...m, [k]: saved.id })),
+          () => undefined, // El producto ya está creado; guardarlo es un extra.
+        );
+      }
+      this.toast.ok(`Producto «${product.name}» creado en borrador`, { label: 'Ver producto', commands: ['/tienda', store.id, 'productos', product.id] });
       await this.router.navigate(['/tienda', store.id, 'productos', product.id]);
     } catch (e) {
       this.createError.set(apiMessage(e, 'No se pudo crear el producto. Inténtalo otra vez'));

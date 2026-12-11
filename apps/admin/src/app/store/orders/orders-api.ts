@@ -82,7 +82,7 @@ export const VIEW_FILTERS: { value: OrderView; label: string }[] = [
   { value: 'to_collect', label: 'Por cobrar' },
   { value: 'to_prepare', label: 'Por preparar' },
   { value: 'to_deliver', label: 'Por entregar' },
-  { value: 'delivered', label: 'Entregados' },
+  { value: 'delivered', label: 'Entregados o despachados' },
   { value: 'cancelled', label: 'Cancelados' },
   { value: 'all', label: 'Todos' },
 ];

@@ -9,7 +9,7 @@
       @if (order.value(); as o) {
         <header>
           <p class="sp-muted kicker">Pedido {{ number(o.number) }}</p>
-          <h1>{{ o.status === 'pending_payment' ? '¡Gracias, ' + o.customerName.split(' ')[0] + '!' : statusLabel[o.status] }}</h1>
+          <h1>{{ o.status === 'pending_payment' ? '¡Gracias, ' + o.customerName.split(' ')[0] + '!' : (o.status === 'shipped' && o.deliveryCarrier ? 'Enviado por encomienda' : statusLabel[o.status]) }}</h1>
         </header>
 
         @if (o.status === 'cancelled') {

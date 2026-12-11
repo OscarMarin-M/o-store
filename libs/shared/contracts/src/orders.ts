@@ -101,7 +101,17 @@ export function canTransition(
   return true;
 }
 
-/** Vistas de la lista de pedidos: qué estados entran en cada una. */
+/**
+ * Encomienda despachada: nuestra parte termina al entregarla a la empresa de transporte
+ * (decisión de Oscar 2026-12-10). Ya no cuenta como «por entregar» ni como en curso;
+ * se puede marcar como entregado si el cliente lo confirma. Las encomiendas son los
+ * pedidos con empresa de transporte (`deliveryCarrier`).
+ */
+export function isCarrierDispatch(order: { status: OrderStatus; deliveryCarrier: string | null }): boolean {
+  return order.status === 'shipped' && !!order.deliveryCarrier;
+}
+
+/** Vistas de la lista de pedidos: qué estados entran en cada una (más la regla de encomiendas, ver isCarrierDispatch). */
 export const ORDER_VIEWS = {
   open: ['pending_payment', 'paid', 'preparing', 'ready_for_pickup', 'shipped'],
   to_collect: ['pending_payment'],

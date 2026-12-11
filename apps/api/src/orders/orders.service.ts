@@ -113,7 +113,14 @@ export class OrdersService {
     const { db, schema } = await this.tenants.forStore(storeId);
     let base = db
       .selectFrom('orders as o')
-      .where('o.status', 'in', [...ORDER_VIEWS[query.view]]);
+      .where((eb) => {
+        const inView = eb('o.status', 'in', [...ORDER_VIEWS[query.view]]);
+        const dispatched = eb.and([eb('o.status', '=', 'shipped'), eb('o.deliveryCarrier', 'is not', null)]);
+        // Encomienda despachada (isCarrierDispatch): terminada para la tienda.
+        if (query.view === 'open' || query.view === 'to_deliver') return eb.and([inView, eb.not(dispatched)]);
+        if (query.view === 'delivered') return eb.or([inView, dispatched]);
+        return inView;
+      });
     if (query.customerId) base = base.where('o.customerId', '=', query.customerId);
     if (query.q) {
       const q = query.q;

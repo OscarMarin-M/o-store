@@ -3,8 +3,8 @@
     <div>
       <h1>Emblemas</h1>
       <p class="os-muted lead">
-        Emblemas pequeños para el pecho: guiños a lo que le gusta a quien la lleva, sin mostrarlo de frente. Elige uno y
-        conviértelo en producto.
+        Emblemas pequeños para el pecho: guiños a lo que le gusta a quien la lleva. Súbelos, guárdalos en «Tus emblemas» y
+        crea productos con ellos cuando quieras.
       </p>
     </div>
   </header>
@@ -155,7 +155,7 @@
       class="product"
       heading="Crear producto"
       icon="add_shopping_cart"
-      description="Se crea en borrador, bajo pedido, con una variante por color y talla. Cada color lleva sus fotos (la prenda y el primer plano) y el archivo original va al final."
+      description="Se crea en borrador y con stock 0 (lo cargas al registrar la compra en Inventario), con una variante por color y talla. Cada color lleva sus fotos (la prenda y el primer plano) y el archivo del emblema va al final."
     >
       <div class="product-body">
         @if (pickedPreview(); as src) {
@@ -231,6 +231,37 @@
     </os-form-section>
   }
 
+  <section class="round library" aria-labelledby="library-title">
+    <div class="round-head">
+      <h2 id="library-title">Tus emblemas</h2>
+      @if (library(); as list) { <span class="os-muted">{{ list.length }} guardados</span> }
+    </div>
+    @if (library(); as list) {
+      @if (list.length) {
+        <div class="cards saved">
+          @for (e of list; track e.id; let i = $index) {
+            <article class="card" [class.picked]="picked()?.saved?.id === e.id">
+              <div class="stage" [style.background]="fabric()">
+                <img class="emblem raster" [src]="e.imageUrl" [alt]="e.name" loading="lazy" />
+              </div>
+              <h3 class="saved-name">{{ e.name }}</h3>
+              <div class="card-actions">
+                <button mat-icon-button type="button" class="os-icon-button" [attr.aria-label]="'Archivar ' + e.name" title="Archivar" (click)="archive(e)">
+                  <mat-icon>archive</mat-icon>
+                </button>
+                <button mat-stroked-button type="button" (click)="pickSaved(e, i)"><mat-icon>add_shopping_cart</mat-icon>Crear producto</button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <p class="os-muted">Aún no guardaste ninguno. Sube un PNG y pulsa «Guardar»: queda aquí aunque cierres el admin.</p>
+      }
+    } @else {
+      <p class="os-muted">Cargando…</p>
+    }
+  </section>
+
   @for (round of rounds(); track round.id) {
     <section class="round" [attr.aria-label]="round.label">
       <div class="round-head">
@@ -304,7 +335,16 @@
                 @if (aiGenerator && generator() && !p.image) {
                   <button mat-button type="button" [disabled]="!!working()" (click)="startAdjust(round.id, i)"><mat-icon>tune</mat-icon>Ajustar</button>
                 }
-                <button mat-stroked-button type="button" (click)="pick(round, i)"><mat-icon>add_shopping_cart</mat-icon>Usar</button>
+                @if (p.image) {
+                  @if (savedKeys()[k]) {
+                    <os-badge tone="ok">Guardado</os-badge>
+                  } @else {
+                    <button mat-flat-button class="os-primary" type="button" [disabled]="saving() === k" (click)="save(round, i)">
+                      <mat-icon>bookmark_add</mat-icon>{{ saving() === k ? 'Guardando…' : 'Guardar' }}
+                    </button>
+                  }
+                }
+                <button mat-stroked-button type="button" (click)="pick(round, i)"><mat-icon>add_shopping_cart</mat-icon>Crear producto</button>
               </div>
             }
           </article>
@@ -314,8 +354,8 @@
   } @empty {
     @if (!working()) {
       <os-empty icon="draw" heading="Aún no hay propuestas">
-        {{ aiGenerator && generator() ? 'Genera las primeras, o sube' : 'Sube' }} tus emblemas en PNG (con fondo transparente o verde croma). Se guardan aquí mientras no
-        cierres el admin.
+        {{ aiGenerator && generator() ? 'Genera las primeras, o sube' : 'Sube' }} tus emblemas en PNG (con fondo transparente o verde croma). Lo subido se ve aquí hasta que
+        cierres el admin; pulsa «Guardar» para tenerlo siempre en «Tus emblemas».
       </os-empty>
     }
   }

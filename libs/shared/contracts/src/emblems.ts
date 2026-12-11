@@ -45,3 +45,27 @@ export interface EmblemProposalDto {
 export interface EmblemProposalsDto {
   proposals: EmblemProposalDto[];
 }
+
+// ---- Biblioteca de emblemas (se guardan sin crear productos) ----
+
+export const savedEmblemInputSchema = z.object({
+  name: z.string().trim().min(1, 'Escribe un nombre para el emblema').max(80, 'Máximo 80 caracteres'),
+  /** PNG ya limpio, subido con la URL firmada de fotos de producto (`<tienda>/products/…`). */
+  imagePath: z.string().min(1).max(300),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type SavedEmblemInput = z.infer<typeof savedEmblemInputSchema>;
+
+export const savedEmblemRenameSchema = savedEmblemInputSchema.pick({ name: true });
+export type SavedEmblemRename = z.infer<typeof savedEmblemRenameSchema>;
+
+export interface SavedEmblemDto {
+  id: string;
+  name: string;
+  imagePath: string;
+  imageUrl: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}

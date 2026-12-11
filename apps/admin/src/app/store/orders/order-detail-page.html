@@ -41,7 +41,7 @@
           </div>
         </header>
         <p class="meta os-muted">
-          Registrado el {{ when(o.createdAt) }}{{ o.channel === 'online' ? ' en la tienda online' : o.channel === 'counter' ? ' en el mostrador' : ' en el admin' }}.
+          Registrado el {{ when(o.createdAt) }}{{ o.channel === 'online' ? ' en la tienda online' : o.channel === 'counter' ? ' en el mostrador' : o.channel === 'whatsapp' ? ' con un enlace de Ota (WhatsApp)' : ' en el admin' }}.
         </p>
 
         <ol class="rail" [class.cancelled]="o.status === 'cancelled'" aria-label="Recorrido del pedido">
@@ -55,6 +55,12 @@
           }
         </ol>
 
+        @if (carrierDone()) {
+          <os-notice class="message" kind="ok">
+            Despachado por encomienda{{ o.deliveryCarrier ? ' con ' + o.deliveryCarrier : '' }}: aquí termina nuestra parte.
+            El cliente lo recoge con la guía y paga el flete. Si te confirma que lo recibió, puedes marcarlo como entregado en «Más cambios».
+          </os-notice>
+        }
         @if (o.status === 'cancelled') {
           <os-notice class="message" kind="warning">Pedido cancelado. El stock de sus productos volvió al catálogo.</os-notice>
         }

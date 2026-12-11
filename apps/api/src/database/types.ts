@@ -227,7 +227,46 @@ export interface StockMovementsTable {
   createdBy: string | null;
   createdByEmail: string | null;
   origin: ActionOrigin;
+  purchaseId: Generated<string | null>;
   createdAt: Generated<Date>;
+}
+
+export interface PurchasesTable {
+  id: Generated<string>;
+  number: Generated<number>;
+  purchasedOn: string;
+  supplier: string | null;
+  note: string | null;
+  units: number;
+  total: Money;
+  sharedPerUnit: Money;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+  cancelledAt: Date | null;
+  cancelledByEmail: string | null;
+}
+
+export interface PurchaseItemsTable {
+  id: Generated<string>;
+  purchaseId: string;
+  productId: string;
+  variantId: string | null;
+  productName: string;
+  variantLabel: string | null;
+  quantity: number;
+  baseCost: Money;
+  unitCost: Money;
+  position: number;
+}
+
+export interface PurchaseCostsTable {
+  id: Generated<string>;
+  purchaseId: string;
+  concept: string;
+  amount: Money;
+  perUnit: boolean;
+  position: number;
 }
 
 export interface DeliveryMethodsTable {
@@ -266,4 +305,7 @@ export interface TenantDB {
   deliveryMethods: DeliveryMethodsTable;
   deliveryZones: DeliveryZonesTable;
   stockMovements: StockMovementsTable;
+  purchases: PurchasesTable;
+  purchaseItems: PurchaseItemsTable;
+  purchaseCosts: PurchaseCostsTable;
 }

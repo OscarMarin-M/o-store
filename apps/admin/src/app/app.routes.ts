@@ -18,7 +18,6 @@ const pendingSection: Loader = () =>
 const SECTION_PAGES: Record<string, Loader> = {
   inicio: () => import('./store/home/home-page').then((m) => m.HomePage),
   vender: () => import('./store/counter/counter-page').then((m) => m.CounterPage),
-  inventario: () => import('./store/inventory/inventory-page').then((m) => m.InventoryPage),
   categorias: () =>
     import('./store/categories/categories-page').then((m) => m.CategoriesPage),
   apariencia: () =>
@@ -56,6 +55,28 @@ const sizeGuideForm: Loader = () =>
 
 /** Secciones con varias pantallas dentro (lista y detalle). */
 const SECTION_CHILDREN: Record<string, Route[]> = {
+  inventario: [
+    { path: '', loadComponent: () => import('./store/inventory/inventory-page').then((m) => m.InventoryPage) },
+    // Compras: llevan costos, solo el dueño.
+    {
+      path: 'compras',
+      title: 'Compras',
+      canActivate: [storeRoleGuard(['store_owner'])],
+      loadComponent: () => import('./store/inventory/purchases-page').then((m) => m.PurchasesPage),
+    },
+    {
+      path: 'compras/nueva',
+      title: 'Registrar compra',
+      canActivate: [storeRoleGuard(['store_owner'])],
+      loadComponent: () => import('./store/inventory/purchase-form-page').then((m) => m.PurchaseFormPage),
+    },
+    {
+      path: 'compras/:purchaseId',
+      title: 'Compra',
+      canActivate: [storeRoleGuard(['store_owner'])],
+      loadComponent: () => import('./store/inventory/purchase-detail-page').then((m) => m.PurchaseDetailPage),
+    },
+  ],
   reportes: [
     { path: '', loadComponent: () => import('./store/reports/reports-page').then((m) => m.ReportsPage) },
     {
