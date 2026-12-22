@@ -27,7 +27,7 @@ export const VALUES: Value[] = [
   {
     icon: 'qr',
     title: 'Pagas con QR',
-    text: 'Confirmamos tu pedido por WhatsApp y pagas desde la app de tu banco. Sin tarjetas ni cuentas que crear.',
+    text: 'Al hacer tu pedido ves el QR y pagas desde la app de tu banco. Sin tarjetas ni cuentas que crear.',
   },
 ];
 
