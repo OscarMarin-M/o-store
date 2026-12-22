@@ -37,6 +37,12 @@ export class TokenVerifier {
     }
     if (!payload.sub) throw new Error('Token sin usuario');
     const email = payload['email'];
-    return { id: payload.sub, email: typeof email === 'string' ? email : null };
+    const meta = payload['user_metadata'] as Record<string, unknown> | undefined;
+    const name = meta?.['full_name'] ?? meta?.['name'];
+    return {
+      id: payload.sub,
+      email: typeof email === 'string' ? email : null,
+      name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 120) : null,
+    };
   }
 }

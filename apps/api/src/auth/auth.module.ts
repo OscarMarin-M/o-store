@@ -16,7 +16,7 @@ export class MeController {
   @Get()
   async me(@CurrentUser() user: AuthUser): Promise<MeDto> {
     const access = await this.lookup.accessFor(user.id);
-    return { ...user, ...access };
+    return { id: user.id, email: user.email, name: user.name ?? null, ...access };
   }
 }
 

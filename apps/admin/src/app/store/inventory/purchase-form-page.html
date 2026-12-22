@@ -33,7 +33,7 @@
     <os-form-section
       heading="Productos que llegaron"
       icon="checkroom"
-      description="Una línea por talla o color. «Costo propio» es lo que costó cada unidad antes de la manufactura (por ejemplo, la prenda lisa); déjalo vacío si todo va en la sección de abajo."
+      description="Una línea por talla o color. «Costo de compra» es lo que pagaste al proveedor por cada unidad antes de la manufactura (en ropa, la prenda lisa). Si todo va en la sección de abajo, déjalo vacío."
     >
       <div class="pick">
         <os-field label="Añadir producto" icon="search" hint="Busca por nombre o código y pulsa cada talla que llegó." [error]="errors()['items']">
@@ -82,7 +82,7 @@
               <tr>
                 <th scope="col">Producto</th>
                 <th scope="col" class="os-num">Cantidad</th>
-                <th scope="col" class="os-num">Costo propio (Bs c/u)</th>
+                <th scope="col" class="os-num">Costo de compra (Bs c/u)</th>
                 <th scope="col" class="os-num">Costo final c/u</th>
                 <th scope="col"><span class="visually-hidden">Quitar</span></th>
               </tr>
@@ -102,8 +102,8 @@
                       <input osControl class="num qty" inputmode="numeric" autocomplete="off" placeholder="0" [value]="l.quantity" (input)="setLine(i, 'quantity', $any($event.target).value)" />
                     </os-field>
                   </td>
-                  <td class="os-num" data-label="Costo propio">
-                    <os-field label="Costo propio por unidad" labelHidden prefix="Bs" [error]="errors()['items.' + i + '.baseCost']">
+                  <td class="os-num" data-label="Costo de compra">
+                    <os-field label="Costo de compra por unidad" labelHidden prefix="Bs" [error]="errors()['items.' + i + '.baseCost']">
                       <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="l.baseCost" (input)="setLine(i, 'baseCost', $any($event.target).value)" />
                     </os-field>
                   </td>
@@ -130,7 +130,7 @@
         @for (s of suggestions; track s) { <option [value]="s"></option> }
       </datalist>
       @for (c of costs(); track $index; let i = $index) {
-        <div class="cost span">
+        <div class="cost span" [class.labeled]="i === 0">
           <os-field label="Concepto" [labelHidden]="i > 0" [error]="errors()['costs.' + i + '.concept']">
             <input osControl list="cost-suggestions" maxlength="60" autocomplete="off" placeholder="Ej.: Estampado" [value]="c.concept" (input)="setCost(i, { concept: $any($event.target).value })" />
           </os-field>

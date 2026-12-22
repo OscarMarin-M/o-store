@@ -99,7 +99,7 @@
                     </span>
                   }
                 </span>
-                <span class="sp-muted">× {{ item.quantity }}</span>
+                <span class="sp-muted">Cant. {{ item.quantity }}</span>
                 <span class="sp-price">{{ money(item.lineTotal) }}</span>
               </li>
             }
@@ -119,15 +119,33 @@
         </section>
 
         <section class="box delivery">
-          <h2>{{ o.deliveryMethodName ?? (o.deliveryType === 'pickup' ? 'Recojo' : 'Envío') }}</h2>
-          @if (o.deliveryZoneName) { <p>Zona {{ o.deliveryZoneName }}</p> }
-          @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
-          @if (o.deliveryCarrier) { <p>Por {{ o.deliveryCarrier }}. El flete se paga al recoger.</p> }
-          @if (o.shipmentReference) {
-            <p class="guide">Guía de tu encomienda: <strong>{{ o.shipmentReference }}</strong>. Muéstrala al recogerla.</p>
-          }
-          @if (o.deliveryAddress) { <p class="pre">{{ o.deliveryAddress }}</p> }
-          <p class="sp-muted small">Pedido hecho el {{ when(o.createdAt) }}</p>
+          <h2>Entrega</h2>
+          <dl class="facts">
+            <dt>Forma de entrega</dt>
+            <dd>{{ o.deliveryMethodName ?? (o.deliveryType === 'pickup' ? 'Recojo' : 'Envío') }}</dd>
+            @if (o.deliveryZoneName) {
+              <dt>Zona</dt>
+              <dd>{{ o.deliveryZoneName }}</dd>
+            }
+            @if (o.deliveryCity) {
+              <dt>Ciudad</dt>
+              <dd>{{ o.deliveryCity }}</dd>
+            }
+            @if (o.deliveryCarrier) {
+              <dt>Transporte</dt>
+              <dd>{{ o.deliveryCarrier }}. El flete se paga al recoger.</dd>
+            }
+            @if (o.shipmentReference) {
+              <dt>N.º de guía</dt>
+              <dd class="guide"><strong>{{ o.shipmentReference }}</strong> <span class="sp-muted">Muéstralo al recoger tu encomienda.</span></dd>
+            }
+            @if (o.deliveryAddress) {
+              <dt>{{ o.deliveryCarrier ? 'Datos de envío' : 'Dirección' }}</dt>
+              <dd class="pre">{{ o.deliveryAddress }}</dd>
+            }
+            <dt>Pedido hecho</dt>
+            <dd>{{ when(o.createdAt) }}</dd>
+          </dl>
         </section>
 
         <div class="keep">

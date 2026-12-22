@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   MAX_REPORT_DAYS,
   daysInRange,
-  MONTHLY_FROM_DAYS,
+  ORDER_CHANNELS,
   type DailyReportDto,
   type DaySummaryDto,
   type OrderChannel,
@@ -23,6 +23,7 @@ import { OsBarChart, type BarPoint } from './bar-chart';
 import {
   DEFAULT_PERIOD,
   PERIODS,
+  addDays,
   axisLabel,
   dayLabel,
   formatRange,
@@ -50,6 +51,15 @@ interface Breakdown {
 }
 
 const units = new Intl.NumberFormat('es-BO');
+
+/** Días por tanda en «Día a día». */
+const DAILY_PAGE_DAYS = 10;
+
+/** Inicio de una tanda que termina en `to`, sin salirse del periodo. */
+function pageFrom(periodFrom: string, to: string): string {
+  const start = addDays(to, -(DAILY_PAGE_DAYS - 1));
+  return start < periodFrom ? periodFrom : start;
+}
 
 /**
  * Reportes de ventas (solo el dueño): ingresos, pedidos y desgloses de un
@@ -80,6 +90,14 @@ export class ReportsPage {
   protected readonly channelLabel = (c: OrderChannel) => CHANNEL_LABELS[c];
   protected readonly daily = signal<DailyReportDto | null>(null);
   protected readonly downloadingDaily = signal(false);
+  protected readonly loadingMoreDaily = signal(false);
+  /** Días del periodo que aún no se cargaron en «Día a día» (se piden de 10 en 10, hacia atrás). */
+  protected readonly dailyRemaining = computed(() => {
+    const d = this.daily();
+    const { from } = this.dates();
+    return d && d.from > from ? daysInRange(from, addDays(d.from, -1)) : 0;
+  });
+  protected readonly dailyPage = DAILY_PAGE_DAYS;
   /** Al volver de un día, Reportes conserva el periodo. */
   protected readonly returnParams = computed(() => {
     const p = this.params();
@@ -207,10 +225,10 @@ export class ReportsPage {
   protected async load(storeId: string, from: string, to: string): Promise<void> {
     this.state.set('loading');
     try {
-      // Día a día solo en periodos cortos: con meses de filas deja de servir.
+      // Día a día: solo los últimos 10 días del periodo; el resto con «Ver días anteriores».
       const [report, daily] = await Promise.all([
         this.api.sales(storeId, from, to),
-        daysInRange(from, to) <= MONTHLY_FROM_DAYS ? this.api.daily(storeId, from, to) : Promise.resolve(null),
+        this.api.daily(storeId, pageFrom(from, to), to),
       ]);
       const current = this.dates();
       if (this.store()?.id !== storeId || current.from !== from || current.to !== to) return;
@@ -220,6 +238,27 @@ export class ReportsPage {
     } catch (error) {
       this.errorText.set(apiMessage(error, 'No se pudo cargar el reporte. Elige otro periodo o recarga la página'));
       this.state.set('error');
+    }
+  }
+
+  /** Pide los 10 días anteriores a los ya cargados y los añade al final de la tabla. */
+  protected async loadMoreDaily(): Promise<void> {
+    const store = this.store();
+    const current = this.daily();
+    if (!store || !current || this.loadingMoreDaily()) return;
+    const { from } = this.dates();
+    const to = addDays(current.from, -1);
+    if (to < from) return;
+    this.loadingMoreDaily.set(true);
+    try {
+      const more = await this.api.daily(store.id, pageFrom(from, to), to);
+      if (this.daily() !== current) return;
+      const channels = ORDER_CHANNELS.filter((c) => current.channels.includes(c) || more.channels.includes(c));
+      this.daily.set({ from: more.from, to: current.to, days: [...current.days, ...more.days], channels });
+    } catch (error) {
+      this.toast.error(apiMessage(error, 'No se pudieron cargar más días. Vuelve a intentarlo'));
+    } finally {
+      this.loadingMoreDaily.set(false);
     }
   }
 

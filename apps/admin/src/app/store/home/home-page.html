@@ -1,10 +1,25 @@
 @if (store(); as s) {
-  <header class="os-page-header">
-    <div>
-      <h1>Inicio</h1>
-      <p class="os-muted lead">Lo que espera tu atención hoy en {{ s.name }}.</p>
+  <!-- Cabecera propia (no os-page-header): es grande y no debe quedarse fija al bajar. -->
+  <header class="hero os-panel" [style.--hero-1]="s.colorPrimary" [style.--hero-2]="s.colorAccent">
+    @if (s.logoUrl) {
+      <span class="hero-logo" aria-hidden="true"><img [src]="s.logoUrl" alt="" /></span>
+    } @else {
+      <span class="hero-logo initial" aria-hidden="true">{{ s.name.charAt(0) }}</span>
+    }
+    <div class="hero-text">
+      <h1>{{ s.name }}</h1>
+      @if (s.tagline) {
+        <p class="os-muted tagline">{{ s.tagline }}</p>
+      }
+      <p class="who">
+        <span>Hola, <strong>{{ userName() }}</strong></span>
+        @if (role(); as r) {
+          <span class="role"><mat-icon aria-hidden="true">{{ roleIcons[r] }}</mat-icon>{{ roleLabels[r] }}</span>
+        }
+      </p>
     </div>
   </header>
+  <p class="os-muted lead">Lo que espera tu atención hoy.</p>
 
   @switch (state()) {
     @case ('loading') {

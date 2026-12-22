@@ -79,6 +79,11 @@
 }
 
 .lines {
+  // Todas las celdas arriba: un error bajo un campo no descuadra la fila.
+  td {
+    vertical-align: top;
+  }
+
   .os-cell-main > * {
     display: block;
   }
@@ -93,7 +98,12 @@
     width: 100%;
   }
 
+  .os-icon-button {
+    margin-top: 4px;
+  }
+
   .final {
+    padding-top: calc(var(--os-space-2) + 8px);
     font-weight: 700;
     white-space: nowrap;
   }
@@ -108,10 +118,15 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: var(--os-space-3);
-  align-items: end;
+  // Arriba, no abajo: un error bajo un campo no debe mover las etiquetas de los demás.
+  align-items: start;
 
   .remove {
-    margin-bottom: 4px;
+    margin-top: 4px;
+  }
+
+  &.labeled .remove {
+    margin-top: calc(var(--cost-label-height, 26px) + 4px);
   }
 
   @media (max-width: 640px) {

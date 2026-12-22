@@ -8,7 +8,7 @@ export type DrawnGarment = (typeof DRAWN_GARMENTS)[number];
 
 export const DRAWN_GARMENT_LABELS: Record<DrawnGarment, string> = {
   tshirt: 'Polera',
-  sweatshirt: 'Sudadera cuello redondo',
+  sweatshirt: 'Sudadera sin capucha',
   hoodie: 'Sudadera con capucha',
 };
 
@@ -221,8 +221,9 @@ function collar(g: Geometry, rib: string, shade: string, thread: string): string
   const dip = g.neckY + 52;
   const curve = `M ${400 - g.neck} ${g.neckY} C ${400 - g.neck + 10} ${dip - 6} ${400 + g.neck - 10} ${dip - 6} ${400 + g.neck} ${g.neckY}`;
   const inner = `M ${400 - g.neck + 14} ${g.neckY + 4} C ${400 - g.neck + 22} ${dip - 22} ${400 + g.neck - 22} ${dip - 22} ${400 + g.neck - 14} ${g.neckY + 4}`;
-  return `<path d="${curve}" fill="none" stroke="${shade}" stroke-width="22" stroke-linecap="round" opacity="0.5"/>
-  <path d="${curve}" fill="none" stroke="${rib}" stroke-width="17" stroke-linecap="round"/>
+  // Extremos rectos: los redondos asomaban como bolitas por encima del hombro.
+  return `<path d="${curve}" fill="none" stroke="${shade}" stroke-width="22" stroke-linecap="butt" opacity="0.5"/>
+  <path d="${curve}" fill="none" stroke="${rib}" stroke-width="17" stroke-linecap="butt"/>
   <path d="${curve}" fill="none" stroke="${thread}" stroke-width="15" stroke-dasharray="1.4 3.2"/>
   <path d="${inner}" fill="none" stroke="${thread}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
 }
@@ -253,8 +254,10 @@ function folds(g: Geometry, longSleeves: boolean, shade: string, light: string):
   const lines = [
     `M ${r(g.body - 18)} ${g.armpitY + 10} Q ${r(g.body - 70)} ${g.armpitY + 70} ${r(g.body - 110)} ${g.armpitY + 90}`,
     `M ${l(g.body - 18)} ${g.armpitY + 10} Q ${l(g.body - 70)} ${g.armpitY + 70} ${l(g.body - 110)} ${g.armpitY + 90}`,
-    `M ${r(70)} ${g.hemY - 6} Q ${r(80)} ${g.hemY - 120} ${r(60)} ${g.hemY - 230}`,
-    `M ${l(110)} ${g.hemY - 6} Q ${l(122)} ${g.hemY - 110} ${l(104)} ${g.hemY - 200}`,
+    // Caída del bajo: cortos e inclinados. Largos y casi simétricos parecían las
+    // aberturas de un bolsillo canguro en las sudaderas sin bolsillo.
+    `M ${r(64)} ${g.hemY - 6} Q ${r(74)} ${g.hemY - 60} ${r(92)} ${g.hemY - 118}`,
+    `M ${l(118)} ${g.hemY - 6} Q ${l(124)} ${g.hemY - 48} ${l(140)} ${g.hemY - 92}`,
   ];
   if (longSleeves) {
     const mid = (g.armpitY + g.cuffY) / 2;

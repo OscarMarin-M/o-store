@@ -558,7 +558,10 @@ export class EmblemsPage {
     this.createError.set(null);
     try {
       const image = picked.proposal.image;
-      const size = { width: 1080, height: 1350 };
+      // La prenda entera a 1,5×: la lupa de la tienda (2,6× sobre la foto en pantalla) necesita
+      // píxeles reales para que el emblema se vea nítido. El primer plano ya lo muestra grande.
+      const fullSize = { width: 1620, height: 2025 };
+      const detailSize = { width: 1080, height: 1350 };
       const total = colors.length * 2 + (image ? 1 : 0);
       const images: string[] = [];
       const imageValues: Record<string, string> = {};
@@ -568,6 +571,7 @@ export class EmblemsPage {
         const box = emblemBox(o);
         for (const viewBox of ['0 0 800 1000', detailViewBox(o)]) {
           this.creating.set(`Subiendo foto ${images.length + 1} de ${total}…`);
+          const size = viewBox === '0 0 800 1000' ? fullSize : detailSize;
           const svg = garmentSvg(o, viewBox, size);
           const blob = await svgToJpeg(svg, size.width, size.height, image ? { image, box, viewBox } : undefined);
           const path = await this.upload(store.id, new File([blob], `emblema-${images.length + 1}.jpg`, { type: 'image/jpeg' }));

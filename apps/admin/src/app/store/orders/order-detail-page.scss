@@ -57,12 +57,15 @@ p {
     gap: var(--os-space-1);
     text-align: center;
 
-    // Tramo que une cada paso con el anterior.
+    // Tramo que une cada paso con el anterior, de borde a borde (no por dentro de los
+    // círculos: pasaba por encima de la marca del paso anterior). 14px = radio del punto,
+    // más 6px de respiro, que deja libre el halo del paso actual.
     &:not(:first-child)::before {
       position: absolute;
       top: 13px;
-      right: 50%;
-      left: -50%;
+      right: calc(50% + 20px);
+      left: calc(-50% + 20px);
+      border-radius: 1px;
       height: 2px;
       background: var(--os-color-line);
       content: '';
@@ -345,11 +348,26 @@ p {
 .notify {
   align-items: center;
 
+  os-badge {
+    margin-right: var(--os-space-1);
+  }
+
   .notify-actions {
     display: inline-flex;
     flex-wrap: wrap;
     gap: var(--os-space-2);
     margin-left: var(--os-space-3);
+  }
+}
+
+// Gratis (tu WhatsApp) frente a Ota (premium): una línea pequeña bajo la acción.
+.tier-note {
+  display: block;
+  margin: var(--os-space-1) 0 0;
+  font-size: var(--os-text-sm);
+
+  os-badge {
+    margin-right: var(--os-space-1);
   }
 }
 

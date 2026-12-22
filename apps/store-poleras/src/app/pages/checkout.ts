@@ -20,6 +20,7 @@ import {
   type DeliveryMethodDto,
 } from '@o-stores/contracts';
 import { Cart, CatalogApi, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 
 interface Contact {
   name: string;
@@ -54,6 +55,8 @@ export class CheckoutPage {
   protected readonly contact = signal<Contact>(emptyContact());
   protected readonly methodId = signal<string | null>(null);
   protected readonly zoneId = signal<string | null>(null);
+  /** Factura oculta hasta conectar la del SIN (`INVOICING_ENABLED`). */
+  protected readonly invoicing = INVOICING_ENABLED;
   protected readonly wantsInvoice = signal(false);
   protected readonly billingDocument = signal('');
   protected readonly billingName = signal('');

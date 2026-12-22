@@ -111,7 +111,7 @@ export class PurchaseFormPage {
   /** Añade la línea; la lista de resultados sigue abierta para sumar otras tallas seguidas. */
   protected add(s: SellableDto): void {
     if (this.added(s)) return;
-    // Otra talla del mismo producto suele costar lo mismo: se copia el costo propio.
+    // Otra talla del mismo producto suele costar lo mismo: se copia el costo de compra.
     const sibling = this.lines().find((l) => l.item.productId === s.productId);
     this.lines.update((list) => [...list, { item: s, quantity: '', baseCost: sibling?.baseCost ?? '' }]);
     this.clearError('items');

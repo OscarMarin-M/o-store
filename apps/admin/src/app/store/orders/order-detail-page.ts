@@ -1,3 +1,4 @@
+import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -77,6 +78,8 @@ type PanelAction = 'paid' | 'shipped' | 'delivered' | 'cancelled';
   styleUrl: './order-detail-page.scss',
 })
 export class OrderDetailPage {
+  /** Factura oculta hasta conectar la del SIN. */
+  protected readonly invoicing = INVOICING_ENABLED;
   private readonly api = inject(OrdersApi);
   private readonly pageTitle = inject(AdminTitleStrategy);
   private readonly toast = inject(ToastService);
@@ -191,6 +194,8 @@ export class OrderDetailPage {
     return order.filter((s) => s !== this.primary() && canTransition(o, s));
   });
 
+  /** La tienda tiene Ota (opción premium): los avisos de estado salen solos. */
+  protected readonly hasOta = computed(() => Boolean(this.stores.active()?.features.includes('assistant')));
   protected readonly whatsapp = computed(() => {
     const o = this.order();
     const store = this.store();

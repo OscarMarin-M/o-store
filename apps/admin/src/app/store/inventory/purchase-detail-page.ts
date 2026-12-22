@@ -49,7 +49,7 @@ import { PurchasesApi } from './purchases-api';
                       <tr>
                         <th scope="col">Producto</th>
                         <th scope="col" class="os-num">Cantidad</th>
-                        <th scope="col" class="os-num">Costo propio</th>
+                        <th scope="col" class="os-num">Costo de compra</th>
                         <th scope="col" class="os-num">Costo c/u</th>
                         <th scope="col" class="os-num">Subtotal</th>
                       </tr>
@@ -62,7 +62,7 @@ import { PurchasesApi } from './purchases-api';
                             <span class="os-muted">{{ i.variantLabel ?? 'Sin variantes' }}</span>
                           </td>
                           <td class="os-num" data-label="Cantidad">{{ i.quantity }}</td>
-                          <td class="os-num os-muted" data-label="Costo propio">{{ money(i.baseCost) }}</td>
+                          <td class="os-num os-muted" data-label="Costo de compra">{{ money(i.baseCost) }}</td>
                           <td class="os-num strong" data-label="Costo c/u">{{ money(i.unitCost) }}</td>
                           <td class="os-num" data-label="Subtotal">{{ money(i.unitCost * i.quantity) }}</td>
                         </tr>

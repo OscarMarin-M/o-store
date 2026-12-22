@@ -124,6 +124,33 @@ h2 {
   font-size: var(--sp-text-sm);
 }
 
+// Datos con su nombre delante: «Forma de entrega  Recojo en tienda».
+.facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
+  gap: var(--sp-space-2) var(--sp-space-4);
+  margin: var(--sp-space-2) 0 0;
+
+  dt {
+    color: var(--sp-heather);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+
+    dd + dt {
+      margin-top: var(--sp-space-2);
+    }
+  }
+}
+
 .totals {
   display: grid;
   grid-template-columns: 1fr auto;

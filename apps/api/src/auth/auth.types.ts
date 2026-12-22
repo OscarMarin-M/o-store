@@ -3,6 +3,8 @@ import type { MembershipDto } from '@o-stores/contracts';
 export interface AuthUser {
   id: string;
   email: string | null;
+  /** Nombre de la cuenta (Google lo da en `user_metadata.full_name`); null si no tiene. */
+  name?: string | null;
 }
 
 /** Permisos del usuario, cargados por RolesGuard en rutas con @Roles. */

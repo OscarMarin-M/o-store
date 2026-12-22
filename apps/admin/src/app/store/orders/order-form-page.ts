@@ -1,3 +1,4 @@
+import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -85,6 +86,8 @@ const SHOWN = [
   styleUrl: './order-form-page.scss',
 })
 export class OrderFormPage {
+  /** Factura oculta hasta conectar la del SIN. */
+  protected readonly invoicing = INVOICING_ENABLED;
   private readonly api = inject(OrdersApi);
   private readonly toast = inject(ToastService);
   protected readonly lists = inject(ListMemory);
