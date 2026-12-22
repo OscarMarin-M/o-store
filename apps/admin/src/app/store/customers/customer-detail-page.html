@@ -63,6 +63,9 @@
                       <tr>
                         <td class="os-cell-main">
                           <a class="number" [routerLink]="['/tienda', store.id, 'pedidos', o.id]">{{ orderNumber(o.number) }}</a>
+                          @if (o.customerName !== c.name) {
+                            <span class="os-muted by">a nombre de {{ o.customerName }}</span>
+                          }
                         </td>
                         <td><os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge></td>
                         <td class="os-num" data-label="Total">{{ money(o.total) }}</td>

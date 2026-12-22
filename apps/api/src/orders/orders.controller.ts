@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import {
   counterSaleSchema,
+  orderAttentionQuerySchema,
   type CounterSaleInput,
   orderInputSchema,
   orderListQuerySchema,
@@ -10,6 +11,7 @@ import {
   orderUpdateSchema,
   sellableQuerySchema,
   shipmentPhotoUploadSchema,
+  type OrderAttentionQuery,
   type OrderInput,
   type OrderListQuery,
   type OrderNoteInput,
@@ -40,8 +42,11 @@ export class OrdersController {
   /** Cuántos pedidos piden algo al equipo (para el menú). Antes que ':orderId'. */
   @Get('attention')
   @Roles('store_owner', 'store_staff')
-  attention(@Param('storeId', ParseUUIDPipe) storeId: string) {
-    return this.orders.attention(storeId);
+  attention(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Query(new ZodBody(orderAttentionQuerySchema)) query: OrderAttentionQuery,
+  ) {
+    return this.orders.attention(storeId, query.since);
   }
 
   /** Antes que ':orderId' para que 'sellable' no se tome como id. */

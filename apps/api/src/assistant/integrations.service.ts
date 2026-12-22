@@ -9,8 +9,8 @@ import {
   type IntegrationOrderDto,
 } from '@o-stores/contracts';
 import { CART_LINK_PARAM, encodeCartLink, type CartLinkItem } from '@o-stores/contracts';
-import { sql } from 'kysely';
 import { TenantDbService } from '../catalog/tenant-db.service';
+import { phoneTail, phoneTailOf } from '../common/phone';
 import { AppConfig } from '../config/app-config';
 import { DatabaseService } from '../database/database.service';
 
@@ -80,13 +80,13 @@ export class IntegrationsService {
 
   /** Últimos pedidos del teléfono (cruza por los últimos 8 dígitos: con o sin +591). */
   async ordersByPhone(storeId: string, phone: string): Promise<IntegrationOrderDto[]> {
-    const tail = phone.replace(/\D/g, '').slice(-8);
-    if (tail.length < 7) return [];
+    const tail = phoneTail(phone);
+    if (!tail) return [];
     const { db } = await this.tenants.forStore(storeId, { public: true });
     const rows = await db
       .selectFrom('orders')
       .select(['number', 'status', 'total', 'createdAt', 'shipmentReference'])
-      .where(sql<string>`right(regexp_replace(coalesce(customer_phone, ''), '\\D', '', 'g'), 8)`, '=', tail)
+      .where(phoneTailOf('customer_phone'), '=', tail)
       .orderBy('createdAt', 'desc')
       .limit(5)
       .execute();

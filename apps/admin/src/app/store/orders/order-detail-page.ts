@@ -35,6 +35,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { formatDateTime } from '../../core/dates';
 import { formatMoney } from '../../core/money';
+import { onOrderNews } from '../../core/order-alerts.service';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
@@ -262,6 +263,11 @@ export class OrderDetailPage {
       const id = storeId();
       const orderId = this.orderId();
       if (id) untracked(() => void this.load(id, orderId));
+    });
+    // Puede ser el comprobante de este pedido. A mitad de un cambio no se toca nada.
+    onOrderNews(() => {
+      const id = storeId();
+      if (id && !this.panel() && !this.busy()) void this.load(id, this.orderId(), true);
     });
   }
 
@@ -534,13 +540,16 @@ export class OrderDetailPage {
 
   // ---- Interno ----
 
-  protected async load(storeId: string, orderId: string): Promise<void> {
-    this.loadState.set(this.order()?.id === orderId ? 'ready' : 'loading');
+  /** `quiet`: se actualiza sola; si falla o se empezó un cambio, se queda como estaba. */
+  protected async load(storeId: string, orderId: string, quiet = false): Promise<void> {
+    if (!quiet) this.loadState.set(this.order()?.id === orderId ? 'ready' : 'loading');
     try {
-      this.order.set(await this.api.get(storeId, orderId));
+      const order = await this.api.get(storeId, orderId);
+      if (quiet && (this.panel() || this.busy() || this.orderId() !== orderId)) return;
+      this.order.set(order);
       this.loadState.set('ready');
     } catch {
-      this.loadState.set('error');
+      if (!quiet) this.loadState.set('error');
     }
   }
 

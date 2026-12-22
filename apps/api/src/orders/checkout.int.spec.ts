@@ -3,12 +3,14 @@ import { NotFoundException } from '@nestjs/common';
 import {
   checkoutInputSchema,
   deliveryMethodInputSchema,
+  orderAttentionQuerySchema,
   orderInputSchema,
   productInputSchema,
   type ApiErrorBody,
   type DeliveryMethodDto,
   type ProductDto,
 } from '@o-stores/contracts';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { ProductsService } from '../catalog/products.service';
@@ -461,5 +463,139 @@ describe('compra: reintentos, tope y vencimiento (Postgres en memoria)', () => {
 
     const admin = orderInputSchema.parse({ customerName: 'Colegio', deliveryType: 'pickup', items: [line(m.id, 20)] });
     await expect(orders.create(storeId, admin, owner)).resolves.toMatchObject({ channel: 'admin' });
+  });
+});
+
+describe('novedades de los clientes y clientes que vuelven (Postgres en memoria)', () => {
+  let store: TestStore;
+  let orders: OrdersService;
+  let polera: ProductDto;
+  let recojo: DeliveryMethodDto;
+
+  beforeAll(async () => {
+    store = await createTestStore();
+    const tenants = store.tenants as unknown as TenantDbService;
+    orders = new OrdersService(tenants, rates, config, fakeDesigns);
+    polera = await new ProductsService(tenants, config, {} as SupabaseAdmin).create(
+      storeId,
+      productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 500, status: 'active' }),
+    );
+    recojo = await new DeliveryService(tenants).create(
+      storeId,
+      deliveryMethodInputSchema.parse({ name: 'Recojo en Sopocachi', type: 'pickup', pickupAddress: 'Av. 20 de Octubre 123' }),
+    );
+  }, 60_000);
+
+  afterAll(async () => {
+    await store?.close();
+  });
+
+  const guest = (extra: Record<string, unknown> = {}) =>
+    checkoutInputSchema.parse({
+      customerName: 'Lucía Mamani',
+      customerPhone: '76543210',
+      deliveryMethodId: recojo.id,
+      items: [{ productId: polera.id, quantity: 1 }],
+      ...extra,
+    });
+  const row = (number: number) =>
+    store.tenant.db.selectFrom('orders').select(['id', 'version', 'customerId', 'customerName']).where('number', '=', number).executeTakeFirstOrThrow();
+  const buy = async (extra: Record<string, unknown> = {}) => {
+    const { order, accessToken } = await orders.checkout(storeId, guest(extra));
+    return { ...(await row(order.number)), number: order.number, accessToken };
+  };
+  const customers = () => store.tenant.db.selectFrom('customers').selectAll().orderBy('createdAt').execute();
+  /** Deja atrás todo lo ocurrido hasta ahora: como si hubiera pasado un rato. */
+  const age = (minutes: number) =>
+    store.tenant.db
+      .updateTable('orderEvents')
+      .set((eb) => ({ createdAt: sql<Date>`${eb.ref('createdAt')} - make_interval(mins => ${minutes})` }))
+      .execute();
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+  it('avisa de cada pedido nuevo y de cada comprobante, en orden y con lo que se lee en el aviso', async () => {
+    const first = await buy();
+    const upload = await orders.proofUpload(storeId, first.accessToken, 'jpg');
+    await orders.submitProof(storeId, first.accessToken, upload.path, 'ABC12345');
+    const second = await buy({ customerName: 'Tomás Quispe', customerPhone: '70000001', origin: 'whatsapp' });
+
+    const { news, checkedAt } = await orders.attention(storeId, ago(1));
+    expect(news.map((n) => [n.kind, n.orderId, n.number, n.customerName, n.total])).toEqual([
+      ['order', first.id, first.number, 'Lucía Mamani', 100],
+      ['proof', first.id, first.number, 'Lucía Mamani', 100],
+      ['order', second.id, second.number, 'Tomás Quispe', 100],
+    ]);
+    expect(Math.abs(Date.parse(checkedAt) - Date.now())).toBeLessThan(60_000);
+    // Preguntar otra vez repite los mismos ids: así el admin sabe que ya los mostró.
+    expect((await orders.attention(storeId, checkedAt)).news.map((n) => n.id)).toEqual(news.map((n) => n.id));
+  });
+
+  it('no avisa de lo que hace el equipo ni de pedidos ya cancelados', async () => {
+    await age(60);
+    const manual = await orders.create(
+      storeId,
+      orderInputSchema.parse({ customerName: 'Rosa', deliveryType: 'pickup', items: [{ productId: polera.id, quantity: 1 }] }),
+      owner,
+    );
+    await orders.addNote(storeId, manual.id, { message: 'Pasa mañana' }, owner);
+    const bought = await buy();
+    await orders.addNote(storeId, bought.id, { message: 'Llamar antes' }, owner);
+    expect((await orders.attention(storeId, ago(1))).news.map((n) => [n.kind, n.orderId])).toEqual([['order', bought.id]]);
+
+    await orders.setStatus(storeId, bought.id, { status: 'cancelled', version: (await row(bought.number)).version, note: 'Se arrepintió' }, owner);
+    expect((await orders.attention(storeId, ago(1))).news).toEqual([]);
+  });
+
+  it('mira solo lo reciente: unos minutos sin fecha y, como mucho, medio día', async () => {
+    await age(60);
+    const old = await buy();
+    await age(30);
+    expect((await orders.attention(storeId)).news).toEqual([]);
+    expect((await orders.attention(storeId, ago(45))).news.map((n) => n.orderId)).toEqual([old.id]);
+    await age(13 * 60);
+    expect((await orders.attention(storeId, ago(20 * 60))).news).toEqual([]);
+    expect(() => orderAttentionQuerySchema.parse({ since: 'ayer' })).toThrow();
+  });
+
+  it('quien vuelve sin correo se reconoce por el teléfono, aunque lo escriba de otra forma', async () => {
+    const before = (await customers()).length;
+    const first = await buy({ customerName: 'Marco Flores', customerPhone: '71112233' });
+    const again = await buy({ customerName: 'Marco Flores', customerPhone: '+591 7111-2233' });
+    expect(again.customerId).toBe(first.customerId);
+    expect(await customers()).toHaveLength(before + 1);
+  });
+
+  it('mismo teléfono y otro nombre: una sola ficha sin cambios y cada pedido con su nombre', async () => {
+    const first = await buy({ customerName: 'Elena Rojas', customerPhone: '72223344' });
+    const card = (await customers()).find((c) => c.id === first.customerId);
+    const brother = await buy({ customerName: 'Iván Rojas', customerPhone: '72223344', customerEmail: 'ivan@correo.bo' });
+    expect(brother).toMatchObject({ customerId: first.customerId, customerName: 'Iván Rojas' });
+    // Ni su nombre ni su correo pasan a la ficha de otra persona.
+    expect((await customers()).find((c) => c.id === first.customerId)).toEqual(card);
+  });
+
+  it('el correo manda sobre el teléfono, y un número incompleto no une a nadie', async () => {
+    const byEmail = await buy({ customerName: 'Sara Choque', customerPhone: '73334455', customerEmail: 'sara@correo.bo' });
+    const other = await buy({ customerName: 'Pablo Choque', customerPhone: '74445566' });
+    const both = await buy({ customerName: 'Sara Choque', customerPhone: '74445566', customerEmail: 'SARA@correo.bo' });
+    expect(both.customerId).toBe(byEmail.customerId);
+    expect(both.customerId).not.toBe(other.customerId);
+
+    const manual = (customerName: string) =>
+      orders.create(
+        storeId,
+        orderInputSchema.parse({ customerName, customerPhone: '123456', deliveryType: 'pickup', items: [{ productId: polera.id, quantity: 1 }] }),
+        owner,
+      );
+    const [a, b] = [await manual('Uno'), await manual('Dos')];
+    expect((await row(a.number)).customerId).not.toBe((await row(b.number)).customerId);
+  });
+
+  it('con fichas repetidas de antes, usa siempre la más antigua', async () => {
+    const add = (name: string, createdAt: Date) =>
+      store.tenant.db.insertInto('customers').values({ name, phone: '75556677', createdAt } as never).returning('id').executeTakeFirstOrThrow();
+    await add('Repetida nueva', new Date('2026-12-10'));
+    const oldest = await add('Repetida vieja', new Date('2026-12-01'));
+    expect((await buy({ customerPhone: '75556677' })).customerId).toBe(oldest.id);
   });
 });

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -8,6 +8,7 @@ import { filter } from 'rxjs';
 import { AttentionService } from '../core/attention.service';
 import { AuthService } from '../core/auth.service';
 import { ListMemory } from '../core/list-memory';
+import { OrderAlerts } from '../core/order-alerts.service';
 import { ROLE_ICONS, ROLE_LABELS } from '../core/roles';
 import { AdminTitleStrategy } from '../core/title.strategy';
 import { StoresService } from '../core/stores.service';
@@ -42,6 +43,7 @@ export class Shell {
   protected readonly menuOpen = signal(false);
   protected readonly navigating = signal(false);
   protected readonly attention = inject(AttentionService);
+  protected readonly alerts = inject(OrderAlerts);
 
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly roleIcons = ROLE_ICONS;
@@ -68,7 +70,18 @@ export class Shell {
     );
   });
 
+  /** Quien no ve Pedidos no recibe sus avisos ni el botón del sonido. */
+  protected readonly seesOrders = computed(() => this.sees('pedidos'));
+
   constructor() {
+    const stopWatching = this.attention.watch();
+    // La pestaña lleva el mismo número que «Pedidos» en el menú.
+    effect(() => this.title.setCount(this.attention.total()));
+    // Al cerrar sesión: ni se sigue preguntando ni queda el número en la pestaña.
+    inject(DestroyRef).onDestroy(() => {
+      stopWatching();
+      this.title.setCount(0);
+    });
     // Empieza a recordar los filtros de las listas desde la primera página.
     inject(ListMemory);
     void this.stores.load();
@@ -113,11 +126,14 @@ export class Shell {
     await this.router.navigateByUrl('/entrar');
   }
 
+  private sees(path: string): boolean {
+    return this.groupedSections().some((g) => g.sections.some((s) => s.path === path));
+  }
+
   /** Cuenta lo pendiente de Pedidos y de la Bandeja, solo si el rol las ve. */
   private refreshAttention(): Promise<void> {
     const store = this.stores.active();
-    const sees = (path: string) => this.groupedSections().some((g) => g.sections.some((s) => s.path === path));
-    const scope = { orders: sees('pedidos'), whatsapp: sees('whatsapp') };
+    const scope = { orders: this.sees('pedidos'), whatsapp: this.sees('whatsapp') };
     if (!store || (!scope.orders && !scope.whatsapp)) {
       this.attention.clear();
       return Promise.resolve();
