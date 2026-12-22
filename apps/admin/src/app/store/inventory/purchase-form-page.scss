@@ -3,37 +3,93 @@
   margin-top: var(--os-space-1);
 }
 
+// Pasos a la izquierda y el recibo a la derecha, fijo mientras se escribe.
 .layout {
   display: grid;
-  // minmax(0, …): la cuadrícula de tallas se desliza dentro de su marco en vez de ensanchar la página.
+  // minmax(0, …): las tablas de tallas se deslizan dentro de su marco en vez de ensanchar la página.
   grid-template-columns: minmax(0, 1fr);
   gap: var(--os-space-4);
-  max-width: 980px;
+  max-width: 1240px;
+
+  @media (min-width: 1280px) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--os-space-5);
+    align-items: start;
+  }
 }
 
-.message {
-  display: block;
-  margin-bottom: var(--os-space-4);
+.steps {
+  display: grid;
+  gap: var(--os-space-4);
+  min-width: 0;
 }
 
-.span,
-.pick {
+.span {
   grid-column: 1 / -1;
 }
 
-.pick {
-  display: grid;
+// Explicaciones de cómo se calcula, junto a lo que explican.
+.how {
+  max-width: 75ch;
+  margin: 0;
+  font-size: var(--os-text-sm);
+  line-height: 1.5;
+
+  strong {
+    color: var(--os-color-text);
+    font-weight: 600;
+  }
+}
+
+.remember {
+  display: flex;
+  align-items: flex-start;
   gap: var(--os-space-2);
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--os-color-info);
+  }
+}
+
+.sub-title {
+  margin: 0;
+  font-size: var(--os-text-base);
+  font-weight: 700;
+}
+
+.line-error {
+  color: var(--os-color-danger);
+  font-size: var(--os-text-sm);
+}
+
+// ---- Búsqueda con lista desplegable ----
+
+.pick {
+  position: relative;
+}
+
+.picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 15;
+  display: grid;
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-panel);
+  background: var(--os-color-surface-raised);
+  outline: none;
 }
 
 .results {
-  max-height: 260px;
+  max-height: 320px;
   margin: 0;
   padding: var(--os-space-1);
   overflow-y: auto;
-  border: 1px solid var(--os-color-line);
-  border-radius: var(--os-radius-field);
-  background: var(--os-color-bg);
   list-style: none;
 }
 
@@ -51,24 +107,31 @@
   text-align: left;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: var(--os-color-surface-raised);
+  &:hover:not([aria-disabled='true']) {
+    background: var(--os-color-surface);
   }
 
-  &:disabled {
+  &[aria-disabled='true'] {
     cursor: default;
-    color: var(--os-color-text-muted);
   }
 
   mat-icon {
     flex: none;
     color: var(--os-color-info);
   }
+
+  &.is-added mat-icon {
+    color: var(--os-color-success);
+  }
 }
 
 .result-main {
+  display: grid;
   flex: 1;
   min-width: 0;
+}
+
+.result-name {
   font-weight: 600;
 
   .os-muted {
@@ -76,57 +139,43 @@
   }
 }
 
+.result-sub {
+  font-size: var(--os-text-sm);
+}
+
 .stock {
+  font-size: var(--os-text-sm);
   white-space: nowrap;
 }
 
-.result-sizes {
-  display: block;
-  font-size: var(--os-text-sm);
-}
-
-// Explicaciones de cómo se calcula, junto a lo que explican.
-.how {
-  max-width: 75ch;
+.picker-empty {
   margin: 0;
-  font-size: var(--os-text-sm);
-  line-height: 1.5;
-
-  strong {
-    color: var(--os-color-text);
-    font-weight: 600;
-  }
+  padding: var(--os-space-3);
 }
 
-.group {
-  display: grid;
-  gap: var(--os-space-2);
-  min-width: 0;
-}
-
-.group-title {
+.picker-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--os-space-2);
-  margin: var(--os-space-2) 0 0;
-  font-size: var(--os-text-base);
-  font-weight: 700;
-
-  mat-icon {
-    color: var(--os-color-info);
-  }
+  padding: var(--os-space-1) var(--os-space-2) var(--os-space-1) var(--os-space-3);
+  border-top: 1px solid var(--os-color-line);
+  font-size: var(--os-text-sm);
 }
 
-// La cuadrícula se desliza de lado en pantallas angostas; el diseño queda fijo a la izquierda.
+// ---- Tablas: cantidades por talla y precios de prendas lisas ----
+
 .grid-wrap {
-  // relative: las etiquetas ocultas (posición absoluta) de cada celda quedan dentro del marco y no ensanchan la página.
+  // relative: las etiquetas ocultas (posición absoluta) de cada celda quedan dentro del marco.
   position: relative;
   overflow-x: auto;
   border: 1px solid var(--os-color-line);
   border-radius: var(--os-radius-panel);
 }
 
-.size-grid {
+.qty-grid,
+.blank-table {
   width: 100%;
   border-collapse: collapse;
 
@@ -143,23 +192,50 @@
     font-size: var(--os-text-sm);
     font-weight: 600;
     color: var(--os-color-text-muted);
+    vertical-align: bottom;
     white-space: nowrap;
-  }
 
-  thead th.os-num {
-    color: var(--os-color-text);
-    font-size: var(--os-text-base);
+    small {
+      display: block;
+      font-weight: 400;
+    }
   }
 
   .os-num {
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tfoot > tr > * {
+    border-top: 2px solid var(--os-color-line);
+    border-bottom: 0;
+    background: var(--os-color-surface-raised);
+    font-weight: 600;
+  }
+
+  // Celdas de texto a la altura del texto del campo de al lado.
+  tbody td:not(:has(os-field)),
+  tbody th {
+    padding-top: calc(var(--os-space-2) + 9px);
+  }
+}
+
+.qty-grid {
+  thead th.size {
+    color: var(--os-color-text);
+    font-size: var(--os-text-base);
+  }
+
+  // El diseño queda fijo a la izquierda al deslizar las tallas.
   .head-col {
     position: sticky;
     left: 0;
     z-index: 1;
-    min-width: 180px;
+    min-width: 170px;
     max-width: 240px;
     background: var(--os-color-surface);
     font-weight: 400;
@@ -167,98 +243,90 @@
     > * {
       display: block;
     }
+  }
+
+  tfoot .head-col {
+    background: var(--os-color-surface-raised);
+  }
+
+  os-field {
+    display: block;
+    width: 64px;
+    margin-left: auto;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  .no-size {
+    display: inline-block;
+  }
+
+  .total-col {
+    font-weight: 700;
+  }
+
+  .tail-col {
+    width: 1%;
+    padding-top: calc(var(--os-space-2) + 2px);
+  }
+}
+
+.blank {
+  display: grid;
+  gap: var(--os-space-2);
+  min-width: 0;
+}
+
+.blank-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--os-space-1) var(--os-space-3);
+
+  .os-muted {
+    font-size: var(--os-text-sm);
+  }
+}
+
+.blank-table {
+  th.size {
+    font-size: var(--os-text-base);
+    font-weight: 700;
+  }
+
+  os-field {
+    display: block;
+    width: 108px;
+    margin-left: auto;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  .charge {
+    white-space: nowrap;
 
     small {
       display: block;
       color: var(--os-color-text-muted);
       font-size: var(--os-text-sm);
     }
-  }
 
-  tbody:not(.summary) .head-col {
-    padding-top: calc(var(--os-space-2) + 6px);
-  }
-
-  .tail-col {
-    width: 1%;
-  }
-
-  os-field {
-    display: block;
-    width: 72px;
-    margin-left: auto;
-  }
-
-  .price {
-    width: 100%;
-  }
-
-  .qty {
-    width: 100%;
-  }
-
-  .no-size {
-    display: inline-block;
-    padding-top: 8px;
-  }
-
-  // Lo calculado y los precios: superficie algo más clara, separada de las cantidades.
-  .summary {
-    background: var(--os-color-surface-raised);
-
-    .head-col {
-      background: var(--os-color-surface-raised);
-      font-weight: 600;
-    }
-
-    td {
-      white-space: nowrap;
-    }
-
-    td.os-num small {
-      display: block;
-      color: var(--os-color-text-muted);
-      font-size: var(--os-text-sm);
-    }
-
-    tr:first-child > * {
-      border-top: 2px solid var(--os-color-line);
-    }
-
-    tr:last-child > * {
-      border-bottom: 0;
-    }
-  }
-
-  .final td {
-    font-weight: 700;
-  }
-
-  .os-icon-button {
-    margin-top: 2px;
-  }
-
-  // En el celular caben tres o cuatro tallas a la vista; el resto, deslizando.
-  @media (max-width: 560px) {
-    th,
-    td {
-      padding: var(--os-space-2) 6px;
-    }
-
-    .head-col {
-      min-width: 112px;
-      max-width: 128px;
-      font-size: var(--os-text-sm);
-    }
-
-    os-field {
-      width: 56px;
+    os-badge {
+      margin-top: -2px;
     }
   }
 }
 
+.others {
+  display: grid;
+  gap: var(--os-space-2);
+}
+
 .lines {
-  // Todas las celdas arriba: un error bajo un campo no descuadra la fila.
   td {
     vertical-align: top;
   }
@@ -280,44 +348,374 @@
   .os-icon-button {
     margin-top: 4px;
   }
+}
 
-  .final {
-    padding-top: calc(var(--os-space-2) + 8px);
-    font-weight: 700;
+// ---- ¿Qué más pagaste? ----
+
+.extras {
+  display: grid;
+  gap: var(--os-space-2);
+}
+
+.extras-head,
+.extra {
+  display: grid;
+  // Columnas fijas: la cabecera y cada fila son rejillas distintas y deben coincidir.
+  grid-template-columns: minmax(140px, 1fr) 112px 196px 124px 36px;
+  gap: var(--os-space-2);
+  align-items: start;
+}
+
+.extras-head {
+  color: var(--os-color-text-muted);
+  font-size: var(--os-text-sm);
+  font-weight: 600;
+}
+
+.extra {
+  .mode {
+    flex-wrap: nowrap;
+
+    button {
+      flex: 1;
+    }
+  }
+
+  .mode button {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: var(--os-text-sm);
     white-space: nowrap;
   }
-}
 
-.line-error {
-  color: var(--os-color-danger);
-  font-size: var(--os-text-sm);
-}
-
-.cost {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: var(--os-space-3);
-  // Arriba, no abajo: un error bajo un campo no debe mover las etiquetas de los demás.
-  align-items: start;
+  .effect {
+    padding-top: 10px;
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 
   .remove {
     margin-top: 4px;
   }
+}
 
-  &.labeled .remove {
-    margin-top: calc(var(--cost-label-height, 26px) + 4px);
+// En el celular: concepto y monto arriba, cómo se cobra y su efecto debajo.
+@container (max-width: 640px) {
+  .extras-head {
+    display: none;
   }
 
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr 1fr;
+  .extra {
+    grid-template-columns: minmax(0, 1fr) 104px 36px;
+    padding-bottom: var(--os-space-2);
+    border-bottom: 1px solid var(--os-color-line);
 
-    os-field:first-child {
+    .mode {
+      grid-row: 2;
+      grid-column: 1 / 3;
+    }
+
+    .effect {
+      grid-row: 3;
       grid-column: 1 / -1;
+      padding-top: 0;
     }
   }
 }
 
-.totals {
-  max-width: 360px;
-  margin-left: auto;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 var(--os-space-3) 0 var(--os-space-2);
+  border: 1px dashed var(--os-color-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--os-color-text);
+  font: inherit;
+  font-size: var(--os-text-sm);
+  cursor: pointer;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--os-color-info);
+  }
+
+  &:hover {
+    border-style: solid;
+    background: var(--os-color-surface-raised);
+  }
+}
+
+// En el celular, cada talla de la tabla de precios es una tarjeta: lo que se paga arriba,
+// los dos precios debajo y lo que sale cada una al final.
+@container (max-width: 560px) {
+  .blank .grid-wrap {
+    overflow: visible;
+  }
+
+  .blank-table {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--os-space-2) var(--os-space-3);
+      padding: var(--os-space-3);
+      border-bottom: 1px solid var(--os-color-line);
+    }
+
+    tbody tr > *,
+    tbody td:not(:has(os-field)),
+    tbody th {
+      padding: 0;
+      border: 0;
+    }
+
+    th.size {
+      grid-row: 1 / span 3;
+      grid-column: 1;
+      font-size: var(--os-text-lg);
+    }
+
+    .units {
+      grid-row: 1;
+      grid-column: 2;
+      text-align: left;
+
+      &::after {
+        content: ' ' attr(data-label);
+        color: var(--os-color-text-muted);
+      }
+    }
+
+    .charge {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .unit-price,
+    .dozen-price {
+      grid-row: 2;
+
+      &::before {
+        display: block;
+        margin-bottom: 2px;
+        content: attr(data-label);
+        color: var(--os-color-text-muted);
+        font-size: var(--os-text-sm);
+        text-align: left;
+      }
+
+      os-field {
+        width: 100%;
+      }
+    }
+
+    .unit-price {
+      grid-column: 2;
+    }
+
+    .dozen-price {
+      grid-column: 3;
+    }
+
+    .each {
+      grid-row: 3;
+      grid-column: 2 / -1;
+      color: var(--os-color-text-muted);
+      font-size: var(--os-text-sm);
+
+      &::before {
+        content: attr(data-label) ': ';
+      }
+    }
+
+    tfoot tr {
+      display: flex;
+      justify-content: space-between;
+      padding: var(--os-space-3);
+      background: var(--os-color-surface-raised);
+    }
+
+    tfoot tr > * {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    tfoot td:empty {
+      display: none;
+    }
+  }
+}
+
+// ---- El recibo ----
+
+.receipt {
+  display: grid;
+  gap: var(--os-space-4);
+  padding: var(--os-space-4);
+  border-top: 3px solid var(--os-store-color);
+
+  h2 {
+    margin: 0;
+    font-size: var(--os-text-lg);
+  }
+
+  @media (min-width: 1280px) {
+    position: sticky;
+    top: 120px;
+    max-height: calc(100dvh - 136px);
+    overflow-y: auto;
+  }
+}
+
+.receipt-lines {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--os-color-line);
+
+  > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--os-space-3);
+    padding: var(--os-space-2) 0;
+    border-bottom: 1px dashed var(--os-color-line);
+  }
+
+  dt small {
+    display: block;
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .grand {
+    border-bottom: 0;
+    font-size: var(--os-text-lg);
+    font-weight: 700;
+  }
+}
+
+.per-unit {
+  display: grid;
+  gap: var(--os-space-2);
+
+  h3 {
+    margin: 0;
+    font-size: var(--os-text-base);
+  }
+}
+
+.per-unit-group {
+  margin: var(--os-space-1) 0 0;
+  font-size: var(--os-text-sm);
+}
+
+.per-unit-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    gap: var(--os-space-2);
+    padding: 4px var(--os-space-2);
+    border: 1px solid var(--os-color-line);
+    border-radius: var(--os-radius-field);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .per-unit-size {
+    font-weight: 700;
+  }
+
+  // Sin precio de prenda lisa: el costo está incompleto.
+  .missing {
+    border-style: dashed;
+    color: var(--os-color-text-muted);
+  }
+}
+
+.per-unit-others {
+  display: grid;
+  gap: var(--os-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--os-text-sm);
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--os-space-3);
+  }
+
+  span:last-child {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.receipt-actions {
+  display: grid;
+  gap: var(--os-space-1);
+
+  p {
+    margin: 0;
+    font-size: var(--os-text-sm);
+    text-align: center;
+  }
+
+  // En el celular, la barra de abajo ya tiene «Registrar compra».
+  @media (max-width: 767px) {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .qty-grid {
+    th,
+    td {
+      padding-right: 6px;
+      padding-left: 6px;
+    }
+  }
+
+  .qty-grid .head-col {
+    min-width: 112px;
+    max-width: 132px;
+    font-size: var(--os-text-sm);
+  }
+
+  .qty-grid os-field {
+    width: 52px;
+  }
 }

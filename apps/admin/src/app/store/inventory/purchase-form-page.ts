@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -26,7 +26,7 @@ import { OrdersApi } from '../orders/orders-api';
 import { BlankPricesApi } from './blank-prices-api';
 import { PurchasesApi } from './purchases-api';
 
-/** Un producto y color con una variante por talla: una fila de la cuadrícula. */
+/** Un diseño y color con una variante por talla: una fila de «¿Qué llegó?». */
 interface GridRow {
   key: string;
   productId: string;
@@ -64,7 +64,7 @@ interface SavedPrice {
   dozen: number | null;
 }
 
-/** Una talla de un grupo, con lo que suma en todo el lote. */
+/** Una talla de una prenda lisa, con lo que suma en todo el lote. */
 interface SizeColumn {
   size: string;
   priceKey: string;
@@ -72,6 +72,8 @@ interface SizeColumn {
   dozens: number;
   loose: number;
   hasPrice: boolean;
+  /** Lo que se paga por todas las de esa talla, en Bs. */
+  total: number;
   /** Costo de compra por unidad, en Bs (0 sin precio). */
   baseCost: number;
 }
@@ -82,11 +84,15 @@ interface BlankGroup {
   title: string;
   garment: string;
   pocket: boolean;
-  rows: GridRow[];
+  /** Diseños que la usan: «Calcifer, Gon full power». */
+  designs: string;
   sizes: SizeColumn[];
+  /** Tallas que llegaron (las que piden precio). */
+  bought: SizeColumn[];
+  total: number;
 }
 
-/** Resultado de búsqueda: un producto y color con sus tallas, o una variante suelta. */
+/** Resultado de búsqueda: un diseño y color con sus tallas, o una variante suelta. */
 interface Choice {
   key: string;
   name: string;
@@ -94,7 +100,7 @@ interface Choice {
   sizes: string[];
   stock: number;
   item: SellableDto;
-  /** Con prenda y talla, se añade como fila de la cuadrícula. */
+  /** Con prenda y talla, se añade como fila de tallas. */
   grid: boolean;
 }
 
@@ -116,10 +122,13 @@ function price(text: string): number | null {
   return text.trim() ? (amount(text) ?? NaN) : null;
 }
 
+const valid = (n: number | null) => (n === null || Number.isNaN(n) ? null : n);
 const quantity = (text: string | undefined) => (text && /^\d+$/.test(text.trim()) ? Number(text) : 0);
 const priceText = (n: number | null) => (n === null ? '' : Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const itemKey = (s: { productId: string; variantId: string | null }) => `${s.productId}|${s.variantId ?? ''}`;
 const rowKey = (productId: string, label: string | null) => `${productId}|${label ?? ''}`;
+const groupKey = (garment: string, pocket: boolean) => `${garment}|${pocket ? 1 : 0}`;
+const cents = (bs: number) => Math.round(bs * 100);
 
 const GARMENT_LABELS: ReadonlyMap<string, string> = (() => {
   const field = APPAREL_MODULE.fields.find((f) => f.key === 'garment');
@@ -132,12 +141,16 @@ function blankTitle(garment: string, pocket: boolean): string {
   return garment === 'hoodie' || garment === 'sweatshirt' ? `${name}, ${pocket ? 'con' : 'sin'} bolsillo` : name;
 }
 
+/** Un pago de transporte suele ser uno para todo el lote; lo demás, por prenda. */
+const isLotCost = (concept: string) => /transporte|env[ií]o|flete|pasaje|courier/i.test(concept);
+
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
 
 /**
  * Inventario › Compras › Registrar compra: un lote de productos terminados con su costo.
- * Con el módulo de ropa, las prendas se agrupan por prenda lisa (tipo y bolsillo) en una
- * cuadrícula de tallas con su precio por unidad y por docena, que se recuerda.
+ * Tres pasos (qué llegó, cuánto costaron las prendas lisas, qué más pagaste) y un resumen
+ * al lado con lo que cuesta cada prenda. Con el módulo de ropa, las cantidades van por
+ * talla y la prenda lisa se cobra por docenas y sueltas con los precios que se recuerdan.
  */
 @Component({
   selector: 'os-purchase-form-page',
@@ -153,10 +166,10 @@ export class PurchaseFormPage {
   private readonly stores = inject(StoresService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = computed(() => this.stores.active());
   protected readonly hasApparel = computed(() => this.store()?.modules.includes('apparel') ?? false);
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
-  protected readonly suggestions = PURCHASE_COST_SUGGESTIONS;
 
   protected readonly purchasedOn = signal(today());
   protected readonly supplier = signal('');
@@ -164,6 +177,8 @@ export class PurchaseFormPage {
   protected readonly rows = signal<GridRow[]>([]);
   protected readonly others = signal<OtherLine[]>([]);
   protected readonly costs = signal<Cost[]>([{ concept: 'Estampado', amount: '', perUnit: true }]);
+  /** Los costos se propusieron de la última compra registrada. */
+  protected readonly costsRemembered = signal(false);
   protected readonly saving = signal(false);
   protected readonly errors = signal<Record<string, string>>({});
 
@@ -173,32 +188,31 @@ export class PurchaseFormPage {
 
   protected readonly productQuery = signal('');
   protected readonly productResults = signal<Choice[] | null>(null);
-  /** Productos y colores que se están trayendo con todas sus tallas. */
+  protected readonly pickerOpen = signal(false);
+  /** Diseños y colores que se están trayendo con todas sus tallas. */
   protected readonly adding = signal<ReadonlySet<string>>(new Set());
   private readonly searchProducts = debounced(
     (q) => this.search(q),
     (choices) => this.productResults.set(choices),
   );
 
+  /** Tallas de todas las filas, en el orden de la etiqueta. */
+  protected readonly sizes = computed(() => [...new Set(this.rows().flatMap((r) => Object.keys(r.variants)))].sort(compareSizes));
+
   protected readonly groups = computed<BlankGroup[]>(() => {
-    const groups = new Map<string, BlankGroup>();
+    const byKey = new Map<string, { garment: string; pocket: boolean; rows: GridRow[] }>();
     for (const row of this.rows()) {
-      const key = `${row.garment}|${row.pocket ? 1 : 0}`;
-      let group = groups.get(key);
-      if (!group) {
-        group = { key, title: blankTitle(row.garment, row.pocket), garment: row.garment, pocket: row.pocket, rows: [], sizes: [] };
-        groups.set(key, group);
-      }
+      const key = groupKey(row.garment, row.pocket);
+      const group = byKey.get(key) ?? { garment: row.garment, pocket: row.pocket, rows: [] };
       group.rows.push(row);
+      byKey.set(key, group);
     }
-    for (const group of groups.values()) {
-      const sizes = [...new Set(group.rows.flatMap((r) => Object.keys(r.variants)))].sort(compareSizes);
-      group.sizes = sizes.map((size) => {
-        // Las docenas se cuentan por talla en todo el lote, sumando productos y colores.
-        const units = group.rows.reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
-        const priceKey = blankPriceKey(group.garment, group.pocket, size);
+    return [...byKey].map(([key, g]) => {
+      const sizes = [...new Set(g.rows.flatMap((r) => Object.keys(r.variants)))].sort(compareSizes).map((size): SizeColumn => {
+        // Las docenas se cuentan por talla en todo el lote, sumando diseños y colores.
+        const units = g.rows.reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
+        const priceKey = blankPriceKey(g.garment, g.pocket, size);
         const text = this.priceOf(priceKey);
-        const valid = (n: number | null) => (n === null || Number.isNaN(n) ? null : n);
         const lot = blankLotCost(units, valid(price(text.unit)), valid(price(text.dozen)));
         return {
           size,
@@ -207,23 +221,40 @@ export class PurchaseFormPage {
           dozens: lot?.dozens ?? 0,
           loose: lot?.loose ?? units,
           hasPrice: lot !== null,
+          total: (lot?.cents ?? 0) / 100,
           baseCost: lot && units ? Math.round(lot.cents / units) / 100 : 0,
         };
       });
-    }
-    return [...groups.values()];
+      return {
+        key,
+        title: blankTitle(g.garment, g.pocket),
+        garment: g.garment,
+        pocket: g.pocket,
+        designs: [...new Set(g.rows.map((r) => r.name))].join(', '),
+        sizes,
+        bought: sizes.filter((s) => s.units > 0),
+        total: sizes.reduce((n, s) => n + cents(s.total), 0) / 100,
+      };
+    });
+  });
+
+  /** Costo de compra por unidad de cada prenda lisa y talla. */
+  private readonly baseCostOf = computed(() => {
+    const map = new Map<string, number>();
+    for (const g of this.groups()) for (const s of g.sizes) map.set(`${g.key}|${s.size}`, s.baseCost);
+    return map;
   });
 
   /** Lo que se registra: cada talla con cantidad, y los demás productos. */
   private readonly lines = computed<SendLine[]>(() => {
     const lines: SendLine[] = [];
-    for (const group of this.groups()) {
-      for (const row of group.rows) {
-        for (const col of group.sizes) {
-          const item = row.variants[col.size];
-          const q = quantity(row.quantities[col.size]);
-          if (item && q > 0) lines.push({ item, quantity: q, baseCost: col.baseCost, kind: 'cell', row: row.key, size: col.size });
-        }
+    const base = this.baseCostOf();
+    for (const row of this.rows()) {
+      const group = groupKey(row.garment, row.pocket);
+      for (const size of this.sizes()) {
+        const item = row.variants[size];
+        const q = quantity(row.quantities[size]);
+        if (item && q > 0) lines.push({ item, quantity: q, baseCost: base.get(`${group}|${size}`) ?? 0, kind: 'cell', row: row.key, size });
       }
     }
     this.others().forEach((l, index) =>
@@ -232,35 +263,61 @@ export class PurchaseFormPage {
     return lines;
   });
 
-  /** Costos ya calculados (lo inválido cuenta como 0 hasta corregirlo). */
-  protected readonly breakdown = computed(() =>
-    purchaseCosts(
-      this.lines(),
-      this.costs()
-        .map((c) => ({ amount: amount(c.amount) ?? 0, perUnit: c.perUnit }))
-        .filter((c) => c.amount > 0),
-    ),
+  /** Costos con monto válido (lo demás no cuenta hasta corregirlo). */
+  private readonly validCosts = computed(() =>
+    this.costs()
+      .map((c) => ({ concept: c.concept.trim() || 'Otro costo', amount: amount(c.amount) ?? 0, perUnit: c.perUnit }))
+      .filter((c) => c.amount > 0),
   );
 
+  protected readonly breakdown = computed(() => purchaseCosts(this.lines(), this.validCosts()));
+
   /** Lo pagado por las prendas antes de la manufactura. */
-  protected readonly baseTotal = computed(() => this.lines().reduce((n, l) => n + Math.round(l.baseCost * 100) * l.quantity, 0) / 100);
+  protected readonly baseTotal = computed(() => this.lines().reduce((n, l) => n + cents(l.baseCost) * l.quantity, 0) / 100);
+
+  /** Cada costo como aparece en el resumen: «Estampado, Bs 8 × 21» → Bs 168. */
+  protected readonly costLines = computed(() => {
+    const units = this.breakdown().units;
+    return this.validCosts().map((c) => ({
+      concept: c.concept,
+      detail: c.perUnit ? `${this.money(c.amount)} × ${units}` : 'Para todo el lote',
+      total: c.perUnit ? (cents(c.amount) * units) / 100 : c.amount,
+    }));
+  });
+
+  /** Lo que cuesta cada prenda, por prenda lisa y talla, para el resumen. */
+  protected readonly unitCosts = computed(() =>
+    this.groups()
+      .filter((g) => g.bought.length)
+      .map((g) => ({ key: g.key, title: g.title, sizes: g.bought.map((s) => ({ size: s.size, hasPrice: s.hasPrice, cost: this.finalCost(s.baseCost) })) })),
+  );
+
+  /** Propuestas para añadir un costo que aún no está. */
+  protected readonly costChips = computed(() => {
+    const used = new Set(this.costs().map((c) => c.concept.trim().toLowerCase()));
+    return PURCHASE_COST_SUGGESTIONS.filter((s) => !(this.hasApparel() && s === 'Prenda lisa') && !used.has(s.toLowerCase()));
+  });
+
+  protected readonly gridUnits = computed(() => this.rows().reduce((n, r) => n + this.rowTotal(r), 0));
 
   constructor() {
     warnBeforeUnload(() => this.hasUnsavedChanges());
     effect(() => {
       const store = this.store();
-      if (store && this.hasApparel()) untracked(() => void this.loadSaved(store.id));
+      if (!store) return;
+      untracked(() => {
+        this.restoreCosts(store.id);
+        if (this.hasApparel()) void this.loadSaved(store.id);
+        // La lista ya está lista cuando se abre la búsqueda.
+        this.searchProducts('');
+      });
     });
   }
 
   hasUnsavedChanges(): boolean {
     return (
       !this.saving() &&
-      (this.rows().length > 0 ||
-        this.others().length > 0 ||
-        !!this.supplier().trim() ||
-        this.costs().some((c) => !!c.amount.trim()) ||
-        Object.keys(this.edits()).length > 0)
+      (this.rows().length > 0 || this.others().length > 0 || !!this.supplier().trim() || !!this.note().trim() || Object.keys(this.edits()).length > 0)
     );
   }
 
@@ -269,9 +326,37 @@ export class PurchaseFormPage {
       const list = await this.blankPrices.list(storeId);
       this.saved.set(Object.fromEntries(list.map((p) => [blankPriceKey(p.garment, p.pocket, p.size), { unit: p.unitPrice, dozen: p.dozenPrice }])));
     } catch {
-      // Sin la tabla, los precios se escriben a mano; la consulta de cada producto trae los suyos.
+      // Sin la tabla, los precios se escriben a mano; la consulta de cada diseño trae los suyos.
     }
   }
+
+  // ---- Costos de la última compra (en este navegador) ----
+
+  private costsKey(storeId: string): string {
+    return `os:purchase-costs:${storeId}`;
+  }
+
+  private restoreCosts(storeId: string): void {
+    try {
+      const raw = localStorage.getItem(this.costsKey(storeId));
+      const list = raw ? (JSON.parse(raw) as Cost[]) : null;
+      if (!Array.isArray(list) || !list.length) return;
+      this.costs.set(list.map((c) => ({ concept: String(c.concept ?? ''), amount: String(c.amount ?? ''), perUnit: c.perUnit !== false })));
+      this.costsRemembered.set(true);
+    } catch {
+      // Un dato viejo o roto no impide registrar: se queda la propuesta inicial.
+    }
+  }
+
+  private rememberCosts(storeId: string, costs: Cost[]): void {
+    try {
+      localStorage.setItem(this.costsKey(storeId), JSON.stringify(costs));
+    } catch {
+      // Sin almacenamiento, la próxima compra empieza con la propuesta inicial.
+    }
+  }
+
+  // ---- Precios de prendas lisas ----
 
   protected priceOf(key: string): PriceText {
     const edited = this.edits()[key];
@@ -286,18 +371,38 @@ export class PurchaseFormPage {
     this.clearError(`price.${key}.${field}`);
   }
 
+  /** «1 docena + 2 sueltas», «2 docenas», «5 sueltas». */
+  protected chargeText(col: SizeColumn): string {
+    const parts: string[] = [];
+    if (col.dozens) parts.push(`${col.dozens} ${col.dozens === 1 ? 'docena' : 'docenas'}`);
+    if (col.loose) parts.push(`${col.loose} ${col.loose === 1 ? 'suelta' : 'sueltas'}`);
+    return parts.join(' + ');
+  }
+
+  // ---- Lo que cuesta cada prenda ----
+
   protected finalCost(baseCost: number): number {
-    return (Math.round(baseCost * 100) + Math.round(this.breakdown().sharedPerUnit * 100)) / 100;
+    return (cents(baseCost) + cents(this.breakdown().sharedPerUnit)) / 100;
   }
 
   protected otherFinalCost(line: OtherLine): number {
     return this.finalCost(amount(line.baseCost) ?? 0);
   }
 
-  /** «1 docena + 3», «2 docenas». */
-  protected dozensText(col: SizeColumn): string {
-    const dozens = `${col.dozens} ${col.dozens === 1 ? 'docena' : 'docenas'}`;
-    return col.loose ? `${dozens} + ${col.loose}` : dozens;
+  protected rowTotal(row: GridRow): number {
+    return Object.keys(row.variants).reduce((n, size) => n + quantity(row.quantities[size]), 0);
+  }
+
+  protected sizeTotal(size: string): number {
+    return this.rows().reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
+  }
+
+  /** «× 21 = Bs 168» o «÷ 21 = Bs 1,43 c/u»: lo que hace el costo en este lote. */
+  protected costEffect(c: Cost): string | null {
+    const n = amount(c.amount);
+    const units = this.breakdown().units;
+    if (!n || !units) return null;
+    return c.perUnit ? `× ${units} = ${this.money((cents(n) * units) / 100)}` : `÷ ${units} = ${this.money(Math.round(cents(n) / units) / 100)} c/u`;
   }
 
   protected cellKey(row: string, size: string): string {
@@ -349,14 +454,34 @@ export class PurchaseFormPage {
 
   protected onProductQuery(value: string): void {
     this.productQuery.set(value);
+    this.pickerOpen.set(true);
     this.searchProducts(value.trim());
   }
 
-  protected browseProducts(): void {
+  protected openPicker(): void {
+    this.pickerOpen.set(true);
     if (this.productResults() === null) this.searchProducts(this.productQuery().trim());
   }
 
-  /** Añade la fila; los resultados siguen abiertos para sumar otros colores seguidos. */
+  /** Se cierra al salir el foco de la búsqueda y su lista (no al pulsar un resultado). */
+  protected onPickerFocusOut(event: FocusEvent, box: HTMLElement): void {
+    if (!box.contains(event.relatedTarget as Node | null)) this.pickerOpen.set(false);
+  }
+
+  /** Enter con un solo resultado por añadir lo añade (también sirve con lector de códigos). */
+  protected onSearchEnter(event: Event): void {
+    event.preventDefault();
+    const pending = (this.productResults() ?? []).filter((c) => !this.added(c));
+    if (pending.length === 1) void this.add(pending[0]);
+  }
+
+  /** Esc cierra la lista sin borrar lo escrito (en un campo de búsqueda, Esc lo vaciaría y la reabriría). */
+  protected closePicker(event?: Event): void {
+    event?.preventDefault();
+    this.pickerOpen.set(false);
+  }
+
+  /** Añade la fila; la lista sigue abierta para sumar otros colores seguidos. */
   protected async add(c: Choice): Promise<void> {
     if (this.added(c) || this.adding().has(c.key)) return;
     this.clearError('items');
@@ -368,7 +493,7 @@ export class PurchaseFormPage {
     if (!store) return;
     this.adding.update((s) => new Set(s).add(c.key));
     try {
-      // La búsqueda pudo cortarse a mitad del producto: se traen todas sus tallas.
+      // La búsqueda pudo cortarse a mitad del diseño: se traen todas sus tallas.
       const items = (await this.orders.sellable(store.id, '', c.item.productId)).filter((r) => r.stock !== null);
       const matches = await this.match(store.id, items);
       const byItem = new Map(items.map((s) => [itemKey(s), s]));
@@ -439,8 +564,14 @@ export class PurchaseFormPage {
     for (const field of Object.keys(change)) this.clearError(`costs.${i}.${field}`);
   }
 
-  protected addCost(): void {
-    this.costs.update((list) => [...list, { concept: '', amount: '', perUnit: true }]);
+  /** Añade un costo; el transporte se propone para todo el lote, lo demás por prenda. */
+  protected addCost(concept = ''): void {
+    this.costs.update((list) => [...list, { concept, amount: '', perUnit: !isLotCost(concept) }]);
+    // El foco va al monto de la fila nueva (o al concepto si es «Otro costo»).
+    setTimeout(() => {
+      const rows = this.host.nativeElement.querySelectorAll<HTMLElement>('.extra');
+      rows[rows.length - 1]?.querySelector<HTMLInputElement>(concept ? 'input.num' : 'input')?.focus();
+    });
   }
 
   protected removeCost(i: number): void {
@@ -459,17 +590,15 @@ export class PurchaseFormPage {
   private validate(costs: Cost[]): Record<string, string> {
     const errors: Record<string, string> = {};
     if (!this.purchasedOn()) errors['purchasedOn'] = 'Elige la fecha';
-    for (const group of this.groups()) {
-      for (const row of group.rows) {
-        for (const size of Object.keys(row.variants)) {
-          const text = (row.quantities[size] ?? '').trim();
-          if (text && !/^\d+$/.test(text)) errors[this.cellKey(row.key, size)] = 'Solo enteros';
-        }
-        if (!Object.keys(row.variants).some((size) => quantity(row.quantities[size]) > 0)) {
-          errors[`row.${row.key}`] = 'Escribe cuántas llegaron de alguna talla, o quita la fila';
-        }
+    for (const row of this.rows()) {
+      for (const size of Object.keys(row.variants)) {
+        const text = (row.quantities[size] ?? '').trim();
+        if (text && !/^\d+$/.test(text)) errors[this.cellKey(row.key, size)] = 'Solo enteros';
       }
-      for (const col of group.sizes) {
+      if (!this.rowTotal(row)) errors[`row.${row.key}`] = 'Escribe cuántas llegaron de alguna talla, o quita la fila';
+    }
+    for (const group of this.groups()) {
+      for (const col of group.bought) {
         const text = this.priceOf(col.priceKey);
         if (Number.isNaN(price(text.unit))) errors[`price.${col.priceKey}.unit`] = 'Ej.: 20 o 17,50';
         if (Number.isNaN(price(text.dozen))) errors[`price.${col.priceKey}.dozen`] = 'Ej.: 210';
@@ -479,7 +608,7 @@ export class PurchaseFormPage {
       if (quantity(l.quantity) < 1) errors[`other.${i}.quantity`] = 'Al menos 1';
       if (amount(l.baseCost) === null) errors[`other.${i}.baseCost`] = 'Ej.: 45 o 45,50';
     });
-    if (!this.rows().length && !this.others().length) errors['items'] = 'Añade al menos un producto';
+    if (!this.rows().length && !this.others().length) errors['items'] = 'Busca y añade lo que llegó';
     costs.forEach((c) => {
       const i = this.costs().indexOf(c);
       if (!c.concept.trim()) errors[`costs.${i}.concept`] = 'Escribe qué es';
@@ -489,11 +618,11 @@ export class PurchaseFormPage {
     return errors;
   }
 
-  /** Precios de prendas lisas cambiados en esta compra (sin ninguno, se borra el guardado). */
+  /** Precios de las tallas compradas que cambiaron (sin ninguno, se borra el guardado). */
   private changedPrices(): BlankPriceRowInput[] {
     const rows: BlankPriceRowInput[] = [];
     for (const group of this.groups()) {
-      for (const col of group.sizes) {
+      for (const col of group.bought) {
         const edited = this.edits()[col.priceKey];
         if (!edited) continue;
         const unit = price(edited.unit);
@@ -527,6 +656,7 @@ export class PurchaseFormPage {
     this.saving.set(true);
     try {
       const saved = await this.api.create(store.id, input);
+      this.rememberCosts(store.id, costs);
       this.toast.ok(`Compra ${formatPurchaseNumber(saved.number)} registrada: ${saved.units} unidades sumadas al stock`, {
         label: 'Ver compra',
         commands: ['/tienda', store.id, 'inventario', 'compras', saved.id],
@@ -557,7 +687,7 @@ export class PurchaseFormPage {
         else out[item[2] === 'quantity' ? this.cellKey(line.row, line.size) : `row.${line.row}`] = v;
         continue;
       }
-      // Los costos vacíos no se enviaron: los índices de costs.N se refieren a `costs`.
+      // Los costos sin monto no se enviaron: los índices de costs.N se refieren a `costs`.
       const cost = /^costs\.(\d+)\.(.+)$/.exec(k);
       out[cost ? `costs.${this.costs().indexOf(costs[Number(cost[1])])}.${cost[2]}` : k] = v;
     }
