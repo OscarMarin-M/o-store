@@ -40,6 +40,16 @@
   }
 }
 
+.figure-note {
+  font-size: var(--os-text-sm);
+}
+
+p.profit-note {
+  max-width: 80ch;
+  margin: 0;
+  font-size: var(--os-text-sm);
+}
+
 .as-table {
   margin-top: var(--os-space-3);
 

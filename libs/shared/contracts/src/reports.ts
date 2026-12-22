@@ -62,6 +62,23 @@ export interface TopProductDto {
   revenue: number;
 }
 
+/**
+ * Ganancia de lo vendido en el periodo: cada prenda cuesta lo que costó en su lote (la
+ * venta sale del lote más antiguo que la tenía). Lo que no tiene costo (stock de antes
+ * de registrar compras, bajo pedido) se cuenta aparte y no entra en la ganancia.
+ */
+export interface SalesProfitDto {
+  /** Lo cobrado por las unidades con costo, con su parte de los descuentos (sin envío). */
+  revenue: number;
+  cost: number;
+  /** revenue − cost. */
+  profit: number;
+  costedUnits: number;
+  uncostedUnits: number;
+  /** Lo cobrado por las unidades sin costo. */
+  uncostedRevenue: number;
+}
+
 export interface SalesReportDto {
   from: string;
   to: string;
@@ -70,6 +87,8 @@ export interface SalesReportDto {
   previousTo: string;
   totals: SalesTotalsDto;
   previous: SalesTotalsDto;
+  profit: SalesProfitDto;
+  previousProfit: SalesProfitDto;
   granularity: 'day' | 'month';
   /** Todos los tramos del periodo, también los que no tienen ventas. */
   series: SalesPointDto[];

@@ -188,7 +188,7 @@ export class OrdersService {
   }
 
   /** Productos y variantes para añadir a un pedido, buscando por nombre o código. */
-  async sellable(storeId: string, q: string): Promise<SellableDto[]> {
+  async sellable(storeId: string, q: string, productId?: string): Promise<SellableDto[]> {
     const { db, schema } = await this.tenants.forStore(storeId);
     let query = db
       .selectFrom('products as p')
@@ -213,6 +213,7 @@ export class OrdersService {
       .where('p.status', '!=', 'archived')
       // Un producto con opciones solo se vende por sus variantes.
       .where((eb) => eb.or([eb('v.id', 'is not', null), eb(sql`cardinality(${sql.ref('p.option_names')})`, '=', 0)]));
+    if (productId) query = query.where('p.id', '=', productId);
     if (q) {
       const term = searchTerm(schema, q);
       query = query.where((eb) =>
@@ -225,7 +226,8 @@ export class OrdersService {
     const rows = await query
       .orderBy(sql`lower(${sql.ref('p.name')})`)
       .orderBy('v.position')
-      .limit(30)
+      // Un solo producto viene entero (colores × tallas).
+      .limit(productId ? 200 : 30)
       .execute();
 
     const needsRate = rows.some((r) => r.priceCurrency === 'USD');

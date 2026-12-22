@@ -1,4 +1,4 @@
-import { blankPricesInputSchema, blankUnitCost, productInputSchema, type ProductDto } from '@o-stores/contracts';
+import { blankLotCost, blankPricesInputSchema, compareSizes, productInputSchema, type ProductDto } from '@o-stores/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProductsService } from '../../catalog/products.service';
 import type { TenantDbService } from '../../catalog/tenant-db.service';
@@ -12,11 +12,26 @@ import { BlankPricesService } from './blank-prices.service';
 const config = { publicAssetUrl: (p: string | null) => (p ? `https://cdn/${p}` : null) } as AppConfig;
 const storeId = 'store-test';
 
-describe('blankUnitCost', () => {
-  it('divide el precio del paquete y redondea al centavo', () => {
-    expect(blankUnitCost(210, 12)).toBe(17.5);
-    expect(blankUnitCost(220, 12)).toBe(18.33);
-    expect(blankUnitCost(35, 1)).toBe(35);
+describe('blankLotCost (docenas + sueltas)', () => {
+  it('cobra cada docena completa a precio docena y lo que sobra a precio unidad', () => {
+    // 15 sudaderas M: 12 a Bs 210 la docena y 3 a Bs 20 = Bs 270.
+    expect(blankLotCost(15, 20, 210)).toEqual({ dozens: 1, loose: 3, cents: 27_000 });
+    expect(blankLotCost(24, 20, 210)).toEqual({ dozens: 2, loose: 0, cents: 42_000 });
+    expect(blankLotCost(11, 20, 210)).toEqual({ dozens: 0, loose: 11, cents: 22_000 });
+  });
+
+  it('sin precio docena todo va por unidad; sin precio unidad, la suelta es la doceava parte', () => {
+    expect(blankLotCost(15, 20, null)).toEqual({ dozens: 0, loose: 15, cents: 30_000 });
+    // 220 / 12 = 18,333… por suelta: 12 + 1 = 220 + 18,33.
+    expect(blankLotCost(13, null, 220)).toEqual({ dozens: 1, loose: 1, cents: 23_833 });
+    expect(blankLotCost(5, null, null)).toBeNull();
+    expect(blankLotCost(0, 20, 210)).toEqual({ dozens: 0, loose: 0, cents: 0 });
+  });
+});
+
+describe('compareSizes', () => {
+  it('ordena las tallas como en la etiqueta y deja al final las desconocidas', () => {
+    expect(['XL', 'Única', 'S', 'XXL', 'M', 'L'].sort(compareSizes)).toEqual(['S', 'M', 'L', 'XL', 'XXL', 'Única']);
   });
 });
 
@@ -24,8 +39,8 @@ describe('blankPricesInputSchema', () => {
   it('no deja dos precios para la misma prenda, bolsillo y talla', () => {
     const r = blankPricesInputSchema.safeParse({
       rows: [
-        { garment: 'hoodie', pocket: true, size: 'm', packPrice: 210, packSize: 12 },
-        { garment: 'hoodie', pocket: true, size: 'M ', packPrice: 215, packSize: 12 },
+        { garment: 'hoodie', pocket: true, size: 'm', dozenPrice: 210 },
+        { garment: 'hoodie', pocket: true, size: 'M ', dozenPrice: 215 },
       ],
     });
     expect(r.success).toBe(false);
@@ -73,21 +88,21 @@ describe('precios de prendas lisas (Postgres en memoria)', () => {
 
   afterAll(() => store?.close());
 
-  it('guarda la tabla, la ordena por talla y calcula el costo por unidad', async () => {
-    const saved = await prices.replace(
+  it('guarda los precios, los ordena por talla y el bolsillo solo cuenta en sudaderas', async () => {
+    const saved = await prices.upsert(
       storeId,
       blankPricesInputSchema.parse({
         rows: [
-          { garment: 'hoodie', pocket: true, size: 'L', packPrice: 220, packSize: 12 },
-          { garment: 'hoodie', pocket: true, size: 'm', packPrice: 210, packSize: 12 },
-          { garment: 'tshirt', pocket: true, size: 'M', packPrice: 25, packSize: 1 },
+          { garment: 'hoodie', pocket: true, size: 'L', unitPrice: 21, dozenPrice: 220 },
+          { garment: 'hoodie', pocket: true, size: 'm', unitPrice: 20, dozenPrice: 210 },
+          { garment: 'tshirt', pocket: true, size: 'M', unitPrice: 25 },
         ],
       }).rows,
     );
-    expect(saved.map((r) => [r.garment, r.pocket, r.size, r.unitCost])).toEqual([
-      ['hoodie', true, 'M', 17.5],
-      ['hoodie', true, 'L', 18.33],
-      ['tshirt', false, 'M', 25],
+    expect(saved.map((r) => [r.garment, r.pocket, r.size, r.unitPrice, r.dozenPrice])).toEqual([
+      ['hoodie', true, 'M', 20, 210],
+      ['hoodie', true, 'L', 21, 220],
+      ['tshirt', false, 'M', 25, null],
     ]);
   });
 
@@ -101,17 +116,23 @@ describe('precios de prendas lisas (Postgres en memoria)', () => {
         { productId: polera.id, variantId: polera.variants[0].id },
       ],
     });
-    expect(found.map((f) => [f.garment, f.pocket, f.size, f.unitCost])).toEqual([
-      ['hoodie', true, 'M', 17.5],
-      ['hoodie', true, 'L', 18.33],
-      // Sin fila para XXL: no se propone nada.
-      ['hoodie', true, 'XXL', null],
-      ['tshirt', false, 'M', 25],
+    expect(found.map((f) => [f.garment, f.pocket, f.size, f.label, f.unitPrice, f.dozenPrice])).toEqual([
+      ['hoodie', true, 'M', 'Negro', 20, 210],
+      ['hoodie', true, 'L', 'Negro', 21, 220],
+      // Sin fila para XXL: sin precios.
+      ['hoodie', true, 'XXL', 'Negro', null, null],
+      ['tshirt', false, 'M', null, 25, null],
     ]);
   });
 
-  it('guardar reemplaza la tabla anterior', async () => {
-    const saved = await prices.replace(storeId, []);
-    expect(saved).toEqual([]);
+  it('actualizar cambia solo lo enviado y una fila sin precios se borra', async () => {
+    const saved = await prices.upsert(storeId, [
+      { garment: 'hoodie', pocket: true, size: 'M', unitPrice: 19, dozenPrice: 205 },
+      { garment: 'tshirt', pocket: false, size: 'M', unitPrice: null, dozenPrice: null },
+    ]);
+    expect(saved.map((r) => [r.garment, r.size, r.unitPrice, r.dozenPrice])).toEqual([
+      ['hoodie', 'M', 19, 205],
+      ['hoodie', 'L', 21, 220],
+    ]);
   });
 });

@@ -6,6 +6,7 @@ import {
   type PurchaseDto,
   type PurchaseInput,
   type PurchaseListQuery,
+  type PurchasesOverviewDto,
   type PurchaseSummaryDto,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator } from 'kysely';
@@ -14,6 +15,7 @@ import { TenantDbService } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
 import { AppConfig } from '../config/app-config';
 import type { TenantDB } from '../database/types';
+import { addLotResults, loadCostBook } from './cost-book';
 import { recordStock, type StockChange } from './stock-ledger';
 
 type Db = QueryCreator<TenantDB>;
@@ -52,43 +54,67 @@ export class PurchasesService {
         ]),
       );
     }
-    return paginate(
-      base,
-      (qb) =>
-        qb
-          .select([
-            'purchases.id',
-            'purchases.number',
-            purchasedOn.as('purchasedOn'),
-            'purchases.supplier',
-            'purchases.units',
-            'purchases.total',
-            'purchases.cancelledAt',
-            'purchases.createdAt',
-            // Con el constructor (no SQL suelto) para que lleve el esquema de la tienda.
-            (eb) =>
-              sql<string[]>`array(${eb
-                .selectFrom('purchaseItems')
-                .select('purchaseItems.productName')
-                .distinct()
-                .whereRef('purchaseItems.purchaseId', '=', 'purchases.id')
-                .orderBy('purchaseItems.productName')})`.as('names'),
-          ])
-          .orderBy('purchases.purchasedOn', query.dir)
-          .orderBy('purchases.number', query.dir),
-      query,
-      (r) => ({
-        id: r.id,
-        number: r.number,
-        purchasedOn: r.purchasedOn,
-        supplier: r.supplier,
-        units: r.units,
-        total: Number(r.total),
-        products: summarize(r.names),
-        cancelledAt: r.cancelledAt ? new Date(r.cancelledAt).toISOString() : null,
-        createdAt: new Date(r.createdAt).toISOString(),
-      }),
-    );
+    const [page, book] = await Promise.all([
+      paginate(
+        base,
+        (qb) =>
+          qb
+            .select([
+              'purchases.id',
+              'purchases.number',
+              purchasedOn.as('purchasedOn'),
+              'purchases.supplier',
+              'purchases.units',
+              'purchases.total',
+              'purchases.cancelledAt',
+              'purchases.createdAt',
+              // Con el constructor (no SQL suelto) para que lleve el esquema de la tienda.
+              (eb) =>
+                sql<string[]>`array(${eb
+                  .selectFrom('purchaseItems')
+                  .select('purchaseItems.productName')
+                  .distinct()
+                  .whereRef('purchaseItems.purchaseId', '=', 'purchases.id')
+                  .orderBy('purchaseItems.productName')})`.as('names'),
+            ])
+            .orderBy('purchases.purchasedOn', query.dir)
+            .orderBy('purchases.number', query.dir),
+        query,
+        (r) => ({
+          id: r.id,
+          number: r.number,
+          purchasedOn: r.purchasedOn,
+          supplier: r.supplier,
+          units: r.units,
+          total: Number(r.total),
+          products: summarize(r.names),
+          cancelledAt: r.cancelledAt ? new Date(r.cancelledAt).toISOString() : null,
+          createdAt: new Date(r.createdAt).toISOString(),
+          results: null,
+        }),
+      ),
+      loadCostBook(db),
+    ]);
+    return {
+      ...page,
+      items: page.items.map((p) => ({ ...p, results: p.cancelledAt ? null : (book.purchases.get(p.id) ?? null) })),
+    };
+  }
+
+  /** Todas las compras vigentes juntas: lo invertido y cómo va. */
+  async overview(storeId: string): Promise<PurchasesOverviewDto> {
+    const { db } = await this.tenants.forStore(storeId);
+    const [rows, book] = await Promise.all([
+      db.selectFrom('purchases').select(['id', 'total', 'units']).where('cancelledAt', 'is', null).execute(),
+      loadCostBook(db),
+    ]);
+    const results = addLotResults(rows.map((r) => book.purchases.get(r.id)).filter((r) => r !== undefined));
+    return {
+      ...results,
+      lots: rows.length,
+      invested: Math.round(rows.reduce((n, r) => n + Number(r.total) * 100, 0)) / 100,
+      units: rows.reduce((n, r) => n + r.units, 0),
+    };
   }
 
   async get(storeId: string, id: string): Promise<PurchaseDto> {
@@ -100,11 +126,12 @@ export class PurchasesService {
       .where('id', '=', id)
       .executeTakeFirst();
     if (!purchase) throw new NotFoundException('Compra no encontrada');
-    const [items, costs] = await Promise.all([
+    const [items, costs, book] = await Promise.all([
       db
         .selectFrom('purchaseItems as i')
         .leftJoin('products as p', 'p.id', 'i.productId')
         .select([
+          'i.id',
           'i.productId',
           'i.productName',
           'p.code as productCode',
@@ -119,7 +146,9 @@ export class PurchasesService {
         .orderBy('i.position')
         .execute(),
       db.selectFrom('purchaseCosts').select(['concept', 'amount', 'perUnit']).where('purchaseId', '=', id).orderBy('position').execute(),
+      loadCostBook(db),
     ]);
+    const active = !purchase.cancelledAt;
     return {
       id: purchase.id,
       number: purchase.number,
@@ -140,19 +169,21 @@ export class PurchasesService {
         quantity: i.quantity,
         baseCost: Number(i.baseCost),
         unitCost: Number(i.unitCost),
+        results: active ? (book.lines.get(i.id) ?? null) : null,
       })),
       costs: costs.map((c) => ({ concept: c.concept, amount: Number(c.amount), perUnit: c.perUnit })),
       createdByEmail: purchase.createdByEmail,
       cancelledAt: purchase.cancelledAt ? new Date(purchase.cancelledAt).toISOString() : null,
       cancelledByEmail: purchase.cancelledByEmail,
       createdAt: new Date(purchase.createdAt).toISOString(),
+      results: active ? (book.purchases.get(purchase.id) ?? null) : null,
     };
   }
 
   /** Registra la compra y suma el stock de cada línea, todo en una transacción. */
   async create(storeId: string, input: PurchaseInput, user: AuthUser): Promise<PurchaseDto> {
     const tenant = await this.tenants.forStore(storeId);
-    const breakdown = purchaseCosts(input.items, input.costs);
+    const breakdown = purchaseCosts(input.items, input.costs, input.baseTotal);
     const id = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       // Validar y bloquear cada producto o variante antes de escribir nada.

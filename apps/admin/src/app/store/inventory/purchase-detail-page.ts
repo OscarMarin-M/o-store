@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { formatPurchaseNumber, type PurchaseDto } from '@o-stores/contracts';
+import { formatPurchaseNumber, type LotResultsDto, type PurchaseDto } from '@o-stores/contracts';
 import { AdminTitleStrategy } from '../../core/title.strategy';
 import { apiMessage } from '../../core/api-error';
 import { ConfirmService } from '../../core/confirm.service';
@@ -10,7 +10,7 @@ import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { OS_UI } from '../../ui/ui';
-import { formatPurchaseDay } from './purchases-page';
+import { formatPurchaseDay, recoveredShare, recoveredText } from './purchases-page';
 import { PurchasesApi } from './purchases-api';
 
 /** Una compra: qué llegó, cuánto costó cada unidad y de qué se compone. */
@@ -41,6 +41,32 @@ import { PurchasesApi } from './purchases-api';
             @if (p.cancelledAt) {
               <os-notice class="message" kind="warning">Anulada el {{ when(p.cancelledAt) }} por {{ p.cancelledByEmail ?? 'el equipo' }}. Su stock se restó.</os-notice>
             }
+            @if (p.results; as r) {
+              <div class="os-figures" role="list" aria-label="Cómo va esta compra">
+                <div class="os-panel os-figure" role="listitem">
+                  <span class="os-muted">Invertido</span>
+                  <span class="os-figure-value">{{ money(p.total) }}</span>
+                  <span class="os-muted note">{{ p.units }} unidades, {{ money(p.total / p.units) }} cada una en promedio</span>
+                </div>
+                <div class="os-panel os-figure" role="listitem">
+                  <span class="os-muted">Vendidas</span>
+                  <span class="os-figure-value">{{ r.sold }} de {{ p.units }}</span>
+                  <span class="os-share" aria-hidden="true"><span [style.width.%]="share(r.sold, p.units)"></span></span>
+                  <span class="os-muted note">{{ soldNote(r) }}</span>
+                </div>
+                <div class="os-panel os-figure" role="listitem">
+                  <span class="os-muted">Cobrado</span>
+                  <span class="os-figure-value">{{ money(r.revenue) }}</span>
+                  <span class="os-share" aria-hidden="true"><span [style.width.%]="share(r.revenue, p.total)"></span></span>
+                  <span class="os-muted note">{{ recovered(r.revenue, p.total) }}</span>
+                </div>
+                <div class="os-panel os-figure" role="listitem">
+                  <span class="os-muted">Ganancia</span>
+                  <span class="os-figure-value">{{ money(r.profit) }}</span>
+                  <span class="os-muted note">{{ profitNote(r) }}</span>
+                </div>
+              </div>
+            }
             <div class="detail">
               <os-card heading="Productos" icon="checkroom" [flush]="true">
                 <div class="os-table-wrap">
@@ -48,10 +74,15 @@ import { PurchasesApi } from './purchases-api';
                     <thead>
                       <tr>
                         <th scope="col">Producto</th>
-                        <th scope="col" class="os-num">Cantidad</th>
-                        <th scope="col" class="os-num">Costo de compra</th>
+                        <th scope="col" class="os-num">Llegaron</th>
                         <th scope="col" class="os-num">Costo c/u</th>
-                        <th scope="col" class="os-num">Subtotal</th>
+                        @if (p.results) {
+                          <th scope="col" class="os-num">Vendidas</th>
+                          <th scope="col" class="os-num">Quedan</th>
+                          <th scope="col" class="os-num">Ganancia</th>
+                        } @else {
+                          <th scope="col" class="os-num">Subtotal</th>
+                        }
                       </tr>
                     </thead>
                     <tbody>
@@ -61,10 +92,28 @@ import { PurchasesApi } from './purchases-api';
                             <a [routerLink]="['/tienda', store.id, 'productos', i.productId]">{{ i.productName }}</a>
                             <span class="os-muted">{{ i.variantLabel ?? 'Sin variantes' }}</span>
                           </td>
-                          <td class="os-num" data-label="Cantidad">{{ i.quantity }}</td>
-                          <td class="os-num os-muted" data-label="Costo de compra">{{ money(i.baseCost) }}</td>
-                          <td class="os-num strong" data-label="Costo c/u">{{ money(i.unitCost) }}</td>
-                          <td class="os-num" data-label="Subtotal">{{ money(i.unitCost * i.quantity) }}</td>
+                          <td class="os-num" data-label="Llegaron">{{ i.quantity }}</td>
+                          <td class="os-num" data-label="Costo c/u">
+                            <strong>{{ money(i.unitCost) }}</strong>
+                            <small class="os-muted">Compra {{ money(i.baseCost) }}</small>
+                          </td>
+                          @if (i.results; as r) {
+                            <td class="os-num" data-label="Vendidas">
+                              {{ r.sold }}
+                              @if (r.reserved) {
+                                <small class="os-muted">{{ r.reserved }} {{ r.reserved === 1 ? 'apartada' : 'apartadas' }}</small>
+                              }
+                            </td>
+                            <td class="os-num" data-label="Quedan">
+                              {{ r.remaining }}
+                              @if (r.lost) {
+                                <small class="os-muted">{{ r.lost }} {{ r.lost === 1 ? 'perdida' : 'perdidas' }}</small>
+                              }
+                            </td>
+                            <td class="os-num" data-label="Ganancia">{{ r.sold ? money(r.profit) : '—' }}</td>
+                          } @else {
+                            <td class="os-num" data-label="Subtotal">{{ money(i.unitCost * i.quantity) }}</td>
+                          }
                         </tr>
                       }
                     </tbody>
@@ -108,7 +157,10 @@ import { PurchasesApi } from './purchases-api';
     @media (min-width: 960px) { .detail { grid-template-columns: minmax(0, 1fr) 340px; } }
     .side { display: grid; gap: var(--os-space-4); }
     .os-cell-main > * { display: block; }
-    .strong { font-weight: 700; }
+    .os-figures { margin-bottom: var(--os-space-4); }
+    .os-figure .note { font-size: var(--os-text-sm); }
+    .os-figure .os-share { margin-top: var(--os-space-1); }
+    td small { display: block; font-size: var(--os-text-sm); }
     .note { margin: 0; white-space: pre-wrap; }
   `,
 })
@@ -124,6 +176,8 @@ export class PurchaseDetailPage {
   protected readonly day = formatPurchaseDay;
   protected readonly when = formatDateTime;
   protected readonly number = formatPurchaseNumber;
+  protected readonly share = recoveredShare;
+  protected readonly recovered = (revenue: number, invested: number) => recoveredText(revenue, invested, this.money);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -141,6 +195,19 @@ export class PurchaseDetailPage {
   /** Tras anular, la versión nueva (sin volver a pedirla). */
   private readonly updated = signal<PurchaseDto | null>(null);
   protected readonly view = computed(() => this.updated() ?? this.purchase.value() ?? null);
+
+  protected profitNote(r: LotResultsDto): string {
+    if (!r.sold) return 'Aparece cuando vendas la primera';
+    return `Lo cobrado menos lo que costaron ${r.sold === 1 ? 'la vendida' : `las ${r.sold} vendidas`} (${this.money(r.soldCost)})`;
+  }
+
+  /** «Quedan 20 en stock. 2 apartadas en pedidos sin pagar. 1 perdida (Bs 29)». */
+  protected soldNote(r: LotResultsDto): string {
+    const parts = [`Quedan ${r.remaining} en stock`];
+    if (r.reserved) parts.push(`${r.reserved} ${r.reserved === 1 ? 'apartada' : 'apartadas'} en pedidos sin pagar`);
+    if (r.lost) parts.push(`${r.lost} ${r.lost === 1 ? 'perdida' : 'perdidas'} (${this.money(r.lostCost)})`);
+    return parts.join('. ');
+  }
 
   protected async cancel(p: PurchaseDto): Promise<void> {
     const store = this.store();

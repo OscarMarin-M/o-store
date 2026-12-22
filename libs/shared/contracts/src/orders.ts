@@ -336,7 +336,10 @@ export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
 
 export const sellableQuerySchema = z.object({
   q: z.string().trim().max(100).default(''),
+  /** Solo las variantes de ese producto (Compras por lote trae todas sus tallas). */
+  productId: z.uuid().optional(),
 });
+export type SellableQuery = z.infer<typeof sellableQuerySchema>;
 
 // ---- Respuestas ----
 

@@ -52,9 +52,31 @@
           @if (f.change; as c) {
             <span class="os-figure-change"><mat-icon aria-hidden="true">{{ c.icon }}</mat-icon>{{ c.text }}</span>
           }
+          @if (f.note; as n) {
+            <span class="os-muted figure-note">{{ n }}</span>
+          }
         </div>
       }
     </div>
+
+    @if (r.totals.orders > 0) {
+      @if (!r.profit.costedUnits) {
+        <os-notice class="profit-note" kind="info">
+          Para ver cuánto ganas, registra tus compras en Inventario › Compras: cada venta toma el costo de su lote (el más antiguo primero).
+          <a mat-button [routerLink]="['/tienda', store()?.id, 'inventario', 'compras']"><mat-icon>inventory</mat-icon>Ir a Compras</a>
+        </os-notice>
+      } @else if (r.profit.uncostedUnits) {
+        <p class="os-muted profit-note">
+          La ganancia cuenta {{ r.profit.costedUnits }} {{ r.profit.costedUnits === 1 ? 'unidad' : 'unidades' }} con costo.
+          @if (r.profit.uncostedUnits === 1) {
+            Otra ({{ money(r.profit.uncostedRevenue) }}) no tiene costo: venía de antes de registrar compras o era bajo pedido.
+          } @else {
+            Otras {{ r.profit.uncostedUnits }} ({{ money(r.profit.uncostedRevenue) }}) no tienen costo: venían de antes de registrar compras o
+            eran bajo pedido.
+          }
+        </p>
+      }
+    }
 
     @if (r.totals.orders === 0) {
       <div class="os-panel">

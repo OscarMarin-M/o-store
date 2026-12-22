@@ -21,12 +21,14 @@ import {
   type PaymentMethod,
   type SalesBreakdownDto,
   type SalesPointDto,
+  type SalesProfitDto,
   type SalesReportDto,
   type SalesTotalsDto,
   type StoreHomeDto,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type RawBuilder } from 'kysely';
 import { TenantDbService } from '../catalog/tenant-db.service';
+import { loadCostBook, type CostBook } from '../inventory/cost-book';
 import type { TenantDB } from '../database/types';
 
 type Db = QueryCreator<TenantDB>;
@@ -89,7 +91,7 @@ export class ReportsService {
     const previousFrom = addDays(previousTo, -(days - 1));
     const granularity = days >= MONTHLY_FROM_DAYS ? 'month' : 'day';
 
-    const [totals, previous, series, topProducts, byChannel, byDelivery, byCity, byPayment, customers] =
+    const [totals, previous, series, topProducts, byChannel, byDelivery, byCity, byPayment, customers, book] =
       await Promise.all([
         this.totals(db, from, to),
         this.totals(db, previousFrom, previousTo),
@@ -100,7 +102,12 @@ export class ReportsService {
         this.byCity(db, from, to),
         this.breakdown(db, from, to, sql<PaymentMethod | null>`orders.payment_method`),
         this.customers(db, from, to),
+        loadCostBook(db),
       ]);
+    const [profit, previousProfit] = await Promise.all([
+      this.profit(db, book, from, to),
+      this.profit(db, book, previousFrom, previousTo),
+    ]);
     return {
       from,
       to,
@@ -108,6 +115,8 @@ export class ReportsService {
       previousTo,
       totals,
       previous,
+      profit,
+      previousProfit,
       granularity,
       series,
       topProducts,
@@ -355,6 +364,34 @@ export class ReportsService {
       .where('orders.paidAt', 'is not', null)
       .where(paidDay, '>=', from)
       .where(paidDay, '<=', to);
+  }
+
+  /** Ganancia de lo vendido en el periodo: cada unidad con el costo de su lote. */
+  private async profit(db: Db, book: CostBook, from: string, to: string): Promise<SalesProfitDto> {
+    const orders = await this.saleOrders(db, from, to).select('orders.id').execute();
+    let cost = 0;
+    let revenue = 0;
+    let uncostedRevenue = 0;
+    let costedUnits = 0;
+    let uncostedUnits = 0;
+    for (const { id } of orders) {
+      const o = book.orders.get(id);
+      if (!o) continue;
+      cost += o.costCents;
+      revenue += o.costedRevenueCents;
+      uncostedRevenue += o.uncostedRevenueCents;
+      costedUnits += o.costedUnits;
+      uncostedUnits += o.uncostedUnits;
+    }
+    const bs = (cents: number) => Math.round(cents) / 100;
+    return {
+      revenue: bs(revenue),
+      cost: bs(cost),
+      profit: bs(revenue - cost),
+      costedUnits,
+      uncostedUnits,
+      uncostedRevenue: bs(uncostedRevenue),
+    };
   }
 
   private async totals(db: Db, from: string, to: string): Promise<SalesTotalsDto> {

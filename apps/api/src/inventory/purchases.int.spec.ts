@@ -1,4 +1,4 @@
-import { productInputSchema, purchaseCosts, purchaseInputSchema, purchaseListQuerySchema, savedEmblemInputSchema, orderListQuerySchema, type ProductDto } from '@o-stores/contracts';
+import { counterSaleSchema, productInputSchema, purchaseCosts, purchaseInputSchema, purchaseListQuerySchema, savedEmblemInputSchema, orderListQuerySchema, type ProductDto } from '@o-stores/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuthUser } from '../auth/auth.types';
 import type { ExchangeRateService } from '../catalog/exchange-rate.service';
@@ -9,6 +9,7 @@ import type { SupabaseAdmin } from '../database/database.module';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { EmblemLibraryService } from '../store-modules/apparel/emblem-library.service';
+import { ReportsService, todayInLaPaz } from '../reports/reports.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { PurchasesService } from './purchases.service';
 
@@ -35,6 +36,16 @@ describe('purchaseCosts', () => {
     expect(r.sharedPerUnit).toBe(25);
     expect(r.unitCosts).toEqual([85, 70]);
     expect(r.total).toBe(240);
+  });
+
+  it('con lo pagado exacto, el total es ese aunque cada unidad se redondee', () => {
+    // 1 docena a Bs 215 + 2 sueltas a Bs 20 = Bs 255 por 14 (18,2142… c/u).
+    const r = purchaseCosts([{ quantity: 14, baseCost: 18.21 }], [{ amount: 5, perUnit: true }], 255);
+    expect(r.unitCosts).toEqual([23.21]);
+    expect(r.total).toBe(325);
+    const input = { purchasedOn: '2026-12-22', items: [{ productId: '11111111-1111-4111-8111-111111111111', quantity: 14, baseCost: 18.21 }] };
+    expect(purchaseInputSchema.safeParse({ ...input, baseTotal: 255 }).success).toBe(true);
+    expect(purchaseInputSchema.safeParse({ ...input, baseTotal: 270 }).error?.issues[0].path).toEqual(['baseTotal']);
   });
 
   it('no redondea el total aunque el reparto tenga decimales', () => {
@@ -124,6 +135,39 @@ describe('compras, encomiendas y emblemas (Postgres en memoria)', () => {
     const tenant = await (store.tenants as unknown as TenantDbService).forStore(storeId);
     await tenant.db.updateTable('productVariants').set({ stock: 1 }).where('id', '=', sudadera.variants[0].id).execute();
     await expect(purchases.cancel(storeId, first?.id ?? '', user)).rejects.toThrow('Ya no quedan las 2 unidades de Sudadera Cadenas (S): hay 1');
+  });
+
+  it('cada venta sale del lote más antiguo: el lote y Reportes muestran la ganancia', async () => {
+    const polera = await products.create(storeId, productInputSchema.parse({ name: 'Polera Lain', price: 100, status: 'active', stock: 1 }));
+    const p = await purchases.create(
+      storeId,
+      purchaseInputSchema.parse({
+        purchasedOn: '2026-12-22',
+        items: [{ productId: polera.id, quantity: 4, baseCost: 30 }],
+        costs: [{ concept: 'Estampado DTF', amount: 5, perUnit: true }],
+      }),
+      user,
+    );
+    expect(p.results).toMatchObject({ sold: 0, remaining: 4, remainingCost: 140, profit: 0 });
+
+    // Vende 2 con Bs 20 de descuento (Bs 90 c/u): la primera es la que ya había, sin costo.
+    await orders.createCounterSale(
+      storeId,
+      counterSaleSchema.parse({ items: [{ productId: polera.id, quantity: 2 }], paymentMethod: 'cash', discount: 20 }),
+      user,
+    );
+    const after = await purchases.get(storeId, p.id);
+    expect(after.results).toMatchObject({ sold: 1, remaining: 3, revenue: 90, soldCost: 35, profit: 55, remainingCost: 105 });
+    expect(after.items[0].results).toMatchObject({ sold: 1, remaining: 3 });
+    const listed = (await purchases.list(storeId, purchaseListQuerySchema.parse({ q: 'lain' }))).items[0];
+    expect(listed.results?.profit).toBe(55);
+    const overview = await purchases.overview(storeId);
+    expect(overview.sold).toBeGreaterThanOrEqual(1);
+    expect(overview.invested).toBeGreaterThanOrEqual(140);
+
+    const today = todayInLaPaz();
+    const report = await new ReportsService(store.tenants as unknown as TenantDbService).sales(storeId, today, today);
+    expect(report.profit).toEqual({ revenue: 90, cost: 35, profit: 55, costedUnits: 1, uncostedUnits: 1, uncostedRevenue: 90 });
   });
 
   it('una encomienda enviada sale de «por entregar» y cuenta como despachada', async () => {
