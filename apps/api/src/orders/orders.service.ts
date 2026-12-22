@@ -10,8 +10,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   COUNTER_CUSTOMER_NAME,
   type CounterSaleInput,
+  MAX_UNITS_PER_PRODUCT,
   ORDER_VIEWS,
+  STORE_CHANNELS,
   canTransition,
+  isStoreChannel,
+  lineOverLimit,
   ORDER_STATUS_LABELS,
   deliveryCost,
   fieldError,
@@ -43,7 +47,7 @@ import { AssistantNotifier } from '../assistant/assistant-notifier.service';
 import type { AuthUser } from '../auth/auth.types';
 import { recordStock, type StockChange } from '../inventory/stock-ledger';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
-import { TenantDbService } from '../catalog/tenant-db.service';
+import { TenantDbService, type Tenant } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
@@ -424,12 +428,38 @@ export class OrdersService {
    * Compra desde la tienda pública, con o sin cuenta. Los precios, el envío y el
    * stock los decide la API, nunca el navegador. Devuelve el enlace privado del
    * pedido: es la única vez que existe en claro.
+   *
+   * Con `attemptKey`, repetir el envío (la red se cortó antes de recibir la respuesta)
+   * devuelve el pedido que ya se creó, sin descontar stock otra vez.
    */
   async checkout(storeId: string, input: CheckoutInput): Promise<CheckoutResultDto> {
     const tenant = await this.tenants.forStore(storeId, { public: true });
-    const token = randomBytes(24).toString('base64url');
+    const token = input.attemptKey ?? randomBytes(24).toString('base64url');
+    if (input.attemptKey) {
+      const placed = await this.placedOrder(tenant.db, token);
+      if (placed) return placed;
+    }
+    try {
+      const orderId = await this.placeOnlineOrder(tenant, input, token);
+      return { order: await this.publicLoad(tenant.db, { id: orderId }), accessToken: token };
+    } catch (error) {
+      // Dos envíos del mismo intento a la vez: el segundo choca con lo que guardó el
+      // primero (el enlace único o el stock ya apartado) y recibe ese mismo pedido.
+      const placed = input.attemptKey ? await this.placedOrder(tenant.db, token) : null;
+      if (placed) return placed;
+      throw error;
+    }
+  }
+
+  /** El pedido que ya creó un intento de compra anterior; null si no llegó a crearse. */
+  private async placedOrder(db: Db, token: string): Promise<CheckoutResultDto | null> {
+    const row = await db.selectFrom('orders').select('id').where('accessTokenHash', '=', tokenHash(token)).executeTakeFirst();
+    return row ? { order: await this.publicLoad(db, { id: row.id }), accessToken: token } : null;
+  }
+
+  private async placeOnlineOrder(tenant: Tenant, input: CheckoutInput, token: string): Promise<string> {
     const channel = input.origin === 'whatsapp' ? 'whatsapp' : 'online';
-    const orderId = await tenant.conn.transaction().execute(async (trx) => {
+    return tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'online', tenant.storeId);
       const taken = await this.takeStock(db, items);
@@ -474,7 +504,6 @@ export class OrdersService {
       );
       return order.id;
     });
-    return { order: await this.publicLoad(tenant.db, { id: orderId }), accessToken: token };
   }
 
   /** El pedido tal como lo ve el cliente, con su enlace privado. */
@@ -522,7 +551,7 @@ export class OrdersService {
     const hours = settings.unpaidOrderHours;
     return orders.map((o) => {
       const lines = items.filter((i) => i.orderId === o.id);
-      const waiting = o.status === 'pending_payment' && o.channel === 'online' && hours && !o.paymentProofAt;
+      const waiting = o.status === 'pending_payment' && isStoreChannel(o.channel) && hours && !o.paymentProofAt;
       return {
         token: byHash.get(o.accessTokenHash ?? '') ?? '',
         number: o.number,
@@ -682,8 +711,8 @@ export class OrdersService {
   }
 
   /**
-   * Cancela los pedidos de la tienda online que no se pagaron a tiempo y devuelve
-   * su stock. Los registrados desde el admin no vencen. Devuelve cuántos canceló.
+   * Cancela los pedidos de la tienda online (también los que llegan con un enlace de
+   * Ota) que no se pagaron a tiempo y devuelve su stock. Los registrados desde el admin no vencen. Devuelve cuántos canceló.
    */
   async expireUnpaid(storeId: string, now = new Date()): Promise<number> {
     const tenant = await this.tenants.forStore(storeId);
@@ -697,7 +726,7 @@ export class OrdersService {
       .selectFrom('orders')
       .select('id')
       .where('status', '=', 'pending_payment')
-      .where('channel', '=', 'online')
+      .where('channel', 'in', [...STORE_CHANNELS])
       .where('createdAt', '<', limit)
       // Un pedido con comprobante espera a que la tienda lo revise.
       .where('paymentProofAt', 'is', null)
@@ -840,6 +869,12 @@ export class OrdersService {
 
     const fail = (index: number, message: string) =>
       new BadRequestException(fieldError(`items.${index}`, message));
+    // Desde el admin no hay tope: los pedidos grandes se registran ahí.
+    const over = mode === 'online' ? lineOverLimit(inputs) : -1;
+    if (over >= 0) {
+      const name = products.get(inputs[over].productId)?.name ?? 'este producto';
+      throw fail(over, `Máximo ${MAX_UNITS_PER_PRODUCT} unidades de ${name} por pedido. Si necesitas más, escríbenos por WhatsApp`);
+    }
     const needsRate = [...products.values()].some((p) => p.priceCurrency === 'USD');
     const rate = needsRate ? (await this.rates.usdBob()).rate : null;
 
@@ -1252,7 +1287,7 @@ export class OrdersService {
     const waiting = o.status === 'pending_payment';
     // Con comprobante enviado ya no vence: la tienda tiene que revisarlo.
     const expires =
-      waiting && o.channel === 'online' && hours && !o.paymentProofAt
+      waiting && isStoreChannel(o.channel) && hours && !o.paymentProofAt
         ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString()
         : null;
     const qrUrl = this.config.publicAssetUrl(settings.paymentQrPath);

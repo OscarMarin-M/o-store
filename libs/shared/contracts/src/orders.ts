@@ -37,6 +37,13 @@ export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
   counter: 'Mostrador',
 };
 
+/**
+ * Canales en los que compra el propio cliente en la tienda (Ota solo le arma el carrito).
+ * Sus pedidos vencen si no se pagan; los que registra el equipo, no.
+ */
+export const STORE_CHANNELS = ['online', 'whatsapp'] as const satisfies readonly OrderChannel[];
+export const isStoreChannel = (channel: OrderChannel): boolean => (STORE_CHANNELS as readonly OrderChannel[]).includes(channel);
+
 /** Por dónde se hizo una acción (evento de pedido o movimiento de stock). */
 export const ACTION_ORIGINS = ['online', 'whatsapp', 'admin', 'counter', 'system'] as const;
 export type ActionOrigin = (typeof ACTION_ORIGINS)[number];
@@ -474,6 +481,12 @@ export const checkoutInputSchema = z.strictObject({
   customerNote: optionalText(1000),
   /** El carrito llegó por un enlace de Ota: la venta cuenta como WhatsApp. */
   origin: z.enum(['whatsapp']).optional(),
+  /**
+   * Clave de este intento de compra: 24 bytes al azar en base64url, creados por la tienda
+   * (`checkout-attempt.ts`). Pasa a ser el enlace privado del pedido, así repetir el envío
+   * tras un corte de red devuelve el mismo pedido en vez de crear otro.
+   */
+  attemptKey: z.string().regex(/^[A-Za-z0-9_-]{32}$/).optional(),
   items: z
     .array(orderItemInputSchema)
     .min(1, 'Tu carrito está vacío')

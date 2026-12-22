@@ -243,11 +243,12 @@ textarea {
     color: var(--sp-heather);
     font-size: var(--sp-text-sm);
   }
+}
 
-  .sp-error {
-    color: var(--sp-danger);
-    font-size: var(--sp-text-sm);
-  }
+// También fuera de un campo: el error de una línea del pedido o del envío entero.
+.sp-error {
+  color: var(--sp-danger);
+  font-size: var(--sp-text-sm);
 }
 
 .sp-input {

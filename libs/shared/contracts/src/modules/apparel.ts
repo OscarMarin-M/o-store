@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CUSTOMER_DESIGNS_ENABLED } from '../designs';
 import type { ModuleDefinition } from './fields';
 
 /** Ropa personalizada: poleras, sudaderas y otras prendas (tienda de poleras y cualquier otra de ropa). */
@@ -89,8 +90,7 @@ export const APPAREL_MODULE = {
     {
       key: 'customizable',
       label: 'Personalizable',
-      // Pausado (Oscar, 2026-12-10): el diseño del cliente vuelve más adelante.
-      hidden: true,
+      hidden: !CUSTOMER_DESIGNS_ENABLED,
       type: 'boolean',
       default: false,
       filter: 'personalizable',
@@ -100,7 +100,7 @@ export const APPAREL_MODULE = {
       key: 'printAreas',
       label: 'Zonas para el diseño del cliente',
       type: 'multiselect',
-      hidden: true,
+      hidden: !CUSTOMER_DESIGNS_ENABLED,
       when: { field: 'customizable', in: [true] },
       options: [
         { value: 'front', label: 'Frente' },

@@ -161,6 +161,12 @@
     animation-delay: 180ms;
   }
 
+  // Los avisos responden a un toque: salen al momento.
+  > .limit,
+  > .warn {
+    animation: none;
+  }
+
   @media (max-width: 860px) {
     padding-top: 0;
   }

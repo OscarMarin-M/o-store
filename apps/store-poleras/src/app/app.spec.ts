@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Cart, MAX_LINE_QUANTITY, StoreContext, formatBs, readableOn } from '@o-stores/storefront-core';
+import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
+import { Cart, CheckoutAttempt, StoreContext, formatBs, readableOn } from '@o-stores/storefront-core';
 
 // Node 26 trae un localStorage propio que, sin archivo, no existe: uno en memoria.
 const memory = new Map<string, string>();
@@ -45,14 +46,41 @@ describe('carrito', () => {
     expect(cart.count()).toBe(4);
   });
 
-  it('suma en centavos y no pasa del máximo por línea', () => {
+  it('suma en centavos y no pasa del máximo por producto', () => {
     cart.add(line('a', null, 0.1));
     cart.add(line('b', null, 0.2));
     expect(cart.subtotal()).toBe(0.3);
     cart.setQuantity(cart.lines()[0].key, 999);
-    expect(cart.lines()[0].quantity).toBe(MAX_LINE_QUANTITY);
+    expect(cart.lines()[0].quantity).toBe(MAX_UNITS_PER_PRODUCT);
     cart.setQuantity(cart.lines()[0].key, 0);
     expect(cart.lines()).toHaveLength(1);
+  });
+
+  it('el máximo suma las tallas de un mismo producto', () => {
+    cart.add(line('a', 'M', 100), 7);
+    expect(cart.room('a')).toBe(3);
+    cart.add(line('a', 'L', 100), 5);
+    expect(cart.lines().map((l) => [l.variantId, l.quantity])).toEqual([['M', 7], ['L', 3]]);
+    // Lleno: ni otra talla ni una más de las que ya están.
+    cart.add(line('a', 'S', 100));
+    cart.setQuantity(cart.lines()[0].key, 8);
+    expect(cart.count()).toBe(10);
+    // Otro producto tiene su propio máximo, y bajar una deja hueco.
+    cart.add(line('b', null, 100), 2);
+    cart.setQuantity(cart.lines()[0].key, 6);
+    expect(cart.room('a')).toBe(1);
+  });
+
+  it('un carrito guardado con más del máximo se puede bajar de a uno', () => {
+    localStorage.setItem('o-stores:cart:tienda-2', JSON.stringify([{ ...line('a', null, 100), key: 'a/', quantity: 15 }]));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: StoreContext, useValue: { id: signal('tienda-2') } }] });
+    const old = TestBed.inject(Cart);
+    TestBed.tick();
+    old.setQuantity('a/', 14);
+    expect(old.lines()[0].quantity).toBe(14);
+    old.setQuantity('a/', 15);
+    expect(old.lines()[0].quantity).toBe(14);
   });
 
   it('se guarda por tienda en el navegador', () => {
@@ -84,5 +112,33 @@ describe('formatos de la tienda', () => {
   it('texto legible sobre el color de la tienda', () => {
     expect(readableOn('#3d7f9e')).toBe('#ffffff');
     expect(readableOn('#f2c94c')).toBe('#111111');
+  });
+});
+
+describe('intento de compra', () => {
+  const input = { customerName: 'Lucía', items: [{ productId: 'a', quantity: 1 }] };
+  let attempt: CheckoutAttempt;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    attempt = new CheckoutAttempt();
+  });
+
+  it('un reintento de lo mismo lleva la misma clave, también tras recargar la página', () => {
+    const key = attempt.keyFor('t1', input);
+    expect(key).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(attempt.keyFor('t1', { ...input })).toBe(key);
+    expect(new CheckoutAttempt().keyFor('t1', input)).toBe(key);
+  });
+
+  it('cambia si se compra otra cosa, en otra tienda, después de comprar o pasada una hora', () => {
+    const key = attempt.keyFor('t1', input);
+    expect(attempt.keyFor('t1', { ...input, items: [{ productId: 'a', quantity: 2 }] })).not.toBe(key);
+    const other = attempt.keyFor('t2', input);
+    expect(other).not.toBe(key);
+    attempt.done();
+    const next = attempt.keyFor('t2', input);
+    expect(next).not.toBe(other);
+    expect(attempt.keyFor('t2', input, Date.now() + 61 * 60_000)).not.toBe(next);
   });
 });

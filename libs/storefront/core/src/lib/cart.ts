@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { DesignFile, OrderItemInput, PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
 import { CART_LINK_PARAM, decodeCartLink } from '@o-stores/contracts/cart-link';
+import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
 import { CatalogApi } from './catalog-api';
 import { StoreContext } from './store-context';
 
@@ -21,8 +22,6 @@ export interface CartLine {
   /** Diseños subidos para esta línea (productos personalizables). */
   designs?: DesignFile[];
 }
-
-export const MAX_LINE_QUANTITY = 20;
 
 const lineKey = (productId: string, variantId: string | null) => `${productId}/${variantId ?? ''}`;
 
@@ -75,7 +74,19 @@ export class Cart {
     });
   }
 
+  /**
+   * Cuántas unidades más caben de un producto, sumando sus tallas y colores. La API
+   * aplica el mismo tope al comprar.
+   */
+  room(productId: string): number {
+    const units = this.lines().reduce((n, l) => (l.productId === productId ? n + l.quantity : n), 0);
+    return Math.max(0, MAX_UNITS_PER_PRODUCT - units);
+  }
+
+  /** Añade hasta donde permite el tope por producto. */
   add(line: Omit<CartLine, 'key' | 'quantity'>, quantity = 1): void {
+    const units = Math.min(quantity, this.room(line.productId));
+    if (units <= 0) return;
     // Con diseño propio, cada pedido es distinto aunque sea la misma prenda: línea aparte.
     const key = line.designs?.length
       ? `${lineKey(line.productId, line.variantId)}/${Date.now().toString(36)}-${++this.unique}`
@@ -84,10 +95,10 @@ export class Cart {
       const existing = lines.find((l) => l.key === key);
       if (existing) {
         return lines.map((l) =>
-          l.key === key ? { ...l, ...line, quantity: Math.min(MAX_LINE_QUANTITY, l.quantity + quantity) } : l,
+          l.key === key ? { ...l, ...line, quantity: l.quantity + units } : l,
         );
       }
-      return [...lines, { ...line, key, quantity: Math.min(MAX_LINE_QUANTITY, quantity) }];
+      return [...lines, { ...line, key, quantity: units }];
     });
     this.lastAdded.set({ key, at: Date.now() });
   }
@@ -95,7 +106,7 @@ export class Cart {
   setQuantity(key: string, quantity: number): void {
     if (quantity <= 0) return this.remove(key);
     this.lines.update((lines) =>
-      lines.map((l) => (l.key === key ? { ...l, quantity: Math.min(MAX_LINE_QUANTITY, quantity) } : l)),
+      lines.map((l) => (l.key === key ? { ...l, quantity: Math.min(quantity, l.quantity + this.room(l.productId)) } : l)),
     );
   }
 

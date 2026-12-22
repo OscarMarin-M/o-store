@@ -43,6 +43,10 @@ export class OrdersExpiryJob implements OnApplicationBootstrap, OnApplicationShu
           this.logger.warn(`No se pudieron vencer los pedidos de ${store.id}: ${String(error)}`);
         }
       }
+    } catch (error) {
+      // Sin conexión con la base no hay lista de tiendas: se intenta en la próxima vuelta.
+      // Nadie espera a run(), así que un error sin capturar aquí cerraría la API.
+      this.logger.warn(`No se pudieron revisar los pedidos sin pagar: ${String(error)}`);
     } finally {
       this.running = false;
     }

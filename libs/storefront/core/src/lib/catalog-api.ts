@@ -13,6 +13,7 @@ import type {
   StorefrontSort,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
+import { CheckoutAttempt } from './checkout-attempt';
 import { StoreContext } from './store-context';
 
 export interface CatalogQuery {
@@ -32,6 +33,7 @@ export interface CatalogQuery {
 export class CatalogApi {
   private readonly http = inject(HttpClient);
   private readonly context = inject(StoreContext);
+  private readonly attempt = inject(CheckoutAttempt);
 
   products(query: CatalogQuery = {}): Promise<CursorPage<ProductCardDto>> {
     let params = new HttpParams();
@@ -54,8 +56,12 @@ export class CatalogApi {
     return firstValueFrom(this.http.get<DeliveryMethodDto[]>(this.url('delivery-methods')));
   }
 
-  checkout(input: CheckoutInput): Promise<CheckoutResultDto> {
-    return firstValueFrom(this.http.post<CheckoutResultDto>(this.url('checkout'), input));
+  /** Compra. Repetirla con los mismos datos tras un fallo de red no crea otro pedido. */
+  async checkout(input: CheckoutInput): Promise<CheckoutResultDto> {
+    const attemptKey = this.attempt.keyFor(this.context.id(), input);
+    const result = await firstValueFrom(this.http.post<CheckoutResultDto>(this.url('checkout'), { ...input, attemptKey }));
+    this.attempt.done();
+    return result;
   }
 
   order(token: string): Promise<PublicOrderDto> {

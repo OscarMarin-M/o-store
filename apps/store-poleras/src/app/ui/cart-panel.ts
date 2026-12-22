@@ -9,7 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Cart, MAX_LINE_QUANTITY, formatBs } from '@o-stores/storefront-core';
+import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
+import { Cart, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from './icon';
 
 /** Carrito como panel lateral: se abre al añadir algo, sin salir de la página. */
@@ -55,12 +56,15 @@ import { SpIcon } from './icon';
                         <sp-icon [name]="line.quantity === 1 ? 'trash' : 'minus'" />
                       </button>
                       <span aria-live="polite">{{ line.quantity }}</span>
-                      <button type="button" [disabled]="line.quantity >= max" (click)="cart.setQuantity(line.key, line.quantity + 1)" aria-label="Una más">
+                      <button type="button" [disabled]="!cart.room(line.productId)" (click)="cart.setQuantity(line.key, line.quantity + 1)" aria-label="Una más">
                         <sp-icon name="plus" />
                       </button>
                     </div>
                     <span class="sp-price">{{ money(line.priceBob * line.quantity) }}</span>
                   </div>
+                  @if (!cart.room(line.productId)) {
+                    <span class="sp-muted note">Es el máximo por pedido: {{ max }}, sumando tallas y colores.</span>
+                  }
                 </div>
               </li>
             }
@@ -241,7 +245,7 @@ export class SpCartPanel {
   private readonly router = inject(Router);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  protected readonly max = MAX_LINE_QUANTITY;
+  protected readonly max = MAX_UNITS_PER_PRODUCT;
   protected readonly money = formatBs;
   protected readonly designNames = (list: { name: string }[]) => list.map((d) => d.name).join(', ');
 

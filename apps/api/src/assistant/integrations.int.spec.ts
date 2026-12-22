@@ -85,6 +85,15 @@ describe('integración con Ota (Postgres en memoria)', () => {
     const [draft] = await store.tenant.db.selectFrom('products').select(['slug']).where('name', '=', 'Borrador').execute();
     expect(await integrations.cartLink(storeId, { items: [{ ref: String(draft?.slug), options: [], quantity: 1 }] })).toMatchObject({ ok: false });
   });
+
+  it('no arma un carrito que la tienda no aceptaría: hasta 10 por producto, sumando tallas', async () => {
+    const [product] = await store.tenant.db.selectFrom('products').select(['slug']).where('name', '=', 'Polera Zorro').execute();
+    const item = (quantity: number) => ({ ref: String(product?.slug), options: ['Negro', 'M'], quantity });
+    expect(await integrations.cartLink(storeId, { items: [item(10)] })).toMatchObject({ ok: true });
+    const over = await integrations.cartLink(storeId, { items: [item(6), item(5)] });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error).toContain('hasta 10 unidades de «Polera Zorro»');
+  });
 });
 
 describe('pases con el asistente', () => {
