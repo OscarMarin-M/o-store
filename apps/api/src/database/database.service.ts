@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { rootCertificates } from 'node:tls';
 import { Pool, type PoolConfig } from 'pg';
@@ -28,13 +28,27 @@ export function poolConfig(connectionString: string): PoolConfig {
   };
 }
 
-function createPool(connectionString: string): Pool {
-  return new Pool(poolConfig(connectionString));
+const logger = new Logger('Postgres');
+
+/**
+ * Pool que sobrevive a los cortes de red. pg avisa de una conexión caída con el evento
+ * `error`, y en Node un `error` que nadie escucha cierra el proceso. Lo lanzan los dos: el
+ * pool, si la conexión estaba libre, y la propia conexión, si estaba en uso. La consulta en
+ * curso falla igual (llega como error a quien la pidió) y la siguiente abre otra conexión.
+ */
+export function createPool(config: PoolConfig): Pool {
+  const pool = new Pool(config);
+  pool.on('connect', (client) =>
+    client.on('error', (error) => logger.warn(`Se cortó una conexión con la base: ${error.message}`)),
+  );
+  // Ya lo registró la conexión; aquí basta con escucharlo.
+  pool.on('error', () => undefined);
+  return pool;
 }
 
 function createKysely<T>(connectionString: string): Kysely<T> {
   return new Kysely<T>({
-    dialect: new PostgresDialect({ pool: createPool(connectionString) }),
+    dialect: new PostgresDialect({ pool: createPool(poolConfig(connectionString)) }),
     // maintainNestedObjectKeys: no tocar las claves de los JSONB (theme, attributes).
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
   });
