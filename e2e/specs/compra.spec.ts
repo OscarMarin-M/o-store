@@ -114,7 +114,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     await page.waitForLoadState('networkidle');
     // Sin n.º de transacción no se puede subir: es lo que la tienda busca en su banco.
     await expect(input).toBeDisabled();
-    await page.getByLabel('N.º de transacción').fill(PAYMENT_REFERENCE);
+    await page.getByLabel('N.º de transacción', { exact: true }).fill(PAYMENT_REFERENCE);
     await expect(input).toBeEnabled();
     // Bytes propios en cada pasada: el mismo archivo no sirve como comprobante de dos pedidos.
     await input.setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: Buffer.concat([PNG_1PX, Buffer.from(PAYMENT_REFERENCE)]) });
@@ -140,7 +140,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
 
     await advance(page, 'Marcar como pagado', async (panel) => {
       await panel.getByRole('button', { name: 'QR', exact: true }).click();
-      await expect(panel.getByLabel('N.º de transacción')).toHaveValue(PAYMENT_REFERENCE);
+      await expect(panel.getByRole('textbox', { name: /^N\.º de transacción/ })).toHaveValue(PAYMENT_REFERENCE);
       await panel.getByRole('checkbox', { name: /Vi el pago en mi cuenta del banco/ }).check();
     });
     await expect.poll(() => statusOf(store, order.id)).toBe('paid');
