@@ -602,7 +602,13 @@ export class EmblemsPage {
         optionNames: ['Color', 'Talla'],
         variants: colors.flatMap((c) => sizes.map((s) => ({ optionValues: [c.name, s], price: null, stock: 0 }))),
         modules: {
-          apparel: { garment: o.kind, fit: o.oversize ? 'oversize' : 'unisex', sizeGuideId: this.productGuideId() },
+          apparel: {
+            garment: o.kind,
+            fit: o.oversize ? 'oversize' : 'unisex',
+            // El bolsillo cuenta para el precio de la prenda lisa (Compras por lote).
+            pocket: o.kind !== 'tshirt' && o.pocket,
+            sizeGuideId: this.productGuideId(),
+          },
         },
       });
       // Un emblema subido que aún no estaba guardado queda también en «Tus emblemas».

@@ -37,11 +37,13 @@ describe('definiciones de módulos', () => {
     expect(table, `falta create table ${def.table}`).not.toBeNull();
     const body = table?.[1] ?? '';
     expect(body).toMatch(/^\s*product_id uuid primary key references products \(id\) on delete cascade/m);
+    // Columnas añadidas por migraciones posteriores: alter table <tabla> add column <columna>.
+    const added = [...sql.matchAll(new RegExp(`alter table ${def.table}\\s+add column (\\w+) `, 'g'))].map((m) => m[1]);
     for (const field of def.fields) {
       expect(field.key).toMatch(/^[a-z][a-zA-Z0-9]*$/);
-      expect(body, `falta la columna ${fieldColumn(field.key)}`).toMatch(
-        new RegExp(`^\\s*${fieldColumn(field.key)} `, 'm'),
-      );
+      const column = fieldColumn(field.key);
+      if (added.includes(column)) continue;
+      expect(body, `falta la columna ${column}`).toMatch(new RegExp(`^\\s*${column} `, 'm'));
     }
   });
 
@@ -76,6 +78,7 @@ describe('moduleDataSchema', () => {
     expect(apparel.parse({})).toEqual({
       garment: null,
       fit: null,
+      pocket: false,
       material: null,
       weightGsm: null,
       printMethods: [],

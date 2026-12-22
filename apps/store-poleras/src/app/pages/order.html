@@ -34,8 +34,14 @@
                 <p class="amount sp-price">{{ money(o.total) }}</p>
                 <ol class="how">
                   <li>Escanea el QR desde la app de tu banco. Si estás en el celular, guárdalo y elígelo desde tu galería.</li>
-                  <li>Paga el total exacto.</li>
-                  <li>Sube aquí la captura o el PDF del comprobante.</li>
+                  <li>
+                    Paga el total exacto y escribe en la glosa o descripción:
+                    <span class="concept">
+                      <strong>{{ concept(o.number) }}</strong>
+                      <button type="button" class="sp-link-button" (click)="copyConcept(concept(o.number))">{{ conceptCopied() ? 'Copiado' : 'Copiar' }}</button>
+                    </span>
+                  </li>
+                  <li>Escribe abajo el n.º de transacción de tu comprobante y sube la captura o el PDF.</li>
                 </ol>
                 @if (pay.instructions) {
                   <p class="pre sp-muted">{{ pay.instructions }}</p>
@@ -47,7 +53,8 @@
                     </a>
                     <p>
                       <strong>Comprobante enviado</strong>
-                      <span class="sp-muted">La tienda lo revisará y confirmará tu pago.</span>
+                      @if (o.paymentReference) { <span>N.º de transacción {{ o.paymentReference }}</span> }
+                      <span class="sp-muted">La tienda buscará este pago en su banco y lo confirmará.</span>
                       <span class="sp-muted small">Enviado el {{ when(proof.at) }}</span>
                     </p>
                   </div>
@@ -55,8 +62,23 @@
                     <a class="sp-link-button" [href]="wa" target="_blank" rel="noopener">Avisar por WhatsApp que ya pagaste</a>
                   }
                 }
-                <label class="sp-button upload" [class.sp-button-buy]="!o.proof" [attr.aria-busy]="progress() !== null">
-                  <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="sendProof($any($event.target))" [disabled]="progress() !== null" />
+                <div class="sp-field reference">
+                  <label for="reference">N.º de transacción</label>
+                  <input
+                    id="reference"
+                    class="sp-input"
+                    autocomplete="off"
+                    maxlength="60"
+                    [value]="reference()"
+                    [attr.aria-invalid]="!!referenceError()"
+                    aria-describedby="reference-hint"
+                    (input)="reference.set($any($event.target).value); referenceError.set(null)"
+                  />
+                  <span class="sp-hint" id="reference-hint">Sale en tu comprobante como «N.º de transacción», «Referencia» o «Código». Ej.: 004512873</span>
+                  @if (referenceError(); as e) { <span class="sp-error" role="alert">{{ e }}</span> }
+                </div>
+                <label class="sp-button upload" [class.sp-button-buy]="!o.proof" [class.is-disabled]="!referenceReady()" [attr.aria-busy]="progress() !== null">
+                  <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="sendProof($any($event.target))" [disabled]="progress() !== null || !referenceReady()" />
                   {{ progress() !== null ? 'Subiendo… ' + progress() + ' %' : o.proof ? 'Cambiar comprobante' : 'Subir comprobante' }}
                 </label>
                 @if (proofError(); as e) {
@@ -118,6 +140,22 @@
           </dl>
         </section>
 
+        @if (o.paidAt && o.status !== 'pending_payment' && o.status !== 'cancelled') {
+          <section class="box">
+            <h2>Pago</h2>
+            <dl class="facts">
+              <dt>Estado</dt>
+              <dd>Pago verificado por la tienda</dd>
+              <dt>Fecha</dt>
+              <dd>{{ when(o.paidAt) }}</dd>
+              @if (o.paymentReference) {
+                <dt>N.º de transacción</dt>
+                <dd>{{ o.paymentReference }}</dd>
+              }
+            </dl>
+          </section>
+        }
+
         <section class="box delivery">
           <h2>Entrega</h2>
           <dl class="facts">
@@ -138,6 +176,18 @@
             @if (o.shipmentReference) {
               <dt>N.º de guía</dt>
               <dd class="guide"><strong>{{ o.shipmentReference }}</strong> <span class="sp-muted">Muéstralo al recoger tu encomienda.</span></dd>
+            }
+            @if (o.shipmentPhotoUrl) {
+              <dt>Foto de la guía</dt>
+              <dd>
+                <a class="guide-photo" [href]="o.shipmentPhotoUrl" target="_blank" rel="noopener" aria-label="Ver la foto de la guía en grande">
+                  <img [src]="o.shipmentPhotoUrl" alt="Guía de la encomienda" />
+                </a>
+              </dd>
+            }
+            @if (o.shipmentNote) {
+              <dt>Mensaje de la tienda</dt>
+              <dd class="pre">{{ o.shipmentNote }}</dd>
             }
             @if (o.deliveryAddress) {
               <dt>{{ o.deliveryCarrier ? 'Datos de envío' : 'Dirección' }}</dt>

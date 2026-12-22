@@ -22,6 +22,8 @@ import {
   PAYMENT_METHOD_LABELS,
   canTransition,
   formatOrderNumber,
+  normalizePaymentReference,
+  paymentConcept,
   whatsappLink,
   type OrderDto,
   type OrderEventDto,
@@ -33,6 +35,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { formatDateTime } from '../../core/dates';
 import { formatMoney } from '../../core/money';
+import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { OrdersApi, STATUS_TONES } from './orders-api';
@@ -68,7 +71,20 @@ const ACTION_ICONS: Record<OrderStatus, string> = {
 };
 
 /** Cambios que piden un dato o una confirmación antes de hacerse. */
-type PanelAction = 'paid' | 'shipped' | 'delivered' | 'cancelled';
+type PanelAction = 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'shipment';
+
+/** Foto de la guía elegida en el panel; se sube al momento y se aplica al confirmar. */
+interface ShipmentPhoto {
+  state: 'uploading' | 'done' | 'error';
+  progress: number;
+  previewUrl: string;
+  path: string | null;
+}
+
+const PHOTO_TYPES: Record<string, 'png' | 'jpg' | 'webp'> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+/** Pagos que se comprueban en la cuenta del banco antes de confirmarlos. */
+const BANK_METHODS: readonly PaymentMethod[] = ['qr', 'transfer'];
 
 @Component({
   selector: 'os-order-detail-page',
@@ -120,6 +136,20 @@ export class OrderDetailPage {
   protected readonly panelNote = signal('');
   protected readonly panelError = signal('');
   protected readonly shipmentReference = signal('');
+  protected readonly shipmentNote = signal('');
+  protected readonly shipmentPhoto = signal<ShipmentPhoto | null>(null);
+  protected readonly shipmentPhotoError = signal<string | null>(null);
+  /** Al editar la guía: conservar la foto que ya tiene el pedido. */
+  protected readonly keepPhoto = signal(true);
+  private photoUpload: UploadHandle | null = null;
+  /** Al confirmar el pago: n.º de transacción visto en el banco y la casilla de que se vio. */
+  protected readonly paymentReference = signal('');
+  protected readonly sawPayment = signal(false);
+  protected readonly concept = paymentConcept;
+  protected readonly needsBankCheck = computed(() => {
+    const m = this.paymentMethod();
+    return m !== null && BANK_METHODS.includes(m);
+  });
   /** Tras un cambio de estado: avisar al cliente por WhatsApp con el mensaje de ese paso. */
   protected readonly notify = signal<{ status: OrderStatus; version: number; link: string; ota: OtaNotice; error?: string } | null>(null);
   protected readonly notifyLabels = NOTIFY_LABELS;
@@ -241,12 +271,9 @@ export class OrderDetailPage {
     this.message.set(null);
     this.notify.set(null);
     if (to === 'paid' || to === 'shipped' || to === 'delivered' || to === 'cancelled') {
-      this.panel.set(to);
-      this.shipmentReference.set(this.order()?.shipmentReference ?? '');
+      this.openPanel(to);
       // Si el cliente subió comprobante, casi seguro pagó con QR.
       this.paymentMethod.set(to === 'paid' && this.order()?.paymentProof ? 'qr' : null);
-      this.panelNote.set('');
-      this.panelError.set('');
       return;
     }
     if (
@@ -262,6 +289,39 @@ export class OrderDetailPage {
     await this.change(to, {});
   }
 
+  /** Corregir la guía de un pedido ya enviado (número, foto, mensaje). */
+  protected editShipment(): void {
+    this.message.set(null);
+    this.notify.set(null);
+    this.openPanel('shipment');
+  }
+
+  private openPanel(action: PanelAction): void {
+    const o = this.order();
+    this.panel.set(action);
+    this.shipmentReference.set(o?.shipmentReference ?? '');
+    this.shipmentNote.set(o?.shipmentNote ?? '');
+    this.paymentReference.set(o?.paymentReference ?? '');
+    this.sawPayment.set(false);
+    this.keepPhoto.set(true);
+    this.discardPhoto();
+    this.panelNote.set('');
+    this.panelError.set('');
+  }
+
+  protected closePanel(): void {
+    this.discardPhoto();
+    this.panel.set(null);
+  }
+
+  protected panelLabel(action: PanelAction): string {
+    return action === 'shipment' ? 'Editar guía de envío' : ACTION_LABELS[action];
+  }
+
+  protected panelIcon(action: PanelAction): string {
+    return action === 'shipment' ? 'check' : ACTION_ICONS[action];
+  }
+
   protected async confirmPanel(): Promise<void> {
     const to = this.panel();
     if (!to) return;
@@ -269,17 +329,134 @@ export class OrderDetailPage {
       this.panelError.set('Elige cómo pagó');
       return;
     }
+    const reference = normalizePaymentReference(this.paymentReference());
+    if (to === 'paid' && this.needsBankCheck()) {
+      if (reference && reference.length < 4) {
+        this.panelError.set('El n.º de transacción es muy corto. Cópialo tal como sale en tu banco');
+        return;
+      }
+      if (!this.sawPayment()) {
+        this.panelError.set('Marca que viste el pago en tu cuenta del banco');
+        return;
+      }
+    }
+    if (this.shipmentPhoto()?.state === 'uploading') {
+      this.panelError.set('Espera a que termine de subir la foto de la guía');
+      return;
+    }
+    const photoPath = this.photoPathToSend();
+    if (to === 'shipment') {
+      if (await this.saveShipment(photoPath)) this.closePanel();
+      return;
+    }
     const ok = await this.change(to, {
       paymentMethod: to === 'paid' ? (this.paymentMethod() ?? undefined) : undefined,
+      paymentReference: to === 'paid' && this.needsBankCheck() && reference ? reference : undefined,
       shipmentReference: to === 'shipped' ? this.shipmentReference().trim() || null : undefined,
+      shipmentPhotoPath: to === 'shipped' ? photoPath : undefined,
+      shipmentNote: to === 'shipped' ? this.shipmentNote().trim() || null : undefined,
       note: this.panelNote().trim() || null,
     });
-    if (ok) this.panel.set(null);
+    if (ok) this.closePanel();
+  }
+
+  /** Foto nueva subida, null si se quitó la que había, undefined para no tocarla. */
+  private photoPathToSend(): string | null | undefined {
+    const photo = this.shipmentPhoto();
+    if (photo?.state === 'done' && photo.path) return photo.path;
+    if (this.panel() === 'shipment' && !this.keepPhoto() && this.order()?.shipmentPhotoUrl) return null;
+    return undefined;
+  }
+
+  private async saveShipment(photoPath: string | null | undefined): Promise<boolean> {
+    const store = this.store();
+    const o = this.order();
+    if (!store || !o || this.busy()) return false;
+    this.busy.set(true);
+    try {
+      const saved = await this.api.updateShipment(store.id, o.id, {
+        version: o.version,
+        shipmentReference: this.shipmentReference().trim() || null,
+        ...(photoPath !== undefined ? { shipmentPhotoPath: photoPath } : {}),
+        shipmentNote: this.shipmentNote().trim() || null,
+      });
+      this.order.set(saved);
+      this.message.set(null);
+      this.toast.ok('Guía de envío guardada.');
+      return true;
+    } catch (error) {
+      this.showError(error, 'No se pudo guardar la guía.');
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // ---- Foto de la guía ----
+
+  protected pickPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void this.takePhoto(file);
+  }
+
+  protected dropPhoto(event: DragEvent): void {
+    event.preventDefault();
+    const file = Array.from(event.dataTransfer?.files ?? []).find((f) => f.type.startsWith('image/'));
+    if (file) void this.takePhoto(file);
+  }
+
+  private async takePhoto(file: File): Promise<void> {
+    const store = this.store();
+    const o = this.order();
+    const ext = PHOTO_TYPES[file.type];
+    if (!store || !o) return;
+    if (!ext) {
+      this.shipmentPhotoError.set(`${file.name}: sube la foto como PNG, JPG o WebP`);
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      this.shipmentPhotoError.set(`${file.name}: pesa ${(file.size / 1048576).toFixed(1)} MB y el máximo es 8 MB. Una foto del celular suele pesar menos`);
+      return;
+    }
+    this.shipmentPhotoError.set(null);
+    this.discardPhoto();
+    const previewUrl = URL.createObjectURL(file);
+    this.shipmentPhoto.set({ state: 'uploading', progress: 0, previewUrl, path: null });
+    try {
+      const target = await this.api.shipmentUpload(store.id, o.id, ext);
+      this.photoUpload = uploadWithProgress(target.signedUrl, file, (progress) =>
+        this.shipmentPhoto.update((p) => (p?.previewUrl === previewUrl ? { ...p, progress } : p)),
+      );
+      await this.photoUpload.done;
+      this.shipmentPhoto.update((p) => (p?.previewUrl === previewUrl ? { ...p, state: 'done', progress: 1, path: target.path } : p));
+    } catch {
+      this.shipmentPhoto.update((p) => (p?.previewUrl === previewUrl ? { ...p, state: 'error' } : p));
+    } finally {
+      this.photoUpload = null;
+    }
+  }
+
+  protected discardPhoto(): void {
+    this.photoUpload?.abort();
+    this.photoUpload = null;
+    const photo = this.shipmentPhoto();
+    if (photo) URL.revokeObjectURL(photo.previewUrl);
+    this.shipmentPhoto.set(null);
+    this.shipmentPhotoError.set(null);
   }
 
   private async change(
     to: OrderStatus,
-    extra: { paymentMethod?: PaymentMethod; shipmentReference?: string | null; note?: string | null },
+    extra: {
+      paymentMethod?: PaymentMethod;
+      paymentReference?: string;
+      shipmentReference?: string | null;
+      shipmentPhotoPath?: string | null;
+      shipmentNote?: string | null;
+      note?: string | null;
+    },
   ): Promise<boolean> {
     const store = this.store();
     const o = this.order();
@@ -291,6 +468,9 @@ export class OrderDetailPage {
         version: o.version,
         note: extra.note ?? null,
         ...(extra.paymentMethod ? { paymentMethod: extra.paymentMethod } : {}),
+        ...(extra.paymentReference ? { paymentReference: extra.paymentReference } : {}),
+        ...(extra.shipmentPhotoPath !== undefined ? { shipmentPhotoPath: extra.shipmentPhotoPath } : {}),
+        shipmentNote: extra.shipmentNote ?? null,
         // Solo cuenta al pasar a enviado; la API lo ignora en los demás pasos.
         shipmentReference: extra.shipmentReference ?? null,
       });
@@ -368,7 +548,7 @@ export class OrderDetailPage {
     const store = this.store();
     if (!store) return;
     this.message.set(null);
-    this.panel.set(null);
+    this.closePanel();
     await this.load(store.id, this.orderId());
   }
 

@@ -35,6 +35,12 @@
       icon="checkroom"
       description="Una línea por talla o color. «Costo de compra» es lo que pagaste al proveedor por cada unidad antes de la manufactura (en ropa, la prenda lisa). Si todo va en la sección de abajo, déjalo vacío."
     >
+      @if (hasApparel()) {
+        <p class="os-muted span table-hint">
+          El costo de compra de cada talla se llena con tus precios de
+          <a [routerLink]="['/tienda', store.id, 'inventario', 'compras', 'prendas-lisas']">Prendas lisas</a>. Puedes cambiarlo en cada línea.
+        </p>
+      }
       <div class="pick">
         <os-field label="Añadir producto" icon="search" hint="Busca por nombre o código y pulsa cada talla que llegó." [error]="errors()['items']">
           <input
@@ -106,8 +112,13 @@
                     <os-field label="Costo de compra por unidad" labelHidden prefix="Bs" [error]="errors()['items.' + i + '.baseCost']">
                       <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="l.baseCost" (input)="setLine(i, 'baseCost', $any($event.target).value)" />
                     </os-field>
+                    @if (l.costFrom === 'table') {
+                      <span class="os-muted cost-from">De Prendas lisas</span>
+                    } @else if (l.costFrom === 'sibling') {
+                      <span class="os-muted cost-from">Copiado de otra talla</span>
+                    }
                   </td>
-                  <td class="os-num final" data-label="Costo final">{{ money(breakdown().unitCosts[i] ?? 0) }}</td>
+                  <td class="os-num final" data-label="Costo final">{{ money(breakdown().unitCosts[i]) }}</td>
                   <td>
                     <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + l.item.name" title="Quitar" (click)="removeLine(i)">
                       <mat-icon>close</mat-icon>

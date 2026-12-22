@@ -293,6 +293,50 @@ h2 {
   color: var(--sp-danger);
 }
 
+// Glosa para la transferencia, con su botón de copiar al lado.
+.concept {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-space-2);
+  margin-left: var(--sp-space-1);
+
+  strong {
+    padding: 1px var(--sp-space-2);
+    border: 1px solid var(--sp-seam);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.reference {
+  max-width: 22rem;
+}
+
+// Sin n.º de transacción el botón se ve apagado y no abre el selector.
+.upload.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+
+  input {
+    cursor: not-allowed;
+  }
+}
+
+.guide-photo {
+  display: block;
+  width: min(100%, 220px);
+  overflow: hidden;
+  border: 1px solid var(--sp-seam);
+  border-radius: var(--sp-radius);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
 .next .wa {
   align-self: flex-start;
   margin-top: var(--sp-space-2);

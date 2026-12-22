@@ -1,6 +1,6 @@
-import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { DESIGN_TYPES, type DesignExtension, type DesignFile, type DesignFileDto, type DesignUploadDto } from '@o-stores/contracts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ORDER_FILES_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
 
@@ -14,6 +14,8 @@ const READ_SECONDS = 3600;
  */
 @Injectable()
 export class DesignFilesService {
+  private readonly logger = new Logger(DesignFilesService.name);
+
   constructor(@Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseAdmin) {}
 
   /** Carpeta de diseños de una tienda; un pedido solo acepta rutas de aquí. */
@@ -38,6 +40,31 @@ export class DesignFilesService {
     const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUploadUrl(path);
     if (error || !data) throw new InternalServerErrorException('No se pudo preparar la subida del comprobante');
     return { path: data.path, signedUrl: data.signedUrl };
+  }
+
+  /** Carpeta de la foto de la guía de un pedido (la sube el equipo). */
+  static shipmentPrefix(storeId: string, orderId: string): string {
+    return `${storeId}/shipments/${orderId}/`;
+  }
+
+  async createShipmentUpload(storeId: string, orderId: string, extension: 'png' | 'jpg' | 'webp'): Promise<DesignUploadDto> {
+    const path = `${DesignFilesService.shipmentPrefix(storeId, orderId)}${randomUUID()}.${extension}`;
+    const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new InternalServerErrorException('No se pudo preparar la subida de la foto');
+    return { path: data.path, signedUrl: data.signedUrl };
+  }
+
+  /**
+   * Huella sha256 de un archivo subido (para que un mismo comprobante no sirva en dos
+   * pedidos). null si Storage no lo entrega: el pedido sigue, sin esa comprobación.
+   */
+  async sha256(path: string): Promise<string | null> {
+    const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).download(path);
+    if (error || !data) {
+      this.logger.warn(`No se pudo leer ${path} para su huella: ${error?.message ?? 'sin datos'}`);
+      return null;
+    }
+    return createHash('sha256').update(Buffer.from(await data.arrayBuffer())).digest('hex');
   }
 
   /** URL de lectura temporal de un archivo (null si Storage no la dio). */

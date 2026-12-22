@@ -1,3 +1,4 @@
+import type { AuthUser } from '../auth/auth.types';
 import { NotFoundException } from '@nestjs/common';
 import {
   checkoutInputSchema,
@@ -28,6 +29,8 @@ const fakeDesigns = {
     signedUrl: 'https://subida',
   }),
   readUrl: async (path: string) => `https://firmada/${path}`,
+  // La huella depende solo del nombre: dos pedidos con «comprobante.jpg» son el mismo archivo.
+  sha256: async (path: string) => `huella-${path.split('/').pop()}`,
   withUrls: async (files: { area: string | null; name: string; path: string }[]) =>
     files.map((f) => ({ area: f.area, name: f.name, url: `https://firmada/${f.path}`, isImage: !f.path.endsWith('.pdf') })),
 } as unknown as DesignFilesService;
@@ -37,6 +40,7 @@ const fakeDesigns = {
 const config = { publicAssetUrl: (path: string | null) => (path ? `https://publico/${path}` : null) } as unknown as AppConfig;
 const rates = { usdBob: async () => ({ rate: 6.96 }) } as unknown as ExchangeRateService;
 const storeId = 'store-test';
+const owner = { id: '11111111-1111-4111-8111-111111111111', email: 'dueno@tienda.bo' } as AuthUser;
 
 function fieldsOf(error: unknown): Record<string, string> {
   return ((error as NotFoundException).getResponse() as ApiErrorBody).fields ?? {};
@@ -245,15 +249,33 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(seen.proof).toBeNull();
 
     const upload = await orders.proofUpload(storeId, accessToken, 'jpg');
-    const other = await rejection(orders.submitProof(storeId, accessToken, `${storeId}/proofs/otro-pedido/x.jpg`));
+    const other = await rejection(orders.submitProof(storeId, accessToken, `${storeId}/proofs/otro-pedido/x.jpg`, 'ABC12345'));
     expect(fieldsOf(other)).toHaveProperty('path');
 
-    const sent = await orders.submitProof(storeId, accessToken, upload.path);
+    const sent = await orders.submitProof(storeId, accessToken, upload.path, 'ABC12345');
     expect(sent.proof).toMatchObject({ url: `https://firmada/${upload.path}`, isImage: true });
+    expect(sent.paymentReference).toBe('ABC12345');
     expect(sent.expiresAt).toBeNull();
     expect(sent.status).toBe('pending_payment');
     const note = await store.tenant.db.selectFrom('orderEvents').select('message').where('type', '=', 'note').orderBy('createdAt', 'desc').executeTakeFirstOrThrow();
-    expect(note.message).toBe('El cliente envió el comprobante de pago');
+    expect(note.message).toBe('El cliente envió el comprobante de pago (n.º de transacción ABC12345)');
+
+    // Otro pedido no puede usar el mismo n.º de transacción ni el mismo archivo.
+    const second = await orders.checkout(storeId, guest());
+    const secondUpload = await orders.proofUpload(storeId, second.accessToken, 'jpg');
+    const sameRef = await rejection(orders.submitProof(storeId, second.accessToken, secondUpload.path.replace('comprobante', 'otro'), 'ABC12345'));
+    expect(fieldsOf(sameRef)).toHaveProperty('reference');
+    const sameFile = await rejection(orders.submitProof(storeId, second.accessToken, secondUpload.path, 'XYZ98765'));
+    expect(fieldsOf(sameFile)).toHaveProperty('path');
+    // El mismo pedido sí puede reemplazar su comprobante con su propio número.
+    await orders.submitProof(storeId, accessToken, upload.path, 'ABC12345');
+    // Al confirmar, la tienda tampoco puede anotar un número ya usado.
+    const secondId = (await store.tenant.db.selectFrom('orders').select(['id', 'version']).where('number', '=', second.order.number).executeTakeFirstOrThrow());
+    const confirmDup = await rejection(
+      orders.setStatus(storeId, secondId.id, { status: 'paid', version: secondId.version, paymentMethod: 'qr', paymentReference: 'ABC12345' }, owner),
+    );
+    expect(fieldsOf(confirmDup)).toHaveProperty('reference');
+    await orders.setStatus(storeId, secondId.id, { status: 'cancelled', version: secondId.version, note: 'Prueba' }, owner);
     // El menú del admin lo cuenta como comprobante por revisar.
     expect(await orders.attention(storeId)).toMatchObject({ toReview: 1 });
   });
@@ -271,6 +293,7 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
       .selectFrom('orderEvents')
       .select(['message', 'actorEmail'])
       .where('toStatus', '=', 'cancelled')
+      .where('actorEmail', 'is', null)
       .execute();
     expect(events[0]).toEqual({ message: 'Cancelado solo: no se pagó en 24 horas', actorEmail: null });
     // El pedido del admin no vence.
@@ -292,7 +315,8 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     const { summary, items } = await reports.activity(storeId, today);
     expect(summary.day).toBe(today);
     expect(summary.newOrders).toBeGreaterThanOrEqual(8);
-    expect(summary.cancelled).toBe(7);
+    // Los 7 vencidos y el cancelado a mano en la prueba del comprobante repetido.
+    expect(summary.cancelled).toBe(8);
     // Lo último primero: la compra por WhatsApp.
     expect(items[0]).toMatchObject({ kind: 'order', origin: 'whatsapp', text: 'Pedido hecho con el enlace de Ota', orderId: row.id });
     const origins = new Set(items.map((i) => i.origin));
@@ -301,7 +325,7 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
 
     const daily = await reports.daily(storeId, today, today);
     expect(daily.days).toHaveLength(1);
-    expect(daily.days[0]?.cancelled).toBe(7);
+    expect(daily.days[0]?.cancelled).toBe(8);
     const csv = await reports.dailyCsv(storeId, today, today);
     expect(csv.split('\r\n')[0]).toContain('Día;Ventas (Bs);Pedidos pagados');
   });

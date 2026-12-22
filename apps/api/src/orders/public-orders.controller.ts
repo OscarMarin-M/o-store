@@ -105,6 +105,6 @@ export class PublicOrdersController {
     @Param('token') token: string,
     @Body(new ZodBody(paymentProofSchema)) body: PaymentProofInput,
   ) {
-    return this.orders.submitProof(storeId, token, body.path);
+    return this.orders.submitProof(storeId, token, body.path, body.reference);
   }
 }

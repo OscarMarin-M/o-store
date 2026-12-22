@@ -142,3 +142,15 @@
   max-width: 360px;
   margin-left: auto;
 }
+
+.table-hint {
+  margin: 0;
+}
+
+// Origen del costo propuesto, debajo del campo.
+.cost-from {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--os-text-sm);
+  text-align: right;
+}

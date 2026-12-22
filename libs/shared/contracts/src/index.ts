@@ -497,6 +497,7 @@ export * from './designs';
 export * from './delivery';
 export * from './storefront';
 export * from './emblems';
+export * from './blank-prices';
 export * from './emblem-svg';
 export * from './garments';
 export * from './payments';

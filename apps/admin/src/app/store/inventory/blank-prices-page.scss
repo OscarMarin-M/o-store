@@ -1,0 +1,49 @@
+.lead {
+  max-width: 70ch;
+  margin-top: var(--os-space-1);
+}
+
+.layout {
+  display: grid;
+  gap: var(--os-space-4);
+  max-width: 760px;
+}
+
+.message {
+  display: block;
+  margin-bottom: var(--os-space-4);
+}
+
+.span,
+.pocket {
+  grid-column: 1 / -1;
+}
+
+.sizes {
+  // Celdas arriba: un error bajo un campo no descuadra la fila.
+  td {
+    vertical-align: top;
+  }
+
+  os-field {
+    display: block;
+  }
+
+  .size {
+    width: 7rem;
+  }
+
+  .os-num os-field {
+    width: 140px;
+    margin-left: auto;
+  }
+
+  .unit {
+    padding-top: calc(var(--os-space-2) + 8px);
+    white-space: nowrap;
+  }
+
+  .os-icon-button {
+    margin-top: 4px;
+  }
+}

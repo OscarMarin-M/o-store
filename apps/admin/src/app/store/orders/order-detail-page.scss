@@ -384,3 +384,38 @@ p {
     overflow-wrap: anywhere;
   }
 }
+
+// Foto de la guía en el panel de envío: vista previa con su estado y la zona para elegirla.
+.guide-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--os-space-2);
+}
+
+.guide-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+
+  img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border: 1px solid var(--os-color-line);
+    border-radius: 4px;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.os-drop.compact {
+  padding: var(--os-space-3) var(--os-space-4);
+}
+
+// Dentro de una ficha la foto de la guía va pegada a su rótulo.
+dd .proof {
+  margin-top: 0;
+}
