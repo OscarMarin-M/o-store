@@ -9,6 +9,7 @@ import {
   ORDER_CHANNEL_LABELS,
   ORDER_CHANNELS,
   STOCK_REASON_LABELS,
+  STORE_CHANNELS,
   type ActivityItemDto,
   type DailyReportDto,
   type DayActivityDto,
@@ -580,7 +581,7 @@ export class ReportsService {
         sql<string>`count(*) filter (where status in ('paid', 'preparing'))`.as('toPrepare'),
         sql<string>`count(*) filter (where status in ('ready_for_pickup', 'shipped') and not (status = 'shipped' and delivery_carrier is not null))`.as('toDeliver'),
         (cutoff
-          ? sql<string>`count(*) filter (where status = 'pending_payment' and channel = 'online' and payment_proof_at is null and created_at < ${cutoff})`
+          ? sql<string>`count(*) filter (where status = 'pending_payment' and channel in (${sql.join([...STORE_CHANNELS])}) and payment_proof_at is null and created_at < ${cutoff})`
           : sql<string>`0`
         ).as('expiringSoon'),
       ])

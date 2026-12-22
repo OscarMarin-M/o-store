@@ -330,3 +330,136 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     expect(csv.split('\r\n')[0]).toContain('Día;Ventas (Bs);Pedidos pagados');
   });
 });
+
+describe('compra: reintentos, tope y vencimiento (Postgres en memoria)', () => {
+  let store: TestStore;
+  let orders: OrdersService;
+  let products: ProductsService;
+  let polera: ProductDto;
+  let talla: ProductDto;
+  let recojo: DeliveryMethodDto;
+  const later = new Date(Date.now() + 25 * 3_600_000);
+  const key = (letter: string) => letter.repeat(32);
+
+  beforeAll(async () => {
+    store = await createTestStore();
+    const tenants = store.tenants as unknown as TenantDbService;
+    orders = new OrdersService(tenants, rates, config, fakeDesigns);
+    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    polera = await products.create(storeId, productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 50, status: 'active' }));
+    talla = await products.create(
+      storeId,
+      productInputSchema.parse({
+        name: 'Polera Sajama',
+        price: 100,
+        status: 'active',
+        optionNames: ['Talla'],
+        variants: [
+          { optionValues: ['M'], stock: 30 },
+          { optionValues: ['L'], stock: 30 },
+        ],
+      }),
+    );
+    recojo = await new DeliveryService(tenants).create(
+      storeId,
+      deliveryMethodInputSchema.parse({ name: 'Recojo en Sopocachi', type: 'pickup', pickupAddress: 'Av. 20 de Octubre 123' }),
+    );
+  }, 60_000);
+
+  afterAll(async () => {
+    await store?.close();
+  });
+
+  const guest = (extra: Record<string, unknown> = {}) =>
+    checkoutInputSchema.parse({
+      customerName: 'Lucía Mamani',
+      customerPhone: '76543210',
+      deliveryMethodId: recojo.id,
+      items: [{ productId: polera.id, quantity: 2 }],
+      ...extra,
+    });
+  const stock = async () => (await products.get(storeId, polera.id)).stock;
+  const count = async () => Number((await store.tenant.db.selectFrom('orders').select((eb) => eb.fn.countAll().as('n')).executeTakeFirstOrThrow()).n);
+
+  it('un pedido con el enlace de Ota también vence y devuelve su stock', async () => {
+    const before = await stock();
+    const { order, accessToken } = await orders.checkout(storeId, guest({ origin: 'whatsapp' }));
+    // El cliente ve hasta cuándo puede pagar, en su pedido y en «Mis pedidos».
+    expect(order.expiresAt).not.toBeNull();
+    expect((await orders.lookup(storeId, [accessToken]))[0].expiresAt).toBe(order.expiresAt);
+    expect(await stock()).toBe(before - 2);
+    // Inicio del admin lo cuenta entre los que vencen pronto.
+    const home = await new ReportsService(store.tenants as unknown as TenantDbService).home(storeId, false, new Date(Date.now() + 20 * 3_600_000));
+    expect(home.attention.expiringSoon).toBe(1);
+    expect(await orders.expireUnpaid(storeId, later)).toBe(1);
+    expect(await stock()).toBe(before);
+  });
+
+  it('decir que se subió un comprobante sin subirlo no evita que el pedido venza', async () => {
+    const { accessToken } = await orders.checkout(storeId, guest());
+    const upload = await orders.proofUpload(storeId, accessToken, 'jpg');
+    const missing = { status: 404, statusCode: '404', message: 'Object not found' };
+    const realDesigns = new DesignFilesService({
+      storage: { from: () => ({ download: async () => ({ data: null, error: missing }) }) },
+    } as unknown as SupabaseAdmin);
+    const withStorage = new OrdersService(store.tenants as unknown as TenantDbService, rates, config, realDesigns);
+    expect(fieldsOf(await rejection(withStorage.submitProof(storeId, accessToken, upload.path, 'INVENTADO1')))).toHaveProperty('path');
+    expect((await orders.publicOrder(storeId, accessToken)).proof).toBeNull();
+    expect(await orders.expireUnpaid(storeId, later)).toBe(1);
+  });
+
+  it('repetir el envío con la misma clave devuelve el mismo pedido, sin descontar dos veces', async () => {
+    const [before, orderCount] = [await stock(), await count()];
+    const input = guest({ attemptKey: key('a') });
+    const first = await orders.checkout(storeId, input);
+    const again = await orders.checkout(storeId, input);
+    expect(again.order.number).toBe(first.order.number);
+    // El enlace privado que perdió el cliente vuelve a llegarle, y funciona.
+    expect(again.accessToken).toBe(first.accessToken);
+    expect((await orders.publicOrder(storeId, again.accessToken)).number).toBe(first.order.number);
+    expect(await count()).toBe(orderCount + 1);
+    expect(await stock()).toBe(before - 2);
+    // Con otra clave es otra compra.
+    const other = await orders.checkout(storeId, guest({ attemptKey: key('b') }));
+    expect(other.order.number).not.toBe(first.order.number);
+  });
+
+  it('dos envíos a la vez: el que choca recibe el pedido del otro', async () => {
+    const first = await orders.checkout(storeId, guest({ attemptKey: key('c') }));
+    const before = await stock();
+    // El segundo no vio el pedido al empezar (el primero aún no terminaba) y choca al guardar.
+    const service = orders as unknown as { placedOrder: (...args: unknown[]) => Promise<unknown> };
+    const placed = service.placedOrder.bind(orders);
+    let calls = 0;
+    service.placedOrder = (...args) => (++calls === 1 ? Promise.resolve(null) : placed(...args));
+    try {
+      const second = await orders.checkout(storeId, guest({ attemptKey: key('c') }));
+      expect(second.order.number).toBe(first.order.number);
+    } finally {
+      service.placedOrder = placed;
+    }
+    expect(await stock()).toBe(before);
+  });
+
+  it('la clave del intento debe tener la forma de un enlace privado', () => {
+    for (const attemptKey of ['corta', 'a'.repeat(31) + '/', 'a'.repeat(33)]) {
+      expect(() => guest({ attemptKey })).toThrow();
+    }
+  });
+
+  it('limita las unidades por producto en la tienda, sumando tallas, pero no en el admin', async () => {
+    const before = await stock();
+    const tooMany = await rejection(orders.checkout(storeId, guest({ items: [{ productId: polera.id, quantity: 11 }] })));
+    expect(fieldsOf(tooMany)['items.0']).toContain('Máximo 10 unidades de Polera Illimani');
+    expect(await stock()).toBe(before);
+
+    const [m, l] = talla.variants;
+    const line = (variantId: string, quantity: number) => ({ productId: talla.id, variantId, quantity });
+    const bySize = await rejection(orders.checkout(storeId, guest({ items: [line(m.id, 6), { productId: polera.id, quantity: 1 }, line(l.id, 5)] })));
+    expect(Object.keys(fieldsOf(bySize))).toEqual(['items.2']);
+    await expect(orders.checkout(storeId, guest({ items: [line(m.id, 5), line(l.id, 5), { productId: polera.id, quantity: 10 }] }))).resolves.toBeDefined();
+
+    const admin = orderInputSchema.parse({ customerName: 'Colegio', deliveryType: 'pickup', items: [line(m.id, 20)] });
+    await expect(orders.create(storeId, admin, owner)).resolves.toMatchObject({ channel: 'admin' });
+  });
+});

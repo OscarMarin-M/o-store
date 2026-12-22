@@ -4,6 +4,7 @@ export * from './lib/store-context';
 export * from './lib/provide-storefront';
 export * from './lib/catalog-api';
 export * from './lib/cart';
+export * from './lib/checkout-attempt';
 export * from './lib/money';
 export * from './lib/my-orders';
 export * from './lib/design-uploader';

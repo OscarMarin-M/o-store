@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   formatOrderNumber,
+  MAX_UNITS_PER_PRODUCT,
   ORDER_STATUS_LABELS,
   type CartLinkInput,
   type CartLinkResultDto,
@@ -106,6 +107,7 @@ export class IntegrationsService {
     const { db } = await this.tenants.forStore(storeId, { public: true });
     const items: CartLinkItem[] = [];
     const lines: string[] = [];
+    const unitsOf = new Map<string, number>();
     for (const item of input.items) {
       const product = await db
         .selectFrom('products')
@@ -130,6 +132,11 @@ export class IntegrationsService {
         }
         variantId = variant.id;
         label = ` (${variant.optionValues.join(' / ')})`;
+      }
+      const units = (unitsOf.get(product.id) ?? 0) + item.quantity;
+      unitsOf.set(product.id, units);
+      if (units > MAX_UNITS_PER_PRODUCT) {
+        return { ok: false, error: `La tienda online vende hasta ${MAX_UNITS_PER_PRODUCT} unidades de «${product.name}» por pedido (sumando tallas y colores). Un pedido más grande lo coordina una persona de la tienda` };
       }
       items.push({ slug: product.slug, variantId, quantity: item.quantity });
       lines.push(`${item.quantity} × ${product.name}${label}`);

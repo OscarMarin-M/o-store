@@ -19,10 +19,12 @@ import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { NavigationMemory } from '../navigation-memory';
 import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
-import { Cart, CatalogApi, MAX_LINE_QUANTITY, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
+import { CUSTOMER_DESIGNS_ENABLED } from '@o-stores/contracts/designs';
 import { discountPercent } from '@o-stores/contracts/offers';
+import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
 import { GARMENT_FABRICS } from '@o-stores/contracts/garments';
 import { isSizeOption, photoOptionIndex } from '@o-stores/contracts/variants';
 import { SpIcon } from '../ui/icon';
@@ -53,8 +55,7 @@ function swatchOf(value: string): string | null {
   return GARMENT_FABRICS.find((f) => f.name.toLowerCase() === name)?.fabric ?? SWATCHES[name] ?? null;
 }
 
-/** El diseño propio del cliente y «bajo pedido» quedan ocultos por ahora (ver CLAUDE.md). */
-const CUSTOM_DESIGNS = false;
+/** «Bajo pedido» queda oculto por ahora (ver CLAUDE.md). */
 const SHOW_MADE_TO_ORDER = false;
 
 @Component({
@@ -92,7 +93,7 @@ export class ProductPage {
   readonly slug = input.required<string>();
 
   protected readonly money = formatBs;
-  protected readonly max = MAX_LINE_QUANTITY;
+  protected readonly max = MAX_UNITS_PER_PRODUCT;
   protected readonly isSize = isSize;
 
   protected readonly product = resource({ params: () => this.slug(), loader: ({ params }) => this.catalog.product(params) });
@@ -127,7 +128,16 @@ export class ProductPage {
       return values.length === 1 ? values[0] : null;
     });
   });
-  protected readonly quantity = linkedSignal(() => (this.p() ? 1 : 1));
+  /** Unidades de este producto que aún caben en el carrito (tope por pedido). */
+  protected readonly room = computed(() => {
+    const p = this.p();
+    return p ? this.cart.room(p.id) : MAX_UNITS_PER_PRODUCT;
+  });
+  /** Vuelve a 1 al cambiar de producto y baja sola si en el carrito ya no caben tantas. */
+  protected readonly quantity = linkedSignal<{ id: string | undefined; room: number }, number>({
+    source: () => ({ id: this.p()?.id, room: this.room() }),
+    computation: ({ id, room }, previous) => (previous?.source.id === id ? Math.max(1, Math.min(previous?.value ?? 1, room)) : 1),
+  });
   protected readonly notes = linkedSignal(() => (this.p() ? '' : ''));
   protected readonly added = signal(false);
   /** Lupa sobre la foto: posición del cursor en %; null = oculta. */
@@ -209,8 +219,8 @@ export class ProductPage {
   });
 
   protected readonly showMadeToOrder = SHOW_MADE_TO_ORDER;
-  /** Subir el diseño del cliente está en pausa (Oscar, 2026-12-10): vuelve con CUSTOM_DESIGNS = true. */
-  protected readonly customizable = computed(() => CUSTOM_DESIGNS && this.p()?.modules['apparel']?.['customizable'] === true);
+  /** Subir el diseño del cliente está en pausa (Oscar, 2026-12-10): vuelve con CUSTOMER_DESIGNS_ENABLED = true. */
+  protected readonly customizable = computed(() => CUSTOMER_DESIGNS_ENABLED && this.p()?.modules['apparel']?.['customizable'] === true);
 
   /** Zonas donde el cliente puede poner su diseño, con su nombre (Frente, Espalda…). */
   protected readonly printAreas = computed<PrintArea[]>(() => {
@@ -278,6 +288,12 @@ export class ProductPage {
     return p ? whatsappLink(this.context.store()?.whatsapp ?? null, `Hola, tengo una duda sobre ${p.name} (código ${p.code}).`) : null;
   });
 
+  /** Chat para un pedido más grande que el tope. */
+  protected readonly askMore = computed(() => {
+    const p = this.p();
+    return p ? whatsappLink(this.context.store()?.whatsapp ?? null, `Hola, quiero más de ${MAX_UNITS_PER_PRODUCT} unidades de ${p.name} (código ${p.code}).`) : null;
+  });
+
   /** Dónde va el emblema, si la tienda lo indica en sus datos de prenda. */
   protected readonly placement = computed(() => {
     const garment = this.p()?.modules['apparel']?.['garment'];
@@ -298,7 +314,7 @@ export class ProductPage {
   }
 
   protected step(delta: number): void {
-    this.quantity.update((q) => Math.min(this.max, Math.max(1, q + delta)));
+    this.quantity.update((q) => Math.max(1, Math.min(this.room(), q + delta)));
   }
 
   protected openGuide(): void {

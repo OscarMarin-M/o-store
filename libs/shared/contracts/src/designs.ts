@@ -3,6 +3,12 @@
  * desde @o-stores/contracts/designs sin cargar la validación en su paquete inicial.
  */
 
+/**
+ * El cliente sube su propio diseño al comprar. Pausado (Oscar, 2026-12-10): con `false` ni
+ * el admin ni la tienda lo muestran y la API no da enlaces de subida.
+ */
+export const CUSTOMER_DESIGNS_ENABLED = false;
+
 /** Tipos de archivo de diseño; el bucket order-files solo acepta estos. */
 export const DESIGN_TYPES = {
   png: 'image/png',

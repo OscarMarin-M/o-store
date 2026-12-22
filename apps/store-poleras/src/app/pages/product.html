@@ -124,13 +124,15 @@
             <div class="stepper" role="group" aria-label="Cantidad">
               <button type="button" (click)="step(-1)" [disabled]="quantity() <= 1" aria-label="Una menos"><sp-icon name="minus" /></button>
               <span aria-live="polite">{{ quantity() }}</span>
-              <button type="button" (click)="step(1)" [disabled]="quantity() >= max" aria-label="Una más"><sp-icon name="plus" /></button>
+              <button type="button" (click)="step(1)" [disabled]="quantity() >= room()" aria-label="Una más"><sp-icon name="plus" /></button>
             </div>
-            <button type="button" class="sp-button sp-button-buy add" [disabled]="(!available() && !pending()) || designBusy()" (click)="add()">
+            <button type="button" class="sp-button sp-button-buy add" [disabled]="(!available() && !pending()) || designBusy() || !room()" (click)="add()">
               @if (designBusy()) {
                 Subiendo tu diseño…
               } @else if (!available() && !pending()) {
                 Agotado
+              } @else if (!room()) {
+                Ya llevas {{ max }}
               } @else if (pending()) {
                 Elige {{ pending()!.toLowerCase() }}
               } @else {
@@ -138,6 +140,14 @@
               }
             </button>
           </div>
+          @if (available() && quantity() >= room()) {
+            <p class="sp-muted small limit" role="status">
+              Hasta {{ max }} por pedido, sumando tallas y colores.
+              @if (askMore(); as wa) {
+                <a [href]="wa" target="_blank" rel="noopener">¿Necesitas más? Escríbenos</a>
+              }
+            </p>
+          }
           @if (missing() && pending()) {
             <p class="warn" role="alert">Elige {{ pending()!.toLowerCase() }} para añadirlo.</p>
           }
@@ -180,9 +190,11 @@
             <span class="dock-name">{{ p.name }}</span>
             <span class="sp-price">{{ price() }}</span>
           </span>
-          <button type="button" class="sp-button sp-button-buy" [disabled]="(!available() && !pending()) || designBusy()" (click)="dockAdd()">
+          <button type="button" class="sp-button sp-button-buy" [disabled]="(!available() && !pending()) || designBusy() || !room()" (click)="dockAdd()">
             @if (!available() && !pending()) {
               Agotado
+            } @else if (!room()) {
+              Ya llevas {{ max }}
             } @else if (pending()) {
               Elige {{ pending()!.toLowerCase() }}
             } @else {

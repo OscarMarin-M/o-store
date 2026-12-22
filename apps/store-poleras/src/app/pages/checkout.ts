@@ -181,7 +181,8 @@ export class CheckoutPage {
     } catch (error) {
       const body = error instanceof HttpErrorResponse && isApiError(error.error) ? error.error : null;
       if (body?.fields) this.show(trim(body.fields));
-      else this.message.set(body ? `${body.message}.` : 'No pudimos enviar tu pedido. Revisa tu conexión e inténtalo otra vez.');
+      // Sin respuesta clara (sin red o un 502 a medio camino) el pedido pudo llegar: reintentar no lo duplica.
+      else this.message.set(body && body.statusCode < 502 ? `${body.message}.` : 'No pudimos confirmar tu pedido. Revisa tu conexión y vuelve a intentarlo: si ya llegó, no se repite.');
     } finally {
       this.sending.set(false);
     }

@@ -1,5 +1,5 @@
-import { Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import { DESIGN_TYPES, type DesignExtension, type DesignFile, type DesignFileDto, type DesignUploadDto } from '@o-stores/contracts';
+import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { CUSTOMER_DESIGNS_ENABLED, DESIGN_TYPES, fieldError, type DesignExtension, type DesignFile, type DesignFileDto, type DesignUploadDto } from '@o-stores/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ORDER_FILES_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
@@ -24,6 +24,8 @@ export class DesignFilesService {
   }
 
   async createUpload(storeId: string, extension: DesignExtension): Promise<DesignUploadDto> {
+    // Con la función pausada, la ruta pública no puede servir para llenar el bucket.
+    if (!CUSTOMER_DESIGNS_ENABLED) throw new NotFoundException('Por ahora la tienda no recibe diseños propios');
     const path = `${DesignFilesService.prefix(storeId)}${randomUUID()}.${extension}`;
     const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).createSignedUploadUrl(path);
     if (error || !data) throw new InternalServerErrorException('No se pudo preparar la subida del diseño');
@@ -56,10 +58,15 @@ export class DesignFilesService {
 
   /**
    * Huella sha256 de un archivo subido (para que un mismo comprobante no sirva en dos
-   * pedidos). null si Storage no lo entrega: el pedido sigue, sin esa comprobación.
+   * pedidos). Si el archivo no existe, 400: un pedido con comprobante deja de vencer y
+   * nadie puede conseguir eso sin subir nada. Si es Storage el que falla, null: el pedido
+   * sigue, sin esa comprobación.
    */
   async sha256(path: string): Promise<string | null> {
     const { data, error } = await this.supabase.storage.from(ORDER_FILES_BUCKET).download(path);
+    if (isMissingFile(error)) {
+      throw new BadRequestException(fieldError('path', 'No encontramos el archivo del comprobante. Vuelve a subirlo'));
+    }
     if (error || !data) {
       this.logger.warn(`No se pudo leer ${path} para su huella: ${error?.message ?? 'sin datos'}`);
       return null;
@@ -87,6 +94,13 @@ export class DesignFilesService {
       isImage: !f.path.endsWith('.pdf'),
     }));
   }
+}
+
+/** Storage dice que el archivo no existe (según su versión, con código propio o con un 404). */
+export function isMissingFile(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, status, statusCode } = error as { code?: string; status?: number; statusCode?: string };
+  return code === 'NoSuchKey' || ((!code || code === '404') && (status === 404 || String(statusCode) === '404'));
 }
 
 export const designContentType = (extension: DesignExtension) => DESIGN_TYPES[extension];
