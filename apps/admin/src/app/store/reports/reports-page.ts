@@ -41,6 +41,8 @@ interface Figure {
   label: string;
   value: string;
   change: ChangeText | null;
+  /** Dato de apoyo bajo la cifra: «Margen 64 %». */
+  note?: string;
 }
 
 interface Breakdown {
@@ -159,12 +161,22 @@ export class ReportsPage {
       value: format(r.totals[key]),
       change: changeText(r.totals[key], r.previous[key], against),
     });
-    return [
+    const list = [
       fig('Ingresos', 'revenue', this.money),
       fig('Pedidos pagados', 'orders', this.units),
       fig('Ticket medio', 'averageOrder', this.money),
       fig('Unidades vendidas', 'units', this.units),
     ];
+    const p = r.profit;
+    if (p.costedUnits || r.previousProfit.costedUnits) {
+      list.splice(1, 0, {
+        label: 'Ganancia',
+        value: this.money(p.profit),
+        change: r.previousProfit.costedUnits ? changeText(p.profit, r.previousProfit.profit, against) : null,
+        note: p.revenue ? `Margen ${Math.round((p.profit / p.revenue) * 100)} % de lo cobrado` : undefined,
+      });
+    }
+    return list;
   });
 
   protected readonly bars = computed<BarPoint[]>(() => {

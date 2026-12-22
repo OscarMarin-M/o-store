@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
-import { PURCHASE_SORTS, formatPurchaseNumber } from '@o-stores/contracts';
+import { PURCHASE_SORTS, formatPurchaseNumber, type LotResultsDto } from '@o-stores/contracts';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI, injectListState, listData } from '../../ui/ui';
@@ -13,7 +13,20 @@ export function formatPurchaseDay(ymd: string): string {
   return new Intl.DateTimeFormat('es-BO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d));
 }
 
-/** Inventario › Compras: lotes registrados, con su costo. Solo el dueño. */
+/** Parte de lo invertido que ya volvió con las ventas, de 0 a 100. */
+export function recoveredShare(revenue: number, invested: number): number {
+  return invested > 0 ? Math.min(100, Math.round((revenue / invested) * 100)) : 0;
+}
+
+/** «Ya recuperaste lo invertido y Bs 300 más» o «Te faltan Bs 1.200 para recuperarlo». */
+export function recoveredText(revenue: number, invested: number, money: (n: number) => string): string {
+  const diff = Math.round((revenue - invested) * 100) / 100;
+  if (diff > 0) return `Ya recuperaste lo invertido y ${money(diff)} más`;
+  if (diff === 0) return 'Ya recuperaste lo invertido';
+  return `Te faltan ${money(-diff)} para recuperarlo`;
+}
+
+/** Inventario › Compras: lotes registrados, con su costo y cómo van. Solo el dueño. */
 @Component({
   selector: 'os-purchases-page',
   imports: [MatButtonModule, RouterLink, OS_UI],
@@ -32,6 +45,35 @@ export function formatPurchaseDay(ymd: string): string {
           </a>
         </div>
       </header>
+
+      @if (overview.value(); as o) {
+        @if (o.lots) {
+          <div class="os-figures" role="list" aria-label="Todas tus compras">
+            <div class="os-panel os-figure" role="listitem">
+              <span class="os-muted">Invertido</span>
+              <span class="os-figure-value">{{ money(o.invested) }}</span>
+              <span class="os-muted note">{{ o.lots }} {{ o.lots === 1 ? 'compra' : 'compras' }}, {{ o.units }} {{ o.units === 1 ? 'unidad' : 'unidades' }}</span>
+            </div>
+            <div class="os-panel os-figure" role="listitem">
+              <span class="os-muted">Cobrado de lo vendido</span>
+              <span class="os-figure-value">{{ money(o.revenue) }}</span>
+              <span class="os-share" aria-hidden="true"><span [style.width.%]="share(o.revenue, o.invested)"></span></span>
+              <span class="os-muted note">{{ recovered(o.revenue, o.invested) }}</span>
+            </div>
+            <div class="os-panel os-figure" role="listitem">
+              <span class="os-muted">Ganancia</span>
+              <span class="os-figure-value">{{ money(o.profit) }}</span>
+              <span class="os-muted note">De {{ o.sold }} {{ o.sold === 1 ? 'vendida' : 'vendidas' }}: lo cobrado menos lo que costaron</span>
+            </div>
+            <div class="os-panel os-figure" role="listitem">
+              <span class="os-muted">En stock</span>
+              <span class="os-figure-value">{{ o.remaining }}</span>
+              <span class="os-muted note">{{ stockNote(o) }}</span>
+            </div>
+          </div>
+          <p class="os-muted how">Cada venta sale de la compra más antigua que aún tiene esa prenda; así cada compra sabe cuánto vendió y ganó.</p>
+        }
+      }
 
       <div class="os-list-toolbar">
         <os-field class="search" label="Buscar compras" labelHidden icon="search">
@@ -56,8 +98,9 @@ export function formatPurchaseDay(ymd: string): string {
                       <th scope="col">Compra</th>
                       <th osSort="purchasedOn" [list]="list">Fecha</th>
                       <th scope="col">Productos</th>
-                      <th scope="col" class="os-num">Unidades</th>
+                      <th scope="col" class="os-num">Vendidas</th>
                       <th scope="col" class="os-num">Costo total</th>
+                      <th scope="col" class="os-num">Ganancia</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -70,8 +113,16 @@ export function formatPurchaseDay(ymd: string): string {
                         </td>
                         <td class="os-muted" data-label="Fecha">{{ day(p.purchasedOn) }}</td>
                         <td data-label="Productos">{{ p.products }}</td>
-                        <td class="os-num" data-label="Unidades">{{ p.units }}</td>
+                        <td class="os-num sold" data-label="Vendidas">
+                          @if (p.results; as r) {
+                            <span>{{ r.sold }} de {{ p.units }}</span>
+                            <span class="os-share" aria-hidden="true"><span [style.width.%]="share(r.sold, p.units)"></span></span>
+                          } @else {
+                            {{ p.units }} unidades
+                          }
+                        </td>
                         <td class="os-num" data-label="Costo">{{ money(p.total) }}</td>
+                        <td class="os-num" data-label="Ganancia">{{ p.results ? money(p.results.profit) : '—' }}</td>
                       </tr>
                     }
                   </tbody>
@@ -98,6 +149,12 @@ export function formatPurchaseDay(ymd: string): string {
   `,
   styles: `
     .lead { max-width: 70ch; margin-top: var(--os-space-1); }
+    .os-figures { margin-bottom: var(--os-space-2); }
+    .os-figure .note { font-size: var(--os-text-sm); }
+    .os-figure .os-share { margin-top: var(--os-space-1); }
+    .how { margin: 0 0 var(--os-space-4); font-size: var(--os-text-sm); }
+    .sold > span { display: block; }
+    .sold .os-share { width: 96px; margin: 4px 0 0 auto; }
     .search { width: min(360px, 100%); }
     .name { font-weight: 600; text-decoration: none; }
     .os-cell-main > * { display: block; }
@@ -113,6 +170,20 @@ export class PurchasesPage {
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
   protected readonly day = formatPurchaseDay;
   protected readonly number = formatPurchaseNumber;
+  protected readonly share = recoveredShare;
+  protected readonly recovered = (revenue: number, invested: number) => recoveredText(revenue, invested, this.money);
+
+  protected readonly overview = resource({
+    params: () => this.store()?.id,
+    loader: ({ params }) => this.api.overview(params),
+  });
+
+  protected stockNote(o: LotResultsDto): string {
+    const parts = [`Costaron ${this.money(o.remainingCost)}`];
+    if (o.reserved) parts.push(`${o.reserved} ${o.reserved === 1 ? 'apartada' : 'apartadas'} en pedidos sin pagar`);
+    if (o.lost) parts.push(`${o.lost} ${o.lost === 1 ? 'perdida' : 'perdidas'} (${this.money(o.lostCost)})`);
+    return parts.join('. ');
+  }
 
   protected readonly list = injectListState({
     sorts: PURCHASE_SORTS,

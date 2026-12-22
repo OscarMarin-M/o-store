@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Page, PurchaseDto, PurchaseInput, PurchaseListQuery, PurchaseSummaryDto } from '@o-stores/contracts';
+import type { Page, PurchaseDto, PurchaseInput, PurchaseListQuery, PurchasesOverviewDto, PurchaseSummaryDto } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
 
 /** Compras por lote (solo el dueño). */
@@ -14,6 +14,11 @@ export class PurchasesApi {
       if (value !== undefined && value !== '') params = params.set(key, String(value));
     }
     return firstValueFrom(this.http.get<Page<PurchaseSummaryDto>>(this.base(storeId), { params }));
+  }
+
+  /** Todas las compras vigentes juntas: lo invertido y cómo va. */
+  overview(storeId: string): Promise<PurchasesOverviewDto> {
+    return firstValueFrom(this.http.get<PurchasesOverviewDto>(`${this.base(storeId)}/overview`));
   }
 
   get(storeId: string, id: string): Promise<PurchaseDto> {

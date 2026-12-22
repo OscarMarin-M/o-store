@@ -159,7 +159,7 @@
                   @for (s of sizes(); track s) {
                     <td class="os-num">{{ sizeTotal(s) || '—' }}</td>
                   }
-                  <td class="os-num total-col">{{ gridUnits() }}</td>
+                  <td class="os-num total-col">{{ blankUnits() }}</td>
                   <td class="tail-col"></td>
                 </tr>
               </tfoot>
@@ -246,83 +246,216 @@
         <os-form-section
           heading="¿Cuánto costaron las prendas lisas?"
           icon="sell"
-          description="Lo que te cobró el proveedor por cada prenda sin estampar. Las docenas se cuentan por talla sumando todos los diseños; lo que no completa una docena va a precio por unidad."
+          description="Lo que te cobró el proveedor por las prendas sin estampar, antes de llevarlas al taller."
         >
-          @for (g of groups(); track g.key) {
-            @if (g.bought.length) {
-              <div class="blank span">
-                <div class="blank-head">
-                  <h3 class="sub-title">{{ g.title }}</h3>
-                  <span class="os-muted">{{ g.designs }}</span>
-                </div>
-                <div class="grid-wrap">
-                  <table class="blank-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Talla</th>
-                        <th scope="col" class="os-num">Llegaron</th>
-                        <th scope="col" class="os-num">Precio por unidad<small>Una suelta</small></th>
-                        <th scope="col" class="os-num">Precio por docena<small>12 de la misma talla</small></th>
-                        <th scope="col" class="os-num">Se paga</th>
-                        <th scope="col" class="os-num">Cada una</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (s of g.bought; track s.size) {
-                        <tr>
-                          <th scope="row" class="size">{{ s.size }}</th>
-                          <td class="os-num units" data-label="llegaron">{{ s.units }}</td>
-                          <td class="os-num unit-price" data-label="Por unidad">
-                            <os-field [label]="'Precio por unidad de ' + g.title + ', talla ' + s.size" labelHidden prefix="Bs" [error]="errors()['price.' + s.priceKey + '.unit']">
-                              <input
-                                osControl
-                                class="num"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                [value]="priceOf(s.priceKey).unit"
-                                (input)="setPrice(s.priceKey, 'unit', $any($event.target).value)"
-                              />
-                            </os-field>
-                          </td>
-                          <td class="os-num dozen-price" data-label="Por docena">
-                            <os-field [label]="'Precio por docena de ' + g.title + ', talla ' + s.size" labelHidden prefix="Bs" [error]="errors()['price.' + s.priceKey + '.dozen']">
-                              <input
-                                osControl
-                                class="num"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                [value]="priceOf(s.priceKey).dozen"
-                                (input)="setPrice(s.priceKey, 'dozen', $any($event.target).value)"
-                              />
-                            </os-field>
-                          </td>
-                          <td class="os-num charge">
-                            @if (s.hasPrice) {
-                              <strong>{{ money(s.total) }}</strong>
-                              <small>{{ chargeText(s) }}</small>
-                            } @else {
-                              <os-badge tone="warning">Falta el precio</os-badge>
-                            }
-                          </td>
-                          <td class="os-num each" data-label="Cada una">{{ s.hasPrice ? money(s.baseCost) : '—' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th scope="row" colspan="4">Total de esta prenda</th>
-                        <td class="os-num"><strong>{{ money(g.total) }}</strong></td>
-                        <td></td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+          <fieldset class="os-fieldset span modes">
+            <legend class="os-field-label">¿Cómo te cobró?</legend>
+            <div class="os-choices">
+              <label class="os-choice">
+                <input type="radio" name="blank-mode" [checked]="blankMode() === 'size'" (change)="setBlankMode('size')" />
+                <strong>Por talla</strong>
+                <small>Cada talla tiene su precio por unidad y por docena. Ej.: M a Bs 210 la docena y L a Bs 220.</small>
+              </label>
+              <label class="os-choice">
+                <input type="radio" name="blank-mode" [checked]="blankMode() === 'mixed'" (change)="setBlankMode('mixed')" />
+                <strong>Docena surtida</strong>
+                <small>Un precio por docena aunque mezcles tallas: 62 sudaderas son 5 docenas y 2 sueltas.</small>
+              </label>
+              <label class="os-choice">
+                <input type="radio" name="blank-mode" [checked]="blankMode() === 'total'" (change)="setBlankMode('total')" />
+                <strong>Un precio por todo</strong>
+                <small>Te dieron un solo monto por todas. Ej.: Bs 1.500 por las 60.</small>
+              </label>
+            </div>
+          </fieldset>
+
+          @switch (blankMode()) {
+            @case ('size') {
+              @for (g of groups(); track g.key) {
+                @if (g.bought.length) {
+                  <div class="blank span">
+                    <div class="blank-head">
+                      <h3 class="sub-title">{{ g.title }}</h3>
+                      <span class="os-muted">{{ g.designs }}</span>
+                    </div>
+                    <div class="grid-wrap">
+                      <table class="blank-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Talla</th>
+                            <th scope="col" class="os-num">Llegaron</th>
+                            <th scope="col" class="os-num">Precio por unidad<small>Una suelta</small></th>
+                            <th scope="col" class="os-num">Precio por docena<small>12 de la misma talla</small></th>
+                            <th scope="col" class="os-num">Se paga</th>
+                            <th scope="col" class="os-num">Cada una</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (s of g.bought; track s.size) {
+                            <tr>
+                              <th scope="row" class="size">{{ s.size }}</th>
+                              <td class="os-num units" data-label="llegaron">{{ s.units }}</td>
+                              <td class="os-num unit-price" data-label="Por unidad">
+                                <os-field
+                                  [label]="'Precio por unidad de ' + g.title + ', talla ' + s.size"
+                                  labelHidden
+                                  prefix="Bs"
+                                  [error]="errors()['price.' + s.priceKey + '.unit']"
+                                >
+                                  <input
+                                    osControl
+                                    class="num"
+                                    inputmode="decimal"
+                                    autocomplete="off"
+                                    [value]="priceOf(s.priceKey).unit"
+                                    (input)="setPrice(s.priceKey, 'unit', $any($event.target).value)"
+                                  />
+                                </os-field>
+                              </td>
+                              <td class="os-num dozen-price" data-label="Por docena">
+                                <os-field
+                                  [label]="'Precio por docena de ' + g.title + ', talla ' + s.size"
+                                  labelHidden
+                                  prefix="Bs"
+                                  [error]="errors()['price.' + s.priceKey + '.dozen']"
+                                >
+                                  <input
+                                    osControl
+                                    class="num"
+                                    inputmode="decimal"
+                                    autocomplete="off"
+                                    [value]="priceOf(s.priceKey).dozen"
+                                    (input)="setPrice(s.priceKey, 'dozen', $any($event.target).value)"
+                                  />
+                                </os-field>
+                              </td>
+                              <td class="os-num charge">
+                                @if (s.hasPrice) {
+                                  <strong>{{ money(s.total) }}</strong>
+                                  <small>{{ chargeText(s) }}</small>
+                                } @else {
+                                  <os-badge tone="warning">Falta el precio</os-badge>
+                                }
+                              </td>
+                              <td class="os-num each" data-label="Cada una">{{ s.hasPrice ? money(s.baseCost) : '—' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <th scope="row" colspan="4">Total de esta prenda</th>
+                            <td class="os-num"><strong>{{ money(g.total) }}</strong></td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                }
+              }
+            }
+            @case ('mixed') {
+              @for (g of groups(); track g.key) {
+                @if (g.bought.length) {
+                  <div class="blank span">
+                    <div class="blank-head">
+                      <h3 class="sub-title">{{ g.title }}</h3>
+                      <span class="os-muted">{{ g.designs }}</span>
+                    </div>
+                    <div class="grid-wrap">
+                      <table class="blank-table mixed">
+                        <thead>
+                          <tr>
+                            <th scope="col">Tallas</th>
+                            <th scope="col" class="os-num">Llegaron</th>
+                            <th scope="col" class="os-num">Precio por unidad<small>Una suelta</small></th>
+                            <th scope="col" class="os-num">Precio por docena<small>12, de cualquier talla</small></th>
+                            <th scope="col" class="os-num">Se paga</th>
+                            <th scope="col" class="os-num">Cada una</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <th scope="row" class="size">{{ g.sizeRange }}</th>
+                            <td class="os-num units" data-label="llegaron">
+                              {{ g.units }}<small>{{ g.bySize }}</small>
+                            </td>
+                            <td class="os-num unit-price" data-label="Por unidad">
+                              <os-field [label]="'Precio por unidad de ' + g.title" labelHidden prefix="Bs" [error]="errors()['price.' + g.mixed.priceKey + '.unit']">
+                                <input
+                                  osControl
+                                  class="num"
+                                  inputmode="decimal"
+                                  autocomplete="off"
+                                  [value]="priceOf(g.mixed.priceKey).unit"
+                                  (input)="setPrice(g.mixed.priceKey, 'unit', $any($event.target).value)"
+                                />
+                              </os-field>
+                            </td>
+                            <td class="os-num dozen-price" data-label="Por docena">
+                              <os-field
+                                [label]="'Precio por docena surtida de ' + g.title"
+                                labelHidden
+                                prefix="Bs"
+                                [error]="errors()['price.' + g.mixed.priceKey + '.dozen']"
+                              >
+                                <input
+                                  osControl
+                                  class="num"
+                                  inputmode="decimal"
+                                  autocomplete="off"
+                                  [value]="priceOf(g.mixed.priceKey).dozen"
+                                  (input)="setPrice(g.mixed.priceKey, 'dozen', $any($event.target).value)"
+                                />
+                              </os-field>
+                            </td>
+                            <td class="os-num charge">
+                              @if (g.mixed.hasPrice) {
+                                <strong>{{ money(g.mixed.cents / 100) }}</strong>
+                                <small>{{ chargeText(g.mixed) }}</small>
+                              } @else {
+                                <os-badge tone="warning">Falta el precio</os-badge>
+                              }
+                            </td>
+                            <td class="os-num each" data-label="Cada una">{{ g.mixed.hasPrice ? money(g.mixed.baseCost) : '—' }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                }
+              }
+            }
+            @case ('total') {
+              <os-field
+                label="¿Cuánto pagaste por todas?"
+                span="third"
+                prefix="Bs"
+                [hint]="'Por las ' + blankUnits() + ' prendas lisas de este lote. Ej.: 1500'"
+                [error]="errors()['blankTotal']"
+              >
+                <input
+                  osControl
+                  class="num"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="blankTotal()"
+                  (input)="blankTotal.set($any($event.target).value); clearError('blankTotal')"
+                />
+              </os-field>
+              <div class="total-effect os-span-two-thirds">
+                @if (blankTotalEffect(); as effect) {
+                  <strong>{{ effect }}</strong>
+                  <small class="os-muted">Se reparte igual entre todas, sin importar la talla ni el tipo de prenda.</small>
+                } @else {
+                  <os-badge tone="warning">Falta el monto</os-badge>
+                }
               </div>
             }
           }
-          @if (!gridUnits()) {
-            <p class="os-muted span how">Cuando escribas cantidades en «¿Qué llegó?», aquí aparece cada talla para poner su precio.</p>
-          } @else {
+          @if (!blankUnits()) {
+            <p class="os-muted span how">Cuando escribas cantidades en «¿Qué llegó?», aquí aparece cada prenda para poner su precio.</p>
+          } @else if (blankMode() !== 'total') {
             <p class="os-muted span how remember">
               <mat-icon aria-hidden="true">history</mat-icon>
               Los precios se guardan al registrar la compra y se proponen la próxima vez. Sin precio, la prenda lisa cuenta como Bs 0.
@@ -335,7 +468,11 @@
       <os-form-section
         heading="¿Qué más pagaste?"
         icon="precision_manufacturing"
-        description="Estampado, bordado, transporte… Se suma al costo de cada prenda del lote."
+        [description]="
+          hasApparel()
+            ? 'Lo que pagaste para tener las prendas listas: estampado DTF y planchado en el taller, transporte… Se suma al costo de cada prenda.'
+            : 'Transporte, empaque, etiquetas… Se suma al costo de cada unidad del lote.'
+        "
       >
         @if (costsRemembered()) {
           <os-notice class="span" kind="info">Son los costos de tu última compra. Cambia los montos si esta vez fueron otros, o quítalos.</os-notice>
@@ -372,6 +509,7 @@
                     class="num"
                     inputmode="decimal"
                     autocomplete="off"
+                    [placeholder]="costPlaceholder(c.concept)"
                     [value]="c.amount"
                     (input)="setCost(i, { amount: $any($event.target).value })"
                   />
@@ -401,8 +539,8 @@
           <button type="button" class="chip" (click)="addCost()"><mat-icon aria-hidden="true">add</mat-icon>Otro costo</button>
         </div>
         <p class="os-muted span how">
-          <strong>Por prenda</strong>: el monto es por cada una (estampado a Bs 8 cada prenda). <strong>Todo el lote</strong>: un solo pago que se
-          reparte igual entre todas (transporte de Bs 30).
+          <strong>Por prenda</strong>: el monto es por cada una (estampado a Bs 6 cada prenda). <strong>Todo el lote</strong>: un solo pago que se
+          reparte igual entre todas (transporte de Bs 30, o el film DTF si te lo cobraron por metro).
         </p>
       </os-form-section>
 
@@ -454,7 +592,12 @@
         </div>
       </dl>
 
-      @if (unitCosts().length || others().length) {
+      @if (sameCost(); as cost) {
+        <div class="per-unit same">
+          <h3>Cada prenda te cuesta</h3>
+          <strong>{{ money(cost) }}</strong>
+        </div>
+      } @else if (unitCosts().length || others().length) {
         <div class="per-unit">
           <h3>Cada prenda te cuesta</h3>
           @for (g of unitCosts(); track g.key) {
@@ -480,6 +623,25 @@
               }
             </ul>
           }
+        </div>
+      }
+
+      @if (projection(); as p) {
+        <div class="projection">
+          <h3>Si vendes todo a tus precios</h3>
+          <dl class="receipt-lines">
+            <div>
+              <dt>Cobrarías</dt>
+              <dd>{{ money(p.revenue) }}</dd>
+            </div>
+            <div class="grand" [class.loss]="p.profit < 0">
+              <dt>
+                {{ p.profit < 0 ? 'Perderías' : 'Ganarías' }}<small>{{ money(p.perUnit) }} por prenda, {{ p.margin }} % de lo cobrado</small>
+              </dt>
+              <dd>{{ money(p.profit < 0 ? -p.profit : p.profit) }}</dd>
+            </div>
+          </dl>
+          <p class="os-muted">Sin descuentos ni envíos. Lo real lo ves luego en cada compra.</p>
         </div>
       }
 

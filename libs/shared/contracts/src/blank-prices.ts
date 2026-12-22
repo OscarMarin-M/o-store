@@ -24,6 +24,12 @@ export function blankPriceKey(garment: string, pocket: boolean, size: string): s
   return `${garment}|${blankHasPocket(garment, pocket) ? 1 : 0}|${size.trim().toUpperCase()}`;
 }
 
+/**
+ * «Talla» de los precios de docena surtida: el proveedor cobra la docena mezclando tallas
+ * (60 sudaderas = 5 docenas, sean S, M o L). Se guarda como una fila más de la tabla.
+ */
+export const BLANK_MIXED_SIZE = '*';
+
 /** Orden habitual de tallas; las que no están van al final, por nombre. */
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL'];
 const sizeRank = (s: string) => {

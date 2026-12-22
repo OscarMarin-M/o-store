@@ -21,6 +21,12 @@ export class PurchasesController {
     return this.purchases.list(storeId, query);
   }
 
+  @Get('overview')
+  @Roles('store_owner')
+  overview(@Param('storeId', ParseUUIDPipe) storeId: string) {
+    return this.purchases.overview(storeId);
+  }
+
   @Get(':purchaseId')
   @Roles('store_owner')
   get(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('purchaseId', ParseUUIDPipe) purchaseId: string) {

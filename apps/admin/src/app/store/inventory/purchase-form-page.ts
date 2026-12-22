@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import {
+  APPAREL_COST_SUGGESTIONS,
   APPAREL_MODULE,
+  BLANK_MIXED_SIZE,
   PURCHASE_COST_SUGGESTIONS,
   blankHasPocket,
   blankLotCost,
@@ -78,6 +80,18 @@ interface SizeColumn {
   baseCost: number;
 }
 
+/** Docena surtida: las docenas se cuentan con todas las tallas de la prenda juntas. */
+interface MixedCharge {
+  priceKey: string;
+  units: number;
+  dozens: number;
+  loose: number;
+  hasPrice: boolean;
+  /** Lo que se paga, en centavos exactos. */
+  cents: number;
+  baseCost: number;
+}
+
 /** Filas con la misma prenda lisa (tipo y bolsillo): comparten tallas y precios. */
 interface BlankGroup {
   key: string;
@@ -89,7 +103,26 @@ interface BlankGroup {
   sizes: SizeColumn[];
   /** Tallas que llegaron (las que piden precio). */
   bought: SizeColumn[];
+  /** «S 20, M 20, L 20». */
+  bySize: string;
+  /** «S–L»: de la primera a la última talla que llegó. */
+  sizeRange: string;
+  units: number;
+  mixed: MixedCharge;
   total: number;
+}
+
+/**
+ * Cómo cobró el proveedor las prendas lisas: cada talla con su precio (por unidad y por
+ * docena), docena surtida (un precio por docena mezclando tallas) o un monto por todas.
+ */
+export type BlankMode = 'size' | 'mixed' | 'total';
+const BLANK_MODES: readonly BlankMode[] = ['size', 'mixed', 'total'];
+
+/** Lo que se recuerda de la última compra (en este navegador). */
+interface PurchaseDefaults {
+  costs: Cost[];
+  blankMode: BlankMode;
 }
 
 /** Resultado de búsqueda: un diseño y color con sus tallas, o una variante suelta. */
@@ -141,16 +174,27 @@ function blankTitle(garment: string, pocket: boolean): string {
   return garment === 'hoodie' || garment === 'sweatshirt' ? `${name}, ${pocket ? 'con' : 'sin'} bolsillo` : name;
 }
 
-/** Un pago de transporte suele ser uno para todo el lote; lo demás, por prenda. */
-const isLotCost = (concept: string) => /transporte|env[ií]o|flete|pasaje|courier/i.test(concept);
+/** Un pago de transporte o de film por metro suele ser uno para todo el lote; lo demás, por prenda. */
+const isLotCost = (concept: string) => /transporte|env[ií]o|flete|pasaje|courier|metro|film/i.test(concept);
+
+/** Ejemplo de monto según lo que se pagó (estampado DTF de un emblema pequeño, planchado…). */
+export function costPlaceholder(concept: string): string {
+  const c = concept.toLowerCase();
+  if (c.includes('estampado') || c.includes('dtf')) return 'Ej.: 6';
+  if (c.includes('planchado')) return 'Ej.: 5';
+  if (c.includes('bordado')) return 'Ej.: 15';
+  if (isLotCost(concept)) return 'Ej.: 30';
+  return 'Ej.: 10';
+}
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
 
 /**
  * Inventario › Compras › Registrar compra: un lote de productos terminados con su costo.
- * Tres pasos (qué llegó, cuánto costaron las prendas lisas, qué más pagaste) y un resumen
- * al lado con lo que cuesta cada prenda. Con el módulo de ropa, las cantidades van por
- * talla y la prenda lisa se cobra por docenas y sueltas con los precios que se recuerdan.
+ * Cuatro pasos (qué llegó, cuánto costaron las prendas lisas, qué más pagaste, cuándo y
+ * de quién) y un resumen al lado con lo que cuesta cada prenda y lo que dejaría venderlo
+ * todo. Con el módulo de ropa, las cantidades van por talla y la prenda lisa se cobra por
+ * talla, por docena surtida o con un monto por todas.
  */
 @Component({
   selector: 'os-purchase-form-page',
@@ -176,9 +220,13 @@ export class PurchaseFormPage {
   protected readonly note = signal('');
   protected readonly rows = signal<GridRow[]>([]);
   protected readonly others = signal<OtherLine[]>([]);
-  protected readonly costs = signal<Cost[]>([{ concept: 'Estampado', amount: '', perUnit: true }]);
+  protected readonly costs = signal<Cost[]>([]);
   /** Los costos se propusieron de la última compra registrada. */
   protected readonly costsRemembered = signal(false);
+  protected readonly blankMode = signal<BlankMode>('size');
+  /** Monto por todas las prendas lisas («Un precio por todo»). */
+  protected readonly blankTotal = signal('');
+  protected readonly costPlaceholder = costPlaceholder;
   protected readonly saving = signal(false);
   protected readonly errors = signal<Record<string, string>>({});
 
@@ -199,7 +247,19 @@ export class PurchaseFormPage {
   /** Tallas de todas las filas, en el orden de la etiqueta. */
   protected readonly sizes = computed(() => [...new Set(this.rows().flatMap((r) => Object.keys(r.variants)))].sort(compareSizes));
 
+  /** Prendas lisas que llegan (todas las filas de tallas). */
+  protected readonly blankUnits = computed(() => this.rows().reduce((n, r) => n + this.rowTotal(r), 0));
+
+  /** «Un precio por todo»: centavos escritos (null si falta o no es válido). */
+  private readonly blankTotalCents = computed(() => {
+    const n = valid(price(this.blankTotal()));
+    return n === null ? null : cents(n);
+  });
+
   protected readonly groups = computed<BlankGroup[]>(() => {
+    const mode = this.blankMode();
+    const allUnits = this.blankUnits();
+    const totalCents = this.blankTotalCents();
     const byKey = new Map<string, { garment: string; pocket: boolean; rows: GridRow[] }>();
     for (const row of this.rows()) {
       const key = groupKey(row.garment, row.pocket);
@@ -208,23 +268,52 @@ export class PurchaseFormPage {
       byKey.set(key, group);
     }
     return [...byKey].map(([key, g]) => {
-      const sizes = [...new Set(g.rows.flatMap((r) => Object.keys(r.variants)))].sort(compareSizes).map((size): SizeColumn => {
-        // Las docenas se cuentan por talla en todo el lote, sumando diseños y colores.
-        const units = g.rows.reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
+      const names = [...new Set(g.rows.flatMap((r) => Object.keys(r.variants)))].sort(compareSizes);
+      // Las docenas se cuentan por talla en todo el lote, sumando diseños y colores.
+      const unitsOf = (size: string) => g.rows.reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
+      const units = names.reduce((n, size) => n + unitsOf(size), 0);
+
+      const mixedKey = blankPriceKey(g.garment, g.pocket, BLANK_MIXED_SIZE);
+      const mixedText = this.priceOf(mixedKey);
+      const mixedLot = blankLotCost(units, valid(price(mixedText.unit)), valid(price(mixedText.dozen)));
+      const mixed: MixedCharge = {
+        priceKey: mixedKey,
+        units,
+        dozens: mixedLot?.dozens ?? 0,
+        loose: mixedLot?.loose ?? units,
+        hasPrice: mixedLot !== null,
+        cents: mixedLot?.cents ?? 0,
+        baseCost: mixedLot && units ? Math.round(mixedLot.cents / units) / 100 : 0,
+      };
+      const evenCost = totalCents !== null && allUnits ? Math.round(totalCents / allUnits) / 100 : 0;
+
+      const sizes = names.map((size): SizeColumn => {
+        const sizeUnits = unitsOf(size);
         const priceKey = blankPriceKey(g.garment, g.pocket, size);
         const text = this.priceOf(priceKey);
-        const lot = blankLotCost(units, valid(price(text.unit)), valid(price(text.dozen)));
-        return {
-          size,
-          priceKey,
-          units,
+        const lot = blankLotCost(sizeUnits, valid(price(text.unit)), valid(price(text.dozen)));
+        const bySize = {
           dozens: lot?.dozens ?? 0,
-          loose: lot?.loose ?? units,
+          loose: lot?.loose ?? sizeUnits,
           hasPrice: lot !== null,
           total: (lot?.cents ?? 0) / 100,
-          baseCost: lot && units ? Math.round(lot.cents / units) / 100 : 0,
+          baseCost: lot && sizeUnits ? Math.round(lot.cents / sizeUnits) / 100 : 0,
         };
+        const shared =
+          mode === 'mixed'
+            ? { hasPrice: mixed.hasPrice, baseCost: mixed.baseCost }
+            : { hasPrice: totalCents !== null && totalCents > 0, baseCost: evenCost };
+        return { size, priceKey, units: sizeUnits, ...bySize, ...(mode === 'size' ? {} : shared) };
       });
+      const bought = sizes.filter((s) => s.units > 0);
+      const total =
+        mode === 'size'
+          ? sizes.reduce((n, s) => n + cents(s.total), 0) / 100
+          : mode === 'mixed'
+            ? mixed.cents / 100
+            : totalCents !== null && allUnits
+              ? Math.round((totalCents * units) / allUnits) / 100
+              : 0;
       return {
         key,
         title: blankTitle(g.garment, g.pocket),
@@ -232,10 +321,21 @@ export class PurchaseFormPage {
         pocket: g.pocket,
         designs: [...new Set(g.rows.map((r) => r.name))].join(', '),
         sizes,
-        bought: sizes.filter((s) => s.units > 0),
-        total: sizes.reduce((n, s) => n + cents(s.total), 0) / 100,
+        bought,
+        bySize: bought.map((s) => `${s.size} ${s.units}`).join(', '),
+        sizeRange: bought.length > 1 ? `${bought[0].size}–${bought[bought.length - 1].size}` : (bought[0]?.size ?? ''),
+        units,
+        mixed,
+        total,
       };
     });
+  });
+
+  /** Lo pagado por las prendas lisas, en centavos exactos (sin redondear cada una). */
+  private readonly blankCents = computed(() => {
+    const mode = this.blankMode();
+    if (mode === 'total') return this.blankUnits() ? (this.blankTotalCents() ?? 0) : 0;
+    return this.groups().reduce((n, g) => n + (mode === 'mixed' ? g.mixed.cents : g.sizes.reduce((m, s) => m + cents(s.total), 0)), 0);
   });
 
   /** Costo de compra por unidad de cada prenda lisa y talla. */
@@ -270,10 +370,23 @@ export class PurchaseFormPage {
       .filter((c) => c.amount > 0),
   );
 
-  protected readonly breakdown = computed(() => purchaseCosts(this.lines(), this.validCosts()));
+  /** Lo pagado por las prendas antes de la manufactura, exacto. */
+  protected readonly baseTotal = computed(
+    () => (this.blankCents() + this.others().reduce((n, l) => n + cents(amount(l.baseCost) ?? 0) * quantity(l.quantity), 0)) / 100,
+  );
 
-  /** Lo pagado por las prendas antes de la manufactura. */
-  protected readonly baseTotal = computed(() => this.lines().reduce((n, l) => n + cents(l.baseCost) * l.quantity, 0) / 100);
+  protected readonly breakdown = computed(() => purchaseCosts(this.lines(), this.validCosts(), this.baseTotal()));
+
+  /** Si se vende todo a los precios de hoy (sin descuentos ni envío). */
+  protected readonly projection = computed(() => {
+    const lines = this.lines();
+    const revenue = lines.reduce((n, l) => n + cents(l.item.priceBob) * l.quantity, 0) / 100;
+    const total = this.breakdown().total;
+    const units = this.breakdown().units;
+    if (!units || !revenue) return null;
+    const profit = Math.round((revenue - total) * 100) / 100;
+    return { revenue, profit, perUnit: Math.round((profit / units) * 100) / 100, margin: Math.round((profit / revenue) * 100) };
+  });
 
   /** Cada costo como aparece en el resumen: «Estampado, Bs 8 × 21» → Bs 168. */
   protected readonly costLines = computed(() => {
@@ -285,20 +398,37 @@ export class PurchaseFormPage {
     }));
   });
 
-  /** Lo que cuesta cada prenda, por prenda lisa y talla, para el resumen. */
+  /**
+   * Lo que cuesta cada prenda, por prenda lisa, para el resumen. Las tallas seguidas con el
+   * mismo costo van juntas («S M L Bs 28,67»), así el resumen cabe en la pantalla.
+   */
   protected readonly unitCosts = computed(() =>
     this.groups()
       .filter((g) => g.bought.length)
-      .map((g) => ({ key: g.key, title: g.title, sizes: g.bought.map((s) => ({ size: s.size, hasPrice: s.hasPrice, cost: this.finalCost(s.baseCost) })) })),
+      .map((g) => {
+        const chips: { size: string; hasPrice: boolean; cost: number }[] = [];
+        for (const s of g.bought) {
+          const cost = this.finalCost(s.baseCost);
+          const last = chips[chips.length - 1];
+          if (last && last.cost === cost && last.hasPrice === s.hasPrice) last.size += ` ${s.size}`;
+          else chips.push({ size: s.size, hasPrice: s.hasPrice, cost });
+        }
+        return { key: g.key, title: g.title, sizes: chips };
+      }),
   );
+
+  /** Todas las prendas del lote cuestan lo mismo (un precio por todo, sin otros productos). */
+  protected readonly sameCost = computed(() => {
+    const chips = this.unitCosts().flatMap((g) => g.sizes);
+    return !this.others().length && chips.length > 0 && chips.every((c) => c.hasPrice && c.cost === chips[0].cost) ? chips[0].cost : null;
+  });
 
   /** Propuestas para añadir un costo que aún no está. */
   protected readonly costChips = computed(() => {
     const used = new Set(this.costs().map((c) => c.concept.trim().toLowerCase()));
-    return PURCHASE_COST_SUGGESTIONS.filter((s) => !(this.hasApparel() && s === 'Prenda lisa') && !used.has(s.toLowerCase()));
+    const all = this.hasApparel() ? [...APPAREL_COST_SUGGESTIONS, ...PURCHASE_COST_SUGGESTIONS] : PURCHASE_COST_SUGGESTIONS;
+    return all.filter((s) => !used.has(s.toLowerCase()));
   });
-
-  protected readonly gridUnits = computed(() => this.rows().reduce((n, r) => n + this.rowTotal(r), 0));
 
   constructor() {
     warnBeforeUnload(() => this.hasUnsavedChanges());
@@ -306,7 +436,7 @@ export class PurchaseFormPage {
       const store = this.store();
       if (!store) return;
       untracked(() => {
-        this.restoreCosts(store.id);
+        this.restoreDefaults(store.id);
         if (this.hasApparel()) void this.loadSaved(store.id);
         // La lista ya está lista cuando se abre la búsqueda.
         this.searchProducts('');
@@ -317,7 +447,12 @@ export class PurchaseFormPage {
   hasUnsavedChanges(): boolean {
     return (
       !this.saving() &&
-      (this.rows().length > 0 || this.others().length > 0 || !!this.supplier().trim() || !!this.note().trim() || Object.keys(this.edits()).length > 0)
+      (this.rows().length > 0 ||
+        this.others().length > 0 ||
+        !!this.supplier().trim() ||
+        !!this.note().trim() ||
+        !!this.blankTotal().trim() ||
+        Object.keys(this.edits()).length > 0)
     );
   }
 
@@ -330,27 +465,38 @@ export class PurchaseFormPage {
     }
   }
 
-  // ---- Costos de la última compra (en este navegador) ----
+  // ---- Costos y forma de cobro de la última compra (en este navegador) ----
 
-  private costsKey(storeId: string): string {
-    return `os:purchase-costs:${storeId}`;
+  private defaultsKey(storeId: string): string {
+    return `os:purchase-defaults:${storeId}`;
   }
 
-  private restoreCosts(storeId: string): void {
+  /** Propone lo de la última compra; sin ella, el estampado DTF y el planchado (ropa). */
+  private restoreDefaults(storeId: string): void {
+    const initial: Cost[] = this.hasApparel()
+      ? [
+          { concept: 'Estampado DTF', amount: '', perUnit: true },
+          { concept: 'Planchado', amount: '', perUnit: true },
+        ]
+      : [];
+    this.costs.set(initial);
     try {
-      const raw = localStorage.getItem(this.costsKey(storeId));
-      const list = raw ? (JSON.parse(raw) as Cost[]) : null;
-      if (!Array.isArray(list) || !list.length) return;
-      this.costs.set(list.map((c) => ({ concept: String(c.concept ?? ''), amount: String(c.amount ?? ''), perUnit: c.perUnit !== false })));
-      this.costsRemembered.set(true);
+      const raw = localStorage.getItem(this.defaultsKey(storeId));
+      const saved = raw ? (JSON.parse(raw) as Partial<PurchaseDefaults>) : null;
+      if (saved?.blankMode && BLANK_MODES.includes(saved.blankMode)) this.blankMode.set(saved.blankMode);
+      if (Array.isArray(saved?.costs) && saved.costs.length) {
+        this.costs.set(saved.costs.map((c) => ({ concept: String(c.concept ?? ''), amount: String(c.amount ?? ''), perUnit: c.perUnit !== false })));
+        this.costsRemembered.set(true);
+      }
     } catch {
       // Un dato viejo o roto no impide registrar: se queda la propuesta inicial.
     }
   }
 
-  private rememberCosts(storeId: string, costs: Cost[]): void {
+  private rememberDefaults(storeId: string, costs: Cost[]): void {
     try {
-      localStorage.setItem(this.costsKey(storeId), JSON.stringify(costs));
+      const defaults: PurchaseDefaults = { costs, blankMode: this.blankMode() };
+      localStorage.setItem(this.defaultsKey(storeId), JSON.stringify(defaults));
     } catch {
       // Sin almacenamiento, la próxima compra empieza con la propuesta inicial.
     }
@@ -371,8 +517,13 @@ export class PurchaseFormPage {
     this.clearError(`price.${key}.${field}`);
   }
 
+  protected setBlankMode(mode: BlankMode): void {
+    this.blankMode.set(mode);
+    this.errors.set({});
+  }
+
   /** «1 docena + 2 sueltas», «2 docenas», «5 sueltas». */
-  protected chargeText(col: SizeColumn): string {
+  protected chargeText(col: { dozens: number; loose: number }): string {
     const parts: string[] = [];
     if (col.dozens) parts.push(`${col.dozens} ${col.dozens === 1 ? 'docena' : 'docenas'}`);
     if (col.loose) parts.push(`${col.loose} ${col.loose === 1 ? 'suelta' : 'sueltas'}`);
@@ -396,6 +547,14 @@ export class PurchaseFormPage {
   protected sizeTotal(size: string): number {
     return this.rows().reduce((n, r) => n + (r.variants[size] ? quantity(r.quantities[size]) : 0), 0);
   }
+
+  /** «Bs 1.500 ÷ 62 = Bs 24,19 cada una». */
+  protected readonly blankTotalEffect = computed(() => {
+    const t = this.blankTotalCents();
+    const units = this.blankUnits();
+    if (t === null || !units) return null;
+    return `${this.money(t / 100)} ÷ ${units} = ${this.money(Math.round(t / units) / 100)} cada una`;
+  });
 
   /** «× 21 = Bs 168» o «÷ 21 = Bs 1,43 c/u»: lo que hace el costo en este lote. */
   protected costEffect(c: Cost): string | null {
@@ -597,13 +756,18 @@ export class PurchaseFormPage {
       }
       if (!this.rowTotal(row)) errors[`row.${row.key}`] = 'Escribe cuántas llegaron de alguna talla, o quita la fila';
     }
+    const checkPrice = (key: string) => {
+      const text = this.priceOf(key);
+      if (Number.isNaN(price(text.unit))) errors[`price.${key}.unit`] = 'Ej.: 20 o 17,50';
+      if (Number.isNaN(price(text.dozen))) errors[`price.${key}.dozen`] = 'Ej.: 210';
+    };
+    const mode = this.blankMode();
     for (const group of this.groups()) {
-      for (const col of group.bought) {
-        const text = this.priceOf(col.priceKey);
-        if (Number.isNaN(price(text.unit))) errors[`price.${col.priceKey}.unit`] = 'Ej.: 20 o 17,50';
-        if (Number.isNaN(price(text.dozen))) errors[`price.${col.priceKey}.dozen`] = 'Ej.: 210';
-      }
+      if (!group.bought.length) continue;
+      if (mode === 'size') for (const col of group.bought) checkPrice(col.priceKey);
+      if (mode === 'mixed') checkPrice(group.mixed.priceKey);
     }
+    if (mode === 'total' && this.blankUnits() && Number.isNaN(price(this.blankTotal()))) errors['blankTotal'] = 'Ej.: 1500 o 1500,50';
     this.others().forEach((l, i) => {
       if (quantity(l.quantity) < 1) errors[`other.${i}.quantity`] = 'Al menos 1';
       if (amount(l.baseCost) === null) errors[`other.${i}.baseCost`] = 'Ej.: 45 o 45,50';
@@ -618,19 +782,22 @@ export class PurchaseFormPage {
     return errors;
   }
 
-  /** Precios de las tallas compradas que cambiaron (sin ninguno, se borra el guardado). */
+  /** Precios usados en esta compra que cambiaron (sin ninguno, se borra el guardado). */
   private changedPrices(): BlankPriceRowInput[] {
     const rows: BlankPriceRowInput[] = [];
+    const push = (group: BlankGroup, key: string, size: string) => {
+      const edited = this.edits()[key];
+      if (!edited) return;
+      const unit = price(edited.unit);
+      const dozen = price(edited.dozen);
+      const saved = this.saved()[key];
+      if (unit === (saved?.unit ?? null) && dozen === (saved?.dozen ?? null)) return;
+      rows.push({ garment: group.garment, pocket: group.pocket, size, unitPrice: unit, dozenPrice: dozen });
+    };
     for (const group of this.groups()) {
-      for (const col of group.bought) {
-        const edited = this.edits()[col.priceKey];
-        if (!edited) continue;
-        const unit = price(edited.unit);
-        const dozen = price(edited.dozen);
-        const saved = this.saved()[col.priceKey];
-        if (unit === (saved?.unit ?? null) && dozen === (saved?.dozen ?? null)) continue;
-        rows.push({ garment: group.garment, pocket: group.pocket, size: col.size, unitPrice: unit, dozenPrice: dozen });
-      }
+      if (!group.bought.length) continue;
+      if (this.blankMode() === 'size') for (const col of group.bought) push(group, col.priceKey, col.size);
+      if (this.blankMode() === 'mixed') push(group, group.mixed.priceKey, BLANK_MIXED_SIZE);
     }
     return rows;
   }
@@ -652,11 +819,13 @@ export class PurchaseFormPage {
       note: this.note().trim() || null,
       items: lines.map((l) => ({ productId: l.item.productId, variantId: l.item.variantId, quantity: l.quantity, baseCost: l.baseCost })),
       costs: costs.map((c) => ({ concept: c.concept.trim(), amount: amount(c.amount) ?? 0, perUnit: c.perUnit })),
+      // Lo que cobró el proveedor, exacto: cada unidad va redondeada al centavo.
+      baseTotal: this.baseTotal(),
     };
     this.saving.set(true);
     try {
       const saved = await this.api.create(store.id, input);
-      this.rememberCosts(store.id, costs);
+      this.rememberDefaults(store.id, costs);
       this.toast.ok(`Compra ${formatPurchaseNumber(saved.number)} registrada: ${saved.units} unidades sumadas al stock`, {
         label: 'Ver compra',
         commands: ['/tienda', store.id, 'inventario', 'compras', saved.id],
@@ -671,7 +840,12 @@ export class PurchaseFormPage {
       }
       await this.router.navigate(['/tienda', store.id, 'inventario', 'compras']);
     } catch (e) {
-      this.errors.set({ ...this.mapApiErrors(apiFields(e), lines, costs), form: apiMessage(e, 'No se pudo registrar la compra. Inténtalo otra vez') });
+      const fields = this.mapApiErrors(apiFields(e), lines, costs);
+      // El total no tiene campo propio salvo con «Un precio por todo»: va en el aviso.
+      const base = fields['baseTotal'];
+      delete fields['baseTotal'];
+      if (base && this.blankMode() === 'total') fields['blankTotal'] = base;
+      this.errors.set({ ...fields, form: base && this.blankMode() !== 'total' ? base : apiMessage(e, 'No se pudo registrar la compra. Inténtalo otra vez') });
       this.saving.set(false);
     }
   }

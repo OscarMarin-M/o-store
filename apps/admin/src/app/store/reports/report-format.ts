@@ -14,7 +14,8 @@ export function changeText(current: number, previous: number, against: string): 
   if (change === 0) return { icon: 'trending_flat', text: `Igual que ${against}` };
   return {
     icon: change > 0 ? 'trending_up' : 'trending_down',
-    text: `${change > 0 ? '+' : '−'}${percent.format(Math.abs(change))} % frente a ${against}`,
+    // «frente a el periodo anterior» → «frente al periodo anterior».
+    text: `${change > 0 ? '+' : '−'}${percent.format(Math.abs(change))} % frente a ${against}`.replace(/ a el /, ' al '),
   };
 }
 
