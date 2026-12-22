@@ -39,7 +39,7 @@ Datos que cruzan y deben coincidir:
 - **Origen de cada acción** en O-stores (`ACTION_ORIGINS`: online, whatsapp, admin, counter, system). Cuando Ota haga acciones del dueño (cerrar venta, cambiar estado, stock), deben quedar con origen `whatsapp` y el usuario vinculado como autor.
 - **Opciones de tienda:** `assistant` y `assistant_owner` en `platform.stores.features`; solo las activa el super_admin. `OwnerPassGuard` las comprueba en cada consulta del dueño.
 - **Teléfonos:** los pedidos por teléfono se buscan por los últimos 8 dígitos.
-- **Números de WhatsApp (decisión de Oscar 2026-12-10):** cada tienda tiene su propio número, sus accesos y su disponibilidad de Ota (conexión por negocio en el motor). Primero se usa el número de Oscar, +591 72097731 (también el WhatsApp provisional de O-store en el admin), y después uno propio solo para O-store. **Requisito: el número debe seguir funcionando en la app de WhatsApp**, así que solo puede conectarse a la Cloud API con la «coexistencia» (app WhatsApp Business ≥ 2.24.17); sin confirmar para +591. Hasta comprobarlo, las pruebas usan el número de prueba de Meta con el celular de Oscar como destinatario.
+- **Números de WhatsApp (decisión de Oscar 2026-12-10):** cada tienda tiene su propio número, sus accesos y su disponibilidad de Ota (conexión por negocio en el motor). El personal de Oscar, +591 72097731 (también el WhatsApp provisional de O-store en el admin), queda solo como destinatario de pruebas. Desde el 2026-12-20 Oscar tiene un chip Entel nuevo para probar Ota desde cero: **+591 74023540** (SIM 2 de su celular; registrado a su nombre, sin crédito todavía: hace falta una recarga pequeña para recibir el SMS de verificación). Recomendado: conectarlo directo a la Cloud API sin instalar WhatsApp en ese chip (un número en la Cloud API deja de usarse en la app, salvo con «coexistencia», que pide Embedded Signup y app WhatsApp Business ≥ 2.24.17, sin confirmar para +591). Mientras tanto, las pruebas usan el número de prueba de Meta con el celular de Oscar como destinatario.
 
 ## Despliegue conjunto (borrador; decide Oscar)
 
@@ -54,8 +54,8 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 
 ## Hoja de ruta conjunta
 
-1. **Pruebas al 100 % (2026-12-10)**: QR real, datos de O-store, segunda cuenta de Google, PNG de emblema, Vender, Inventario, Reportes día a día y bitácora, Ota para ti con la opción activada. Antes, Oscar aplica `db/sql-editor/pendiente.sql` (migraciones 0012 y 0013). Ampliar e2e (emblemas, encomienda, pedido manual, mostrador).
-2. **Meta, fase 0** (Oscar, sin código): portafolio comercial, app, número de prueba. Luego túnel hacia el 3100 y webhook verificado.
+1. **Pruebas al 100 %**: hechas el 2026-12-20 y 2026-12-22, salvo la segunda cuenta de Google. Falta ampliar e2e (emblemas, encomienda con guía, pedido manual, mostrador).
+2. **Meta, fase 0** (Oscar, sin código; siguiente paso): portafolio comercial, app de desarrollador con el número de prueba, token permanente de usuario de sistema y luego el chip 74023540. Después, túnel hacia el 3100 (cloudflared) y webhook verificado.
 3. **Despliegue** de los dos (ver arriba).
 4. **Ota para el dueño con acciones** con confirmación (cerrar venta, cambiar estado, movimientos de stock), anotadas con origen `whatsapp` y autor.
 5. **Ota crea pedidos** para negocios sin tienda web.
@@ -67,3 +67,4 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 - 2026-12-10: decisión de números por tienda y requisito de coexistencia (ver «Números de WhatsApp»). `.env` del motor y `ASSISTANT_*` de O-stores configurados en desarrollo.
 - 2026-12-10: canal de pedido `whatsapp` para compras con el enlace de carrito de Ota y origen por acción en O-stores (migración `tenant/base/0013_activity_origin.sql`). El motor no cambia.
 - 2026-12-10: arrancar el motor con `npm start` (lee `.env`); `node dist/main.js` a secas usa un secreto de desarrollo y todo pase da «Pase inválido o vencido». En O-stores, una encomienda «Enviada» cuenta como terminada (`isCarrierDispatch`): las consultas del dueño por la vista «por entregar» ya no la incluyen. El admin explica Ota con una conversación simulada (WhatsApp › Ota). El motor no cambia.
+- 2026-12-22: chip de pruebas de Ota (Entel 74023540) y hoja de ruta al día. En O-stores, los avisos del detalle de pedido distinguen «Gratis» (tu WhatsApp) de «Ota (premium)», y el pago con QR pide n.º de transacción. El motor no cambia.
