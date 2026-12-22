@@ -349,4 +349,11 @@ describe('pedidos (Postgres en memoria)', () => {
     expect(gorraRow).toMatchObject({ currency: 'USD', price: 10, priceBob: 69.6 });
     expect((await orders.sellable(storeId, 'taza'))[0].stock).toBeNull();
   });
+
+  it('con un producto, trae solo sus variantes aunque no se busque nada', async () => {
+    const [first] = await orders.sellable(storeId, 'nandu');
+    const all = await orders.sellable(storeId, '', first.productId);
+    expect(all.map((s) => s.variantLabel)).toEqual(['S', 'M']);
+    expect(all.every((s) => s.productId === first.productId)).toBe(true);
+  });
 });

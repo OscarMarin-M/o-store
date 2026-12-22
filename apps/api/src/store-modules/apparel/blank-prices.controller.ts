@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { blankPriceMatchSchema, blankPricesInputSchema, type BlankPriceMatchInput, type BlankPricesInput } from '@o-stores/contracts';
 import { Roles } from '../../auth/decorators';
 import { ZodBody } from '../../common/zod-body.pipe';
@@ -15,13 +15,14 @@ export class BlankPricesController {
     return this.prices.list(storeId);
   }
 
-  @Put()
+  /** Guarda o actualiza los precios del lote (los demás no cambian; sin precios, se borra). */
+  @Patch()
   @Roles('store_owner')
-  replace(@Param('storeId', ParseUUIDPipe) storeId: string, @Body(new ZodBody(blankPricesInputSchema)) body: BlankPricesInput) {
-    return this.prices.replace(storeId, body.rows);
+  upsert(@Param('storeId', ParseUUIDPipe) storeId: string, @Body(new ZodBody(blankPricesInputSchema)) body: BlankPricesInput) {
+    return this.prices.upsert(storeId, body.rows);
   }
 
-  /** Para Compras por lote: prenda, talla y costo propuesto de cada línea. */
+  /** Para Compras por lote: prenda, talla, color y precios guardados de cada línea. */
   @Post('match')
   @HttpCode(200)
   @Roles('store_owner')

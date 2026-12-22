@@ -5,6 +5,8 @@
 
 .layout {
   display: grid;
+  // minmax(0, …): la cuadrícula de tallas se desliza dentro de su marco en vez de ensanchar la página.
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--os-space-4);
   max-width: 980px;
 }
@@ -78,6 +80,183 @@
   white-space: nowrap;
 }
 
+.result-sizes {
+  display: block;
+  font-size: var(--os-text-sm);
+}
+
+// Explicaciones de cómo se calcula, junto a lo que explican.
+.how {
+  max-width: 75ch;
+  margin: 0;
+  font-size: var(--os-text-sm);
+  line-height: 1.5;
+
+  strong {
+    color: var(--os-color-text);
+    font-weight: 600;
+  }
+}
+
+.group {
+  display: grid;
+  gap: var(--os-space-2);
+  min-width: 0;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-2);
+  margin: var(--os-space-2) 0 0;
+  font-size: var(--os-text-base);
+  font-weight: 700;
+
+  mat-icon {
+    color: var(--os-color-info);
+  }
+}
+
+// La cuadrícula se desliza de lado en pantallas angostas; el diseño queda fijo a la izquierda.
+.grid-wrap {
+  // relative: las etiquetas ocultas (posición absoluta) de cada celda quedan dentro del marco y no ensanchan la página.
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--os-color-line);
+  border-radius: var(--os-radius-panel);
+}
+
+.size-grid {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--os-space-2) var(--os-space-3);
+    border-bottom: 1px solid var(--os-color-line);
+    text-align: left;
+    // Arriba: un error bajo un campo no descuadra la fila.
+    vertical-align: top;
+  }
+
+  thead th {
+    font-size: var(--os-text-sm);
+    font-weight: 600;
+    color: var(--os-color-text-muted);
+    white-space: nowrap;
+  }
+
+  thead th.os-num {
+    color: var(--os-color-text);
+    font-size: var(--os-text-base);
+  }
+
+  .os-num {
+    text-align: right;
+  }
+
+  .head-col {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 180px;
+    max-width: 240px;
+    background: var(--os-color-surface);
+    font-weight: 400;
+
+    > * {
+      display: block;
+    }
+
+    small {
+      display: block;
+      color: var(--os-color-text-muted);
+      font-size: var(--os-text-sm);
+    }
+  }
+
+  tbody:not(.summary) .head-col {
+    padding-top: calc(var(--os-space-2) + 6px);
+  }
+
+  .tail-col {
+    width: 1%;
+  }
+
+  os-field {
+    display: block;
+    width: 72px;
+    margin-left: auto;
+  }
+
+  .price {
+    width: 100%;
+  }
+
+  .qty {
+    width: 100%;
+  }
+
+  .no-size {
+    display: inline-block;
+    padding-top: 8px;
+  }
+
+  // Lo calculado y los precios: superficie algo más clara, separada de las cantidades.
+  .summary {
+    background: var(--os-color-surface-raised);
+
+    .head-col {
+      background: var(--os-color-surface-raised);
+      font-weight: 600;
+    }
+
+    td {
+      white-space: nowrap;
+    }
+
+    td.os-num small {
+      display: block;
+      color: var(--os-color-text-muted);
+      font-size: var(--os-text-sm);
+    }
+
+    tr:first-child > * {
+      border-top: 2px solid var(--os-color-line);
+    }
+
+    tr:last-child > * {
+      border-bottom: 0;
+    }
+  }
+
+  .final td {
+    font-weight: 700;
+  }
+
+  .os-icon-button {
+    margin-top: 2px;
+  }
+
+  // En el celular caben tres o cuatro tallas a la vista; el resto, deslizando.
+  @media (max-width: 560px) {
+    th,
+    td {
+      padding: var(--os-space-2) 6px;
+    }
+
+    .head-col {
+      min-width: 112px;
+      max-width: 128px;
+      font-size: var(--os-text-sm);
+    }
+
+    os-field {
+      width: 56px;
+    }
+  }
+}
+
 .lines {
   // Todas las celdas arriba: un error bajo un campo no descuadra la fila.
   td {
@@ -141,16 +320,4 @@
 .totals {
   max-width: 360px;
   margin-left: auto;
-}
-
-.table-hint {
-  margin: 0;
-}
-
-// Origen del costo propuesto, debajo del campo.
-.cost-from {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--os-text-sm);
-  text-align: right;
 }

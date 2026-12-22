@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
 /*
- * Prendas lisas (módulo apparel, decisión de Oscar 2026-12-22): el proveedor cobra
- * distinto por tipo de prenda, bolsillo y talla (sudadera M a Bs 210 la docena, L a
- * 220…). La tienda guarda esa tabla y Compras por lote propone con ella el costo de
- * compra de cada línea (producto o variante), según su prenda, bolsillo y talla.
+ * Prendas lisas (módulo apparel, decisiones de Oscar 2026-12-22): el proveedor cobra
+ * distinto por tipo de prenda, bolsillo y talla, y más barato por docena (sudadera M a
+ * Bs 20 la unidad o Bs 210 la docena). Compras por lote pide esos precios en el mismo
+ * formulario, los recuerda para la próxima compra y calcula el costo de compra de cada
+ * talla: las docenas completas a precio docena y lo que sobra a precio unidad.
  */
 
 const money = z
@@ -13,26 +14,48 @@ const money = z
   .max(999_999.99)
   .multipleOf(0.01, 'Máximo dos decimales');
 
-/** Cómo vende el proveedor: por unidad, media docena o docena (se puede escribir otro número). */
-export const BLANK_PACK_SIZES = [
-  { value: 1, label: 'Unidad' },
-  { value: 6, label: 'Media docena' },
-  { value: 12, label: 'Docena' },
-] as const;
-
 /** El bolsillo solo cuenta en sudaderas. */
 export function blankHasPocket(garment: string | null, pocket: boolean | null | undefined): boolean {
   return (garment === 'hoodie' || garment === 'sweatshirt') && pocket === true;
 }
 
-/** Costo por unidad en Bs (redondeado al centavo): Bs 220 la docena = 18,33. */
-export function blankUnitCost(packPrice: number, packSize: number): number {
-  return Math.round((packPrice * 100) / packSize) / 100;
-}
-
 /** Clave de una fila: prenda, bolsillo y talla (sin distinguir mayúsculas). */
 export function blankPriceKey(garment: string, pocket: boolean, size: string): string {
   return `${garment}|${blankHasPocket(garment, pocket) ? 1 : 0}|${size.trim().toUpperCase()}`;
+}
+
+/** Orden habitual de tallas; las que no están van al final, por nombre. */
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL'];
+const sizeRank = (s: string) => {
+  const i = SIZE_ORDER.indexOf(s.toUpperCase());
+  return i === -1 ? SIZE_ORDER.length : i;
+};
+export function compareSizes(a: string, b: string): number {
+  return sizeRank(a) - sizeRank(b) || a.localeCompare(b);
+}
+
+export interface BlankLotCost {
+  /** Docenas completas cobradas a precio docena. */
+  dozens: number;
+  /** Unidades sueltas cobradas a precio unidad. */
+  loose: number;
+  /** Costo de todas las prendas lisas de esa talla, en centavos. */
+  cents: number;
+}
+
+/**
+ * Costo de `quantity` prendas lisas de una talla: cada docena completa a precio docena y
+ * lo que sobra a precio unidad. Sin precio docena, todo va por unidad; sin precio unidad,
+ * las sueltas cuestan la doceava parte de la docena. null si no hay ningún precio.
+ */
+export function blankLotCost(quantity: number, unitPrice: number | null, dozenPrice: number | null): BlankLotCost | null {
+  if (unitPrice === null && dozenPrice === null) return null;
+  const q = Math.max(0, Math.floor(quantity));
+  const dozens = dozenPrice !== null ? Math.floor(q / 12) : 0;
+  const loose = q - dozens * 12;
+  const dozenCents = dozenPrice !== null ? Math.round(dozenPrice * 100) : 0;
+  const unitCents = unitPrice !== null ? Math.round(unitPrice * 100) : dozenCents / 12;
+  return { dozens, loose, cents: Math.round(dozens * dozenCents + loose * unitCents) };
 }
 
 export const blankPriceRowSchema = z.strictObject({
@@ -44,14 +67,15 @@ export const blankPriceRowSchema = z.strictObject({
     .min(1, 'Escribe la talla. Ej.: M')
     .max(20, 'Máximo 20 caracteres')
     .transform((s) => s.toUpperCase()),
-  packPrice: money,
-  packSize: z.number({ error: 'Escribe cuántas unidades trae' }).int('Debe ser un número entero').min(1, 'Al menos 1').max(1000),
+  /** Sin precio unidad ni docena, la fila se borra. */
+  unitPrice: money.nullable().default(null),
+  dozenPrice: money.nullable().default(null),
 });
 export type BlankPriceRowInput = z.infer<typeof blankPriceRowSchema>;
 
-/** La tabla completa: guardar reemplaza la anterior. */
+/** Precios que se guardan o actualizan (el resto de la tabla no cambia). */
 export const blankPricesInputSchema = z
-  .strictObject({ rows: z.array(blankPriceRowSchema).max(300, 'Máximo 300 filas') })
+  .strictObject({ rows: z.array(blankPriceRowSchema).min(1).max(300, 'Máximo 300 filas') })
   .superRefine((input, ctx) => {
     const seen = new Set<string>();
     input.rows.forEach((row, i) => {
@@ -66,13 +90,13 @@ export interface BlankPriceDto {
   garment: string;
   pocket: boolean;
   size: string;
-  packPrice: number;
-  packSize: number;
-  /** Costo por unidad en Bs. */
-  unitCost: number;
+  /** Bs por una prenda suelta. */
+  unitPrice: number | null;
+  /** Bs por 12 de la misma talla. */
+  dozenPrice: number | null;
 }
 
-/** Productos o variantes de un lote para los que se busca su precio de prenda lisa. */
+/** Productos o variantes de un lote para los que se busca su prenda lisa. */
 export const blankPriceMatchSchema = z.strictObject({
   items: z
     .array(z.strictObject({ productId: z.uuid(), variantId: z.uuid().nullable().default(null) }))
@@ -89,6 +113,9 @@ export interface BlankPriceMatchDto {
   pocket: boolean;
   /** Talla de la variante (su opción «Talla»); null si no tiene. */
   size: string | null;
-  /** Costo por unidad de la tabla; null si no hay fila para esa prenda y talla. */
-  unitCost: number | null;
+  /** Las demás opciones de la variante (el color): «Negro»; null si no tiene. */
+  label: string | null;
+  /** Precios guardados para esa prenda y talla. */
+  unitPrice: number | null;
+  dozenPrice: number | null;
 }

@@ -63,8 +63,9 @@ export class OrdersApi {
     return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/counter`, input));
   }
 
-  sellable(storeId: string, q: string): Promise<SellableDto[]> {
-    const params = new HttpParams().set('q', q);
+  sellable(storeId: string, q: string, productId?: string): Promise<SellableDto[]> {
+    let params = new HttpParams().set('q', q);
+    if (productId) params = params.set('productId', productId);
     return firstValueFrom(this.http.get<SellableDto[]>(`${this.base(storeId)}/sellable`, { params }));
   }
 

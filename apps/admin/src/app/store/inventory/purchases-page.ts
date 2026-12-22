@@ -27,9 +27,6 @@ export function formatPurchaseDay(ymd: string): string {
           <p class="os-muted lead">Cada lote que llega: suma el stock y guarda cuánto te costó cada unidad, con la manufactura.</p>
         </div>
         <div class="actions">
-          @if (store.modules.includes('apparel')) {
-            <a mat-button [routerLink]="['/tienda', store.id, 'inventario', 'compras', 'prendas-lisas']"><mat-icon>checkroom</mat-icon>Prendas lisas</a>
-          }
           <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'inventario', 'compras', 'nueva']">
             <mat-icon>add</mat-icon>Registrar compra
           </a>

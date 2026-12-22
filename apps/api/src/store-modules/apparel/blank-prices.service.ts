@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   blankHasPocket,
   blankPriceKey,
-  blankUnitCost,
+  compareSizes,
   type BlankPriceDto,
   type BlankPriceMatchDto,
   type BlankPriceMatchInput,
@@ -19,23 +19,20 @@ interface PriceRow {
   garment: string;
   pocket: boolean;
   size: string;
-  packPrice: string | number;
-  packSize: number;
+  unitPrice: string | number | null;
+  dozenPrice: string | number | null;
 }
 
-/** Orden habitual de tallas; las que no están van al final, por nombre. */
-const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL'];
-const sizeRank = (s: string) => {
-  const i = SIZE_ORDER.indexOf(s.toUpperCase());
-  return i === -1 ? SIZE_ORDER.length : i;
-};
+const PRICE_COLUMNS = ['garment', 'pocket', 'size', 'unitPrice', 'dozenPrice'] as const;
 
 /** Nombre de la opción de talla en las variantes. */
 const isSizeOption = (name: string) => /^tall(a|e)s?$|^size$/i.test(name.trim());
 
+const price = (v: string | number | null) => (v === null ? null : Number(v));
+
 /**
- * Precios de prendas lisas (módulo apparel): por prenda, bolsillo y talla.
- * Compras por lote los usa para proponer el costo de compra de cada línea.
+ * Precios de prendas lisas (módulo apparel): por prenda, bolsillo y talla, por unidad y
+ * por docena. Compras por lote los pide en su formulario y los recuerda aquí.
  */
 @Injectable()
 export class BlankPricesService {
@@ -45,39 +42,44 @@ export class BlankPricesService {
     const tenant = await this.tenants.forStore(storeId);
     requireModule(tenant.modules, 'apparel');
     const db = tenant.db as unknown as AnyDb;
-    const rows = (await db.selectFrom('apparel_blank_prices').select(['garment', 'pocket', 'size', 'packPrice', 'packSize']).execute()) as PriceRow[];
+    const rows = (await db.selectFrom('apparel_blank_prices').select([...PRICE_COLUMNS]).execute()) as PriceRow[];
     return rows
       .map((r) => this.toDto(r))
-      .sort((a, b) => a.garment.localeCompare(b.garment) || Number(a.pocket) - Number(b.pocket) || sizeRank(a.size) - sizeRank(b.size) || a.size.localeCompare(b.size));
+      .sort((a, b) => a.garment.localeCompare(b.garment) || Number(a.pocket) - Number(b.pocket) || compareSizes(a.size, b.size));
   }
 
-  /** Guarda la tabla completa (reemplaza la anterior) en una sola transacción. */
-  async replace(storeId: string, rows: BlankPriceRowInput[]): Promise<BlankPriceDto[]> {
+  /**
+   * Guarda o actualiza los precios recibidos (una fila sin ningún precio se borra); el
+   * resto de la tabla no cambia. Todo en una transacción.
+   */
+  async upsert(storeId: string, rows: BlankPriceRowInput[]): Promise<BlankPriceDto[]> {
     const tenant = await this.tenants.forStore(storeId);
     requireModule(tenant.modules, 'apparel');
     await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema) as unknown as AnyDb;
-      await db.deleteFrom('apparel_blank_prices').execute();
-      if (rows.length) {
+      for (const r of rows) {
+        const key = { garment: r.garment, pocket: blankHasPocket(r.garment, r.pocket), size: r.size.trim().toUpperCase() };
+        if (r.unitPrice === null && r.dozenPrice === null) {
+          await db
+            .deleteFrom('apparel_blank_prices')
+            .where('garment', '=', key.garment)
+            .where('pocket', '=', key.pocket)
+            .where('size', '=', key.size)
+            .execute();
+          continue;
+        }
+        const values = { unitPrice: r.unitPrice, dozenPrice: r.dozenPrice, updatedAt: new Date() };
         await db
           .insertInto('apparel_blank_prices')
-          .values(
-            rows.map((r) => ({
-              garment: r.garment,
-              pocket: blankHasPocket(r.garment, r.pocket),
-              size: r.size.trim().toUpperCase(),
-              packPrice: r.packPrice,
-              packSize: r.packSize,
-              updatedAt: new Date(),
-            })),
-          )
+          .values({ ...key, ...values })
+          .onConflict((oc) => oc.columns(['garment', 'pocket', 'size']).doUpdateSet(values))
           .execute();
       }
     });
     return this.list(storeId);
   }
 
-  /** Prenda, bolsillo, talla y costo por unidad de cada producto o variante. */
+  /** Prenda, bolsillo, talla, color y precios guardados de cada producto o variante. */
   async match(storeId: string, input: BlankPriceMatchInput): Promise<BlankPriceMatchDto[]> {
     const tenant = await this.tenants.forStore(storeId);
     requireModule(tenant.modules, 'apparel');
@@ -94,25 +96,34 @@ export class BlankPricesService {
       variantIds.length
         ? (db.selectFrom('product_variants').select(['id', 'optionValues']).where('id', 'in', variantIds).execute() as Promise<{ id: string; optionValues: string[] }[]>)
         : Promise.resolve([]),
-      db.selectFrom('apparel_blank_prices').select(['garment', 'pocket', 'size', 'packPrice', 'packSize']).execute() as Promise<PriceRow[]>,
+      db.selectFrom('apparel_blank_prices').select([...PRICE_COLUMNS]).execute() as Promise<PriceRow[]>,
     ]);
     const byProduct = new Map(products.map((p) => [p.id, p]));
     const byVariant = new Map(variants.map((v) => [v.id, v]));
-    const table = new Map(prices.map((r) => [blankPriceKey(r.garment, r.pocket, r.size), this.toDto(r).unitCost]));
+    const table = new Map(prices.map((r) => [blankPriceKey(r.garment, r.pocket, r.size), this.toDto(r)]));
     return input.items.map((item) => {
       const product = byProduct.get(item.productId);
       const garment = product?.garment ?? null;
       const pocket = blankHasPocket(garment, product?.pocket);
       const sizeIndex = product ? product.optionNames.findIndex(isSizeOption) : -1;
-      const variant = item.variantId ? byVariant.get(item.variantId) : undefined;
-      const size = sizeIndex >= 0 ? (variant?.optionValues[sizeIndex] ?? null) : null;
-      const unitCost = garment && size ? (table.get(blankPriceKey(garment, pocket, size)) ?? null) : null;
-      return { productId: item.productId, variantId: item.variantId, garment, pocket, size, unitCost };
+      const values = item.variantId ? (byVariant.get(item.variantId)?.optionValues ?? []) : [];
+      const size = sizeIndex >= 0 ? (values[sizeIndex] ?? null) : null;
+      const rest = values.filter((_, i) => i !== sizeIndex);
+      const saved = garment && size ? table.get(blankPriceKey(garment, pocket, size)) : undefined;
+      return {
+        productId: item.productId,
+        variantId: item.variantId,
+        garment,
+        pocket,
+        size,
+        label: rest.length ? rest.join(' / ') : null,
+        unitPrice: saved?.unitPrice ?? null,
+        dozenPrice: saved?.dozenPrice ?? null,
+      };
     });
   }
 
   private toDto(r: PriceRow): BlankPriceDto {
-    const packPrice = Number(r.packPrice);
-    return { garment: r.garment, pocket: r.pocket, size: r.size, packPrice, packSize: r.packSize, unitCost: blankUnitCost(packPrice, r.packSize) };
+    return { garment: r.garment, pocket: r.pocket, size: r.size, unitPrice: price(r.unitPrice), dozenPrice: price(r.dozenPrice) };
   }
 }

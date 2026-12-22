@@ -16,6 +16,7 @@ import {
   type OrderShipmentInput,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type SellableQuery,
   type ShipmentPhotoUploadInput,
 } from '@o-stores/contracts';
 import type { AuthUser } from '../auth/auth.types';
@@ -48,9 +49,9 @@ export class OrdersController {
   @Roles('store_owner', 'store_staff')
   sellable(
     @Param('storeId', ParseUUIDPipe) storeId: string,
-    @Query(new ZodBody(sellableQuerySchema)) query: { q: string },
+    @Query(new ZodBody(sellableQuerySchema)) query: SellableQuery,
   ) {
-    return this.orders.sellable(storeId, query.q);
+    return this.orders.sellable(storeId, query.q, query.productId);
   }
 
   @Post()

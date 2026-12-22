@@ -12,12 +12,12 @@ export class BlankPricesApi {
     return firstValueFrom(this.http.get<BlankPriceDto[]>(this.base(storeId)));
   }
 
-  /** Guarda la tabla completa (reemplaza la anterior). */
-  replace(storeId: string, input: BlankPricesInput): Promise<BlankPriceDto[]> {
-    return firstValueFrom(this.http.put<BlankPriceDto[]>(this.base(storeId), input));
+  /** Guarda o cambia los precios de esas filas (sin precio unidad ni docena, la borra); el resto no cambia. */
+  upsert(storeId: string, input: BlankPricesInput): Promise<BlankPriceDto[]> {
+    return firstValueFrom(this.http.patch<BlankPriceDto[]>(this.base(storeId), input));
   }
 
-  /** Costo de prenda lisa de cada producto o variante de un lote. */
+  /** Prenda, bolsillo, talla y precios guardados de cada producto o variante de un lote. */
   match(storeId: string, input: BlankPriceMatchInput): Promise<BlankPriceMatchDto[]> {
     return firstValueFrom(this.http.post<BlankPriceMatchDto[]>(`${this.base(storeId)}/match`, input));
   }

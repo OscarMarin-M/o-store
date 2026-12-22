@@ -3,7 +3,9 @@
   <header class="os-page-header">
     <div>
       <h1>Registrar compra</h1>
-      <p class="os-muted lead">Un lote de productos terminados. Suma el stock y calcula cuánto te costó cada unidad.</p>
+      <p class="os-muted lead">
+        Un lote de productos terminados que llegó. Al registrarlo se suma al stock y queda anotado cuánto te costó cada unidad.
+      </p>
     </div>
     <div class="actions">
       <a mat-button [routerLink]="['/tienda', store.id, 'inventario', 'compras']">Cancelar</a>
@@ -18,14 +20,20 @@
   }
 
   <form class="layout" (submit)="$event.preventDefault(); save()" novalidate>
-    <os-form-section heading="Datos de la compra" icon="receipt" description="Para encontrarla después.">
-      <os-field label="Fecha" span="third" [error]="errors()['purchasedOn']">
+    <os-form-section heading="Datos de la compra" icon="receipt" description="Para reconocerla después en la lista de compras.">
+      <os-field label="Fecha" span="third" hint="El día que llegó el lote." [error]="errors()['purchasedOn']">
         <input osControl type="date" [value]="purchasedOn()" (input)="purchasedOn.set($any($event.target).value); clearError('purchasedOn')" />
       </os-field>
-      <os-field label="Proveedor" optional span="two-thirds" hint="Ej.: Taller Max, El Alto" [error]="errors()['supplier']">
+      <os-field
+        label="Proveedor"
+        optional
+        span="two-thirds"
+        hint="Quién te vendió las prendas o te las entregó estampadas. Ej.: Taller Max, El Alto"
+        [error]="errors()['supplier']"
+      >
         <input osControl maxlength="120" autocomplete="off" [value]="supplier()" (input)="supplier.set($any($event.target).value)" />
       </os-field>
-      <os-field label="Nota" optional hint="Ej.: Factura 123. Llegaron 2 falladas, ya descontadas" [error]="errors()['note']">
+      <os-field label="Nota" optional hint="Lo que quieras recordar. Ej.: Factura 123. Llegaron 2 falladas, ya descontadas" [error]="errors()['note']">
         <input osControl maxlength="500" autocomplete="off" [value]="note()" (input)="note.set($any($event.target).value)" />
       </os-field>
     </os-form-section>
@@ -33,16 +41,19 @@
     <os-form-section
       heading="Productos que llegaron"
       icon="checkroom"
-      description="Una línea por talla o color. «Costo de compra» es lo que pagaste al proveedor por cada unidad antes de la manufactura (en ropa, la prenda lisa). Si todo va en la sección de abajo, déjalo vacío."
+      [description]="
+        hasApparel()
+          ? 'Busca cada diseño y elige su color: se añade con todas sus tallas. Escribe cuántas llegaron de cada talla; las vacías no cuentan.'
+          : 'Busca cada producto que llegó y escribe cuántas unidades y cuánto pagaste por cada una.'
+      "
     >
-      @if (hasApparel()) {
-        <p class="os-muted span table-hint">
-          El costo de compra de cada talla se llena con tus precios de
-          <a [routerLink]="['/tienda', store.id, 'inventario', 'compras', 'prendas-lisas']">Prendas lisas</a>. Puedes cambiarlo en cada línea.
-        </p>
-      }
       <div class="pick">
-        <os-field label="Añadir producto" icon="search" hint="Busca por nombre o código y pulsa cada talla que llegó." [error]="errors()['items']">
+        <os-field
+          label="Añadir producto"
+          icon="search"
+          [hint]="hasApparel() ? 'Busca por nombre o código. Cada color sale una vez, con sus tallas.' : 'Busca por nombre o código.'"
+          [error]="errors()['items']"
+        >
           <input
             osControl
             type="search"
@@ -53,18 +64,23 @@
             (input)="onProductQuery($any($event.target).value)"
           />
         </os-field>
-        @if (productResults(); as rows) {
-          @if (rows.length) {
+        @if (productResults(); as choices) {
+          @if (choices.length) {
             <ul class="results" aria-label="Productos encontrados">
-              @for (s of rows; track key(s)) {
+              @for (c of choices; track c.key) {
                 <li>
-                  <button type="button" class="result" [disabled]="added(s)" (click)="add(s)">
-                    <mat-icon aria-hidden="true">{{ added(s) ? 'check' : 'add' }}</mat-icon>
+                  <button type="button" class="result" [disabled]="added(c) || adding().has(c.key)" (click)="add(c)">
+                    <mat-icon aria-hidden="true">{{ added(c) ? 'check' : adding().has(c.key) ? 'hourglass_empty' : 'add' }}</mat-icon>
                     <span class="result-main">
-                      {{ s.name }}@if (s.variantLabel) {<span class="os-muted">, {{ s.variantLabel }}</span>}
+                      {{ c.name }}@if (c.detail) {<span class="os-muted">, {{ c.detail }}</span>}
+                      @if (c.grid) {
+                        <span class="result-sizes os-muted">Tallas {{ c.sizes.join(', ') }}</span>
+                      }
                     </span>
-                    <span class="os-mono os-muted">{{ s.code }}</span>
-                    <span class="os-muted stock">Stock {{ s.stock }}</span>
+                    @if (!c.grid) {
+                      <span class="os-mono os-muted">{{ c.item.code }}</span>
+                    }
+                    <span class="os-muted stock">Stock {{ c.stock }}</span>
                   </button>
                 </li>
               }
@@ -81,72 +97,266 @@
         }
       </div>
 
-      @if (lines().length) {
-        <div class="os-table-wrap span">
-          <table class="os-table lines">
-            <thead>
-              <tr>
-                <th scope="col">Producto</th>
-                <th scope="col" class="os-num">Cantidad</th>
-                <th scope="col" class="os-num">Costo de compra (Bs c/u)</th>
-                <th scope="col" class="os-num">Costo final c/u</th>
-                <th scope="col"><span class="visually-hidden">Quitar</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (l of lines(); track key(l.item); let i = $index) {
+      @if (groups().length) {
+        <p class="os-muted span how">
+          Cada tabla es una prenda lisa. Las docenas se cuentan por talla sumando todo el lote (6 Illimani M + 6 Calcifer M = 1 docena)
+          y lo que no completa una docena va a precio por unidad. Los precios se guardan al registrar la compra y se proponen la próxima vez.
+        </p>
+      }
+
+      @for (g of groups(); track g.key) {
+        <section class="group span" [attr.aria-label]="g.title">
+          <h3 class="group-title"><mat-icon aria-hidden="true">checkroom</mat-icon>{{ g.title }}</h3>
+          <div class="grid-wrap">
+            <table class="size-grid">
+              <thead>
                 <tr>
-                  <td class="os-cell-main">
-                    <strong>{{ l.item.name }}</strong>
-                    <span class="os-muted">{{ l.item.variantLabel ?? 'Sin variantes' }} · <span class="os-mono">{{ l.item.code }}</span></span>
-                    @if (errors()['items.' + i + '.productId'] || errors()['items.' + i + '.variantId']; as e) {
-                      <span class="line-error">{{ e }}</span>
-                    }
-                  </td>
-                  <td class="os-num" data-label="Cantidad">
-                    <os-field label="Cantidad" labelHidden [error]="errors()['items.' + i + '.quantity']">
-                      <input osControl class="num qty" inputmode="numeric" autocomplete="off" placeholder="0" [value]="l.quantity" (input)="setLine(i, 'quantity', $any($event.target).value)" />
-                    </os-field>
-                  </td>
-                  <td class="os-num" data-label="Costo de compra">
-                    <os-field label="Costo de compra por unidad" labelHidden prefix="Bs" [error]="errors()['items.' + i + '.baseCost']">
-                      <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="l.baseCost" (input)="setLine(i, 'baseCost', $any($event.target).value)" />
-                    </os-field>
-                    @if (l.costFrom === 'table') {
-                      <span class="os-muted cost-from">De Prendas lisas</span>
-                    } @else if (l.costFrom === 'sibling') {
-                      <span class="os-muted cost-from">Copiado de otra talla</span>
-                    }
-                  </td>
-                  <td class="os-num final" data-label="Costo final">{{ money(breakdown().unitCosts[i]) }}</td>
-                  <td>
-                    <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + l.item.name" title="Quitar" (click)="removeLine(i)">
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </td>
+                  <th scope="col" class="head-col">Diseño y color</th>
+                  @for (c of g.sizes; track c.size) {
+                    <th scope="col" class="os-num">{{ c.size }}</th>
+                  }
+                  <th scope="col" class="tail-col"><span class="visually-hidden">Quitar</span></th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (r of g.rows; track r.key) {
+                  <tr>
+                    <th scope="row" class="head-col">
+                      <strong>{{ r.name }}</strong>
+                      @if (r.label) {
+                        <span class="os-muted">{{ r.label }}</span>
+                      }
+                      @if (errors()['row.' + r.key]; as e) {
+                        <span class="line-error">{{ e }}</span>
+                      }
+                    </th>
+                    @for (c of g.sizes; track c.size) {
+                      <td class="os-num">
+                        @if (r.variants[c.size]) {
+                          <os-field [label]="cellLabel(r, c.size)" labelHidden [error]="errors()[cellKey(r.key, c.size)]">
+                            <input
+                              osControl
+                              class="num qty"
+                              inputmode="numeric"
+                              autocomplete="off"
+                              placeholder="0"
+                              [value]="r.quantities[c.size] ?? ''"
+                              (input)="setQuantity(r.key, c.size, $any($event.target).value)"
+                            />
+                          </os-field>
+                        } @else {
+                          <span class="os-muted no-size" title="Este diseño no tiene esa talla">—</span>
+                        }
+                      </td>
+                    }
+                    <td class="tail-col">
+                      <button
+                        type="button"
+                        class="os-icon-button"
+                        [attr.aria-label]="'Quitar ' + r.name + (r.label ? ', ' + r.label : '')"
+                        title="Quitar"
+                        (click)="removeRow(r.key)"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tbody class="summary">
+                <tr>
+                  <th scope="row" class="head-col">Unidades<small>De esa talla en todo el lote</small></th>
+                  @for (c of g.sizes; track c.size) {
+                    <td class="os-num">
+                      <strong>{{ c.units }}</strong>
+                      @if (c.dozens) {
+                        <small>{{ dozensText(c) }}</small>
+                      }
+                    </td>
+                  }
+                  <td class="tail-col"></td>
+                </tr>
+                <tr>
+                  <th scope="row" class="head-col">Precio por unidad<small>Bs por una prenda lisa suelta</small></th>
+                  @for (c of g.sizes; track c.size) {
+                    <td class="os-num">
+                      <os-field [label]="'Precio por unidad, talla ' + c.size" labelHidden [error]="errors()['price.' + c.priceKey + '.unit']">
+                        <input
+                          osControl
+                          class="num price"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [value]="priceOf(c.priceKey).unit"
+                          (input)="setPrice(c.priceKey, 'unit', $any($event.target).value)"
+                        />
+                      </os-field>
+                    </td>
+                  }
+                  <td class="tail-col"></td>
+                </tr>
+                <tr>
+                  <th scope="row" class="head-col">Precio por docena<small>Bs por 12 de la misma talla</small></th>
+                  @for (c of g.sizes; track c.size) {
+                    <td class="os-num">
+                      <os-field [label]="'Precio por docena, talla ' + c.size" labelHidden [error]="errors()['price.' + c.priceKey + '.dozen']">
+                        <input
+                          osControl
+                          class="num price"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [value]="priceOf(c.priceKey).dozen"
+                          (input)="setPrice(c.priceKey, 'dozen', $any($event.target).value)"
+                        />
+                      </os-field>
+                    </td>
+                  }
+                  <td class="tail-col"></td>
+                </tr>
+                <tr>
+                  <th scope="row" class="head-col">Costo de compra c/u<small>Lo que te costó cada prenda lisa</small></th>
+                  @for (c of g.sizes; track c.size) {
+                    <td class="os-num">
+                      @if (!c.units) {
+                        <span class="os-muted">—</span>
+                      } @else if (c.hasPrice) {
+                        {{ money(c.baseCost) }}
+                      } @else {
+                        <span class="os-muted" title="Sin precio cuenta como Bs 0">Sin precio</span>
+                      }
+                    </td>
+                  }
+                  <td class="tail-col"></td>
+                </tr>
+                <tr class="final">
+                  <th scope="row" class="head-col">Costo final c/u<small>Con la manufactura de abajo</small></th>
+                  @for (c of g.sizes; track c.size) {
+                    <td class="os-num">
+                      @if (c.units) {
+                        {{ money(finalCost(c.baseCost)) }}
+                      } @else {
+                        <span class="os-muted">—</span>
+                      }
+                    </td>
+                  }
+                  <td class="tail-col"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      @if (others().length) {
+        <section class="group span" aria-label="Otros productos">
+          @if (hasApparel()) {
+            <h3 class="group-title"><mat-icon aria-hidden="true">inventory_2</mat-icon>Otros productos</h3>
+            <p class="os-muted how">
+              No tienen tipo de prenda o talla, así que su costo se escribe a mano. Para que entren en una tabla de tallas, pon el «Tipo de prenda»
+              en su ficha y usa la opción «Talla» en sus variantes.
+            </p>
+          }
+          <div class="os-table-wrap">
+            <table class="os-table lines">
+              <thead>
+                <tr>
+                  <th scope="col">Producto</th>
+                  <th scope="col" class="os-num">Cantidad</th>
+                  <th scope="col" class="os-num">Costo de compra c/u</th>
+                  <th scope="col" class="os-num">Costo final c/u</th>
+                  <th scope="col"><span class="visually-hidden">Quitar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of others(); track $index; let i = $index) {
+                  <tr>
+                    <td class="os-cell-main">
+                      <strong>{{ l.item.name }}</strong>
+                      <span class="os-muted">{{ l.item.variantLabel ?? 'Sin variantes' }} · <span class="os-mono">{{ l.item.code }}</span></span>
+                      @if (errors()['other.' + i + '.productId'] || errors()['other.' + i + '.variantId']; as e) {
+                        <span class="line-error">{{ e }}</span>
+                      }
+                    </td>
+                    <td class="os-num" data-label="Cantidad">
+                      <os-field label="Cantidad" labelHidden [error]="errors()['other.' + i + '.quantity']">
+                        <input
+                          osControl
+                          class="num qty"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          placeholder="0"
+                          [value]="l.quantity"
+                          (input)="setOther(i, 'quantity', $any($event.target).value)"
+                        />
+                      </os-field>
+                    </td>
+                    <td class="os-num" data-label="Costo de compra c/u">
+                      <os-field label="Costo de compra por unidad" labelHidden prefix="Bs" [error]="errors()['other.' + i + '.baseCost']">
+                        <input
+                          osControl
+                          class="num"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          placeholder="0,00"
+                          [value]="l.baseCost"
+                          (input)="setOther(i, 'baseCost', $any($event.target).value)"
+                        />
+                      </os-field>
+                    </td>
+                    <td class="os-num final" data-label="Costo final c/u">{{ money(otherFinalCost(l)) }}</td>
+                    <td>
+                      <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + l.item.name" title="Quitar" (click)="removeOther(i)">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="os-muted how">
+            «Costo de compra» es lo que pagaste al proveedor por cada unidad antes de la manufactura. Si todo va en la sección de abajo, déjalo vacío.
+          </p>
+        </section>
       }
     </os-form-section>
 
     <os-form-section
       heading="Manufactura y otros costos"
       icon="precision_manufacturing"
-      description="Estampado, bordado, transporte… «Por unidad» se suma a cada una; «Todo el lote» se reparte igual entre las unidades."
+      description="Lo que pagaste aparte de la prenda: estampado, bordado, transporte, etiquetas…"
     >
+      <p class="os-muted span how">
+        <strong>Por unidad</strong>: el monto es por cada prenda (estampado a Bs 8 cada una).
+        <strong>Todo el lote</strong>: un pago único que se reparte igual entre todas las unidades (transporte de Bs 30).
+      </p>
       <datalist id="cost-suggestions">
-        @for (s of suggestions; track s) { <option [value]="s"></option> }
+        @for (s of suggestions; track s) {
+          <option [value]="s"></option>
+        }
       </datalist>
       @for (c of costs(); track $index; let i = $index) {
         <div class="cost span" [class.labeled]="i === 0">
           <os-field label="Concepto" [labelHidden]="i > 0" [error]="errors()['costs.' + i + '.concept']">
-            <input osControl list="cost-suggestions" maxlength="60" autocomplete="off" placeholder="Ej.: Estampado" [value]="c.concept" (input)="setCost(i, { concept: $any($event.target).value })" />
+            <input
+              osControl
+              list="cost-suggestions"
+              maxlength="60"
+              autocomplete="off"
+              placeholder="Ej.: Estampado"
+              [value]="c.concept"
+              (input)="setCost(i, { concept: $any($event.target).value })"
+            />
           </os-field>
           <os-field label="Monto" [labelHidden]="i > 0" prefix="Bs" [error]="errors()['costs.' + i + '.amount']">
-            <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="c.amount" (input)="setCost(i, { amount: $any($event.target).value })" />
+            <input
+              osControl
+              class="num"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="0,00"
+              [value]="c.amount"
+              (input)="setCost(i, { amount: $any($event.target).value })"
+            />
           </os-field>
           <os-field label="Se aplica" [labelHidden]="i > 0">
             <select osControl [value]="c.perUnit ? 'unit' : 'lot'" (change)="setCost(i, { perUnit: $any($event.target).value === 'unit' })">
@@ -154,7 +364,13 @@
               <option value="lot">Todo el lote</option>
             </select>
           </os-field>
-          <button type="button" class="os-icon-button remove" [attr.aria-label]="'Quitar costo ' + (c.concept || (i + 1))" title="Quitar" (click)="removeCost(i)">
+          <button
+            type="button"
+            class="os-icon-button remove"
+            [attr.aria-label]="'Quitar costo ' + (c.concept || i + 1)"
+            title="Quitar"
+            (click)="removeCost(i)"
+          >
             <mat-icon>close</mat-icon>
           </button>
         </div>
@@ -166,6 +382,8 @@
       <dl class="os-totals totals span">
         <dt>Unidades</dt>
         <dd>{{ breakdown().units }}</dd>
+        <dt>Costo de compra</dt>
+        <dd>{{ money(baseTotal()) }}</dd>
         <dt>Manufactura por unidad</dt>
         <dd>{{ money(breakdown().sharedPerUnit) }}</dd>
         <dt class="os-total">Costo total del lote</dt>
