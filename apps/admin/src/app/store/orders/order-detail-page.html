@@ -64,9 +64,10 @@
         @if (o.status === 'cancelled') {
           <os-notice class="message" kind="warning">Pedido cancelado. El stock de sus productos volvió al catálogo.</os-notice>
         }
-        @if (o.status === 'pending_payment' && o.paymentProof; as proof) {
+        @if (panel() !== 'paid' && o.status === 'pending_payment' && o.paymentProof; as proof) {
           <os-notice class="message" kind="warning">
-            El cliente subió su comprobante ({{ when(proof.at) }}). Revísalo en Pago y, si el dinero llegó a tu cuenta, confirma el pago.
+            El cliente subió su comprobante ({{ when(proof.at) }}){{ o.paymentReference ? ' con el n.º de transacción ' + o.paymentReference : '' }}.
+            Una captura se puede falsificar: antes de confirmar, abre la app de tu banco y busca un ingreso de {{ money(o.total) }} con la glosa «{{ concept(o.number) }}».
             @if (!panel()) {
               <button mat-button type="button" (click)="act('paid')"><mat-icon>check</mat-icon>Confirmar pago</button>
             }
@@ -76,7 +77,7 @@
           @switch (n.ota) {
             @case ('sent') {
               <os-notice class="message notify" kind="ok">
-                <span>Ota le avisó a {{ o.customerName.split(' ')[0] }} por WhatsApp {{ notifyLabels[n.status] }}.</span>
+                <span><os-badge tone="info">Ota (premium)</os-badge> Ota le avisó a {{ o.customerName.split(' ')[0] }} por WhatsApp {{ notifyLabels[n.status] }}.</span>
                 <span class="notify-actions">
                   <button mat-button type="button" (click)="notify.set(null)">Entendido</button>
                 </span>
@@ -84,7 +85,7 @@
             }
             @case ('waiting') {
               <os-notice class="message notify" kind="info">
-                <span>Ota le está avisando a {{ o.customerName.split(' ')[0] }} por WhatsApp…</span>
+                <span><os-badge tone="info">Ota (premium)</os-badge> Ota le está avisando a {{ o.customerName.split(' ')[0] }} por WhatsApp…</span>
               </os-notice>
             }
             @default {
@@ -97,10 +98,16 @@
                   } @else {
                     ¿Le avisas a {{ o.customerName.split(' ')[0] }} {{ notifyLabels[n.status] }}?
                   }
+                  <span class="os-muted tier-note">
+                    <os-badge>Gratis</os-badge> Se abre tu WhatsApp con el mensaje ya escrito; tú lo envías.
+                    @if (!hasOta()) {
+                      Con Ota (opción premium), este aviso se envía solo.
+                    }
+                  </span>
                 </span>
                 <span class="notify-actions">
                   <a mat-flat-button class="os-primary" [href]="n.link" target="_blank" rel="noopener" (click)="notify.set(null)">
-                    <mat-icon>chat</mat-icon>Avisar por WhatsApp
+                    <mat-icon>chat</mat-icon>Avisar desde tu WhatsApp
                   </a>
                   <button mat-button type="button" (click)="notify.set(null)">Ahora no</button>
                 </span>
@@ -119,7 +126,7 @@
 
         @if (panel(); as action) {
           <section class="os-panel action-panel" [class.danger]="action === 'cancelled'" aria-labelledby="action-title">
-            <h2 id="action-title">{{ actionLabels[action] }}</h2>
+            <h2 id="action-title">{{ panelLabel(action) }}</h2>
             @switch (action) {
               @case ('paid') {
                 <fieldset class="os-fieldset">
@@ -131,19 +138,25 @@
                       </button>
                     }
                   </div>
-                  @if (panelError(); as e) {
-                    <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
-                  }
                 </fieldset>
-              }
-              @case ('shipped') {
-                <os-field
-                  label="Número de guía"
-                  optional
-                  hint="El código que te dio la empresa de transporte. Tu cliente lo verá en su pedido. Ej.: TC-48213"
-                >
-                  <input osControl maxlength="80" autocomplete="off" [value]="shipmentReference()" (input)="shipmentReference.set($any($event.target).value)" />
-                </os-field>
+                @if (needsBankCheck()) {
+                  <os-notice kind="info">
+                    Busca en tu banco un ingreso de <strong>{{ money(o.total) }}</strong> con la glosa <strong>«{{ concept(o.number) }}»</strong>{{ o.paymentReference ? ' y el n.º de transacción ' + o.paymentReference : '' }}.
+                    Confirma solo si lo ves en tu cuenta: la captura del cliente no basta.
+                  </os-notice>
+                  <os-field
+                    label="N.º de transacción"
+                    optional
+                    hint="El del ingreso en tu banco. Si el cliente ya lo dio, revisa que coincida. Ej.: 004512873"
+                  >
+                    <input osControl maxlength="60" autocomplete="off" [value]="paymentReference()" (input)="paymentReference.set($any($event.target).value); panelError.set('')" />
+                  </os-field>
+                  <label class="os-check">
+                    <input type="checkbox" [checked]="sawPayment()" (change)="sawPayment.set($any($event.target).checked); panelError.set('')" />
+                    <strong>Vi el pago en mi cuenta del banco</strong>
+                    <small>Con el monto y la glosa de este pedido. El mismo n.º de transacción no se puede usar en otro pedido.</small>
+                  </label>
+                }
               }
               @case ('delivered') {
                 <p class="os-muted">Es el último paso: después el pedido ya no se puede editar ni cancelar.</p>
@@ -154,18 +167,66 @@
                 </p>
               }
             }
-            <os-field
-              [label]="action === 'cancelled' ? 'Motivo' : 'Nota'"
-              optional
-              [hint]="action === 'cancelled' ? 'Queda en el historial. Ej.: El cliente ya no lo quiere.' : 'Queda en el historial. Ej.: Pagó con QR desde la cuenta de su hermana.'"
-            >
-              <input osControl maxlength="500" autocomplete="off" [value]="panelNote()" (input)="panelNote.set($any($event.target).value)" />
-            </os-field>
+            @if (action === 'shipped' || action === 'shipment') {
+              <os-field
+                label="Número de guía"
+                optional
+                hint="El código que te dio la empresa de transporte. Tu cliente lo verá en su pedido. Ej.: TC-48213"
+              >
+                <input osControl maxlength="80" autocomplete="off" [value]="shipmentReference()" (input)="shipmentReference.set($any($event.target).value)" />
+              </os-field>
+              <div class="guide-photo">
+                <span class="os-field-label">Foto de la guía <span class="os-field-optional">opcional</span></span>
+                @if (shipmentPhoto(); as p) {
+                  <div class="guide-preview">
+                    <img [src]="p.previewUrl" alt="Foto de la guía elegida" />
+                    <span>
+                      @switch (p.state) {
+                        @case ('uploading') { <progress [value]="p.progress" max="1" aria-label="Subiendo la foto de la guía"></progress> }
+                        @case ('done') { Lista. Tu cliente la verá en su pedido. }
+                        @case ('error') { La subida falló. Revisa tu conexión y elígela otra vez. }
+                      }
+                    </span>
+                    <button mat-button type="button" (click)="discardPhoto()"><mat-icon>close</mat-icon>Quitar</button>
+                  </div>
+                } @else if (action === 'shipment' && o.shipmentPhotoUrl && keepPhoto()) {
+                  <div class="guide-preview">
+                    <img [src]="o.shipmentPhotoUrl" alt="Foto actual de la guía" />
+                    <span class="os-muted">Foto actual. Elige otra para cambiarla.</span>
+                    <button mat-button type="button" (click)="keepPhoto.set(false)"><mat-icon>delete</mat-icon>Quitar</button>
+                  </div>
+                }
+                <label class="os-drop compact" (dragover)="$event.preventDefault()" (drop)="dropPhoto($event)">
+                  <input type="file" accept="image/png,image/jpeg,image/webp" (change)="pickPhoto($event)" />
+                  <mat-icon class="os-drop-icon" aria-hidden="true">photo_camera</mat-icon>
+                  <span>Toma o <u>elige una foto</u> de la guía que te dio la empresa</span>
+                  <span class="os-muted">PNG, JPG o WebP, hasta 8 MB. Tu cliente la verá en su pedido.</span>
+                </label>
+                @if (shipmentPhotoError(); as e) {
+                  <os-notice kind="error">{{ e }}</os-notice>
+                }
+              </div>
+              <os-field label="Mensaje para el cliente" optional hint="Lo verá en su pedido. Ej.: Sale hoy en la noche y llega mañana a la terminal de Santa Cruz.">
+                <textarea osControl rows="2" maxlength="500" [value]="shipmentNote()" (input)="shipmentNote.set($any($event.target).value)"></textarea>
+              </os-field>
+            }
+            @if (action !== 'shipment') {
+              <os-field
+                [label]="action === 'cancelled' ? 'Motivo' : 'Nota interna'"
+                optional
+                [hint]="action === 'cancelled' ? 'Queda en el historial. Ej.: El cliente ya no lo quiere.' : 'Queda en el historial; el cliente no la ve. Ej.: Pagó con QR desde la cuenta de su hermana.'"
+              >
+                <input osControl maxlength="500" autocomplete="off" [value]="panelNote()" (input)="panelNote.set($any($event.target).value)" />
+              </os-field>
+            }
+            @if (panelError(); as e) {
+              <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+            }
             <div class="panel-actions">
-              <button mat-button type="button" (click)="panel.set(null)">Volver</button>
+              <button mat-button type="button" (click)="closePanel()">Volver</button>
               <button mat-flat-button type="button" [class.os-primary]="action !== 'cancelled'" [class.os-danger]="action === 'cancelled'" [disabled]="busy()" (click)="confirmPanel()">
-                <mat-icon>{{ actionIcons[action] }}</mat-icon>
-                {{ busy() ? 'Guardando…' : actionLabels[action] }}
+                <mat-icon>{{ panelIcon(action) }}</mat-icon>
+                {{ busy() ? 'Guardando…' : action === 'shipment' ? 'Guardar guía' : actionLabels[action] }}
               </button>
             </div>
           </section>
@@ -202,7 +263,7 @@
                             <strong>{{ item.name }}</strong>
                           }
                           <span class="os-muted">
-                            <span class="os-mono">{{ item.code }}</span>@if (item.variantLabel) {, {{ item.variantLabel }}}@if (!item.stockTracked) {, bajo pedido}
+                            @if (item.variantLabel) {{{ item.variantLabel }}. }Código <span class="os-mono">{{ item.code }}</span>@if (!item.stockTracked) {. Bajo pedido}
                           </span>
                           @if (item.notes) {
                             <span class="line-note">{{ item.notes }}</span>
@@ -274,47 +335,98 @@
               @if (o.customerId && canSeeCustomers()) {
                 <a mat-button osCardAction [routerLink]="['/tienda', store.id, 'clientes', o.customerId]">Ver ficha</a>
               }
-              <p class="strong">{{ o.customerName }}</p>
-              @if (o.customerPhone) {
-                <p class="os-mono">{{ o.customerPhone }}</p>
-              }
-              @if (o.customerEmail) {
-                <p><a [href]="'mailto:' + o.customerEmail">{{ o.customerEmail }}</a></p>
-              }
+              <dl class="os-facts">
+                <dt>Nombre</dt>
+                <dd class="strong">{{ o.customerName }}</dd>
+                <dt>Teléfono</dt>
+                <dd>@if (o.customerPhone) { <span class="os-mono">{{ o.customerPhone }}</span> } @else { <span class="os-muted">Sin teléfono</span> }</dd>
+                <dt>Correo</dt>
+                <dd>@if (o.customerEmail) { <a [href]="'mailto:' + o.customerEmail">{{ o.customerEmail }}</a> } @else { <span class="os-muted">Sin correo</span> }</dd>
+                @if (o.customerNote) {
+                  <dt>Nota del cliente</dt>
+                  <dd class="quote">«{{ o.customerNote }}»</dd>
+                }
+              </dl>
               @if (whatsapp(); as link) {
-                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir por WhatsApp</a>
-              }
-              @if (o.customerNote) {
-                <p class="quote">«{{ o.customerNote }}»</p>
+                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir desde tu WhatsApp</a>
+                <p class="os-muted tier-note"><os-badge>Gratis</os-badge> Abre tu WhatsApp con este cliente.</p>
               }
             </os-card>
 
             <os-card heading="Entrega" [icon]="o.deliveryType === 'pickup' ? 'storefront' : 'local_shipping'">
-              <p class="strong">{{ o.deliveryMethodName ?? deliveryLabels[o.deliveryType] }}</p>
-              @if (o.deliveryZoneName) {
-                <p>Zona: {{ o.deliveryZoneName }}</p>
+              @if (o.deliveryType === 'delivery' && (o.status === 'shipped' || o.status === 'delivered') && !panel()) {
+                <button mat-button osCardAction type="button" (click)="editShipment()">Editar guía</button>
               }
-              @if (o.deliveryType === 'delivery') {
-                @if (o.deliveryCity) { <p>{{ o.deliveryCity }}</p> }
-                @if (o.deliveryCarrier) {
-                  <p>Por {{ o.deliveryCarrier }}. Flete por pagar en destino.</p>
+              <dl class="os-facts">
+                <dt>Forma</dt>
+                <dd class="strong">{{ o.deliveryMethodName ?? deliveryLabels[o.deliveryType] }}</dd>
+                @if (o.deliveryZoneName) {
+                  <dt>Zona</dt>
+                  <dd>{{ o.deliveryZoneName }}</dd>
                 }
-                @if (o.shipmentReference) {
-                  <p>Guía: <span class="os-mono">{{ o.shipmentReference }}</span></p>
+                @if (o.deliveryType === 'delivery') {
+                  @if (o.deliveryCity) {
+                    <dt>Ciudad</dt>
+                    <dd>{{ o.deliveryCity }}</dd>
+                  }
+                  @if (o.deliveryCarrier) {
+                    <dt>Transporte</dt>
+                    <dd>{{ o.deliveryCarrier }} <span class="os-muted">(flete por pagar en destino)</span></dd>
+                  }
+                  @if (o.shipmentReference) {
+                    <dt>N.º de guía</dt>
+                    <dd class="os-mono">{{ o.shipmentReference }}</dd>
+                  }
+                  @if (o.shipmentPhotoUrl) {
+                    <dt>Foto de la guía</dt>
+                    <dd>
+                      <a class="proof" [href]="o.shipmentPhotoUrl" target="_blank" rel="noopener">
+                        <img [src]="o.shipmentPhotoUrl" alt="Foto de la guía" />
+                        <span>Ver en grande</span>
+                      </a>
+                    </dd>
+                  }
+                  @if (o.shipmentNote) {
+                    <dt>Mensaje al cliente</dt>
+                    <dd class="address">{{ o.shipmentNote }}</dd>
+                  }
+                  @if (o.deliveryAddress) {
+                    <dt>{{ o.deliveryCarrier ? 'Datos de envío' : 'Dirección' }}</dt>
+                    <dd class="address">{{ o.deliveryAddress }}</dd>
+                  }
                 }
-                <p class="address">{{ o.deliveryAddress }}</p>
-              }
+              </dl>
             </os-card>
 
             <os-card heading="Pago" icon="payments">
-              @if (o.paidAt) {
-                <p class="strong">{{ o.paymentMethod ? paymentLabels[o.paymentMethod] : 'Pagado' }}</p>
-                <p class="os-muted">Pagado el {{ when(o.paidAt) }}</p>
-              } @else if (o.status === 'cancelled') {
-                <p class="os-muted">No se llegó a pagar.</p>
-              } @else {
-                <p>Aún no se ha pagado.</p>
-              }
+              <dl class="os-facts">
+                <dt>Estado</dt>
+                <dd>
+                  @if (o.paidAt) {
+                    <os-badge tone="ok">Pagado</os-badge>
+                  } @else if (o.status === 'cancelled') {
+                    <span class="os-muted">No se llegó a pagar</span>
+                  } @else {
+                    <os-badge tone="warning">Por cobrar</os-badge>
+                  }
+                </dd>
+                <dt>Total</dt>
+                <dd class="strong">{{ money(o.total) }}</dd>
+                @if (o.paidAt) {
+                  <dt>Método</dt>
+                  <dd>{{ o.paymentMethod ? paymentLabels[o.paymentMethod] : 'Sin indicar' }}</dd>
+                  <dt>Fecha de pago</dt>
+                  <dd>{{ when(o.paidAt) }}</dd>
+                }
+                @if (o.paymentReference) {
+                  <dt>N.º de transacción</dt>
+                  <dd class="os-mono">{{ o.paymentReference }}</dd>
+                }
+                @if (!o.paidAt && o.status !== 'cancelled') {
+                  <dt>Glosa</dt>
+                  <dd class="os-mono">{{ concept(o.number) }}</dd>
+                }
+              </dl>
               @if (o.paymentProof; as proof) {
                 <a class="proof" [href]="proof.url" target="_blank" rel="noopener">
                   @if (proof.isImage && proof.url) {
@@ -327,14 +439,16 @@
               }
             </os-card>
 
-            <os-card heading="Factura" icon="request_quote">
-              @if (o.billingDocument || o.billingName) {
-                @if (o.billingName) { <p class="strong">{{ o.billingName }}</p> }
-                @if (o.billingDocument) { <p class="os-mono">NIT/CI {{ o.billingDocument }}</p> }
-              } @else {
-                <p class="os-muted">Sin datos de factura.</p>
-              }
-            </os-card>
+            @if (invoicing || o.billingDocument || o.billingName) {
+              <os-card heading="Factura" icon="request_quote">
+                @if (o.billingDocument || o.billingName) {
+                  @if (o.billingName) { <p><span class="os-muted">Razón social:</span> <strong>{{ o.billingName }}</strong></p> }
+                  @if (o.billingDocument) { <p><span class="os-muted">NIT o CI:</span> <span class="os-mono">{{ o.billingDocument }}</span></p> }
+                } @else {
+                  <p class="os-muted">Sin datos de factura.</p>
+                }
+              </os-card>
+            }
 
             @if (o.notes) {
               <os-card heading="Nota interna" icon="sticky_note_2">

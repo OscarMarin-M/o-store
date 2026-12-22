@@ -131,6 +131,7 @@
           </ul>
           <button type="button" class="sp-link-button" (click)="cart.open.set(true)">Cambiar el carrito</button>
 
+          @if (invoicing) {
           <label class="check">
             <input type="checkbox" [checked]="wantsInvoice()" (change)="wantsInvoice.set($any($event.target).checked)" />
             Necesito factura
@@ -147,6 +148,7 @@
                 <input id="bname" class="sp-input" maxlength="160" [value]="billingName()" (input)="billingName.set($any($event.target).value)" />
               </div>
             </div>
+          }
           }
           <div class="sp-field">
             <label for="note">Nota para la tienda <span class="sp-muted">(opcional)</span></label>

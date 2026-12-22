@@ -206,6 +206,8 @@ export interface ClientConfigDto {
 export interface MeDto {
   id: string;
   email: string | null;
+  /** Nombre de la cuenta, si lo tiene (las de Google lo traen). */
+  name: string | null;
   isSuperAdmin: boolean;
   memberships: MembershipDto[];
 }
@@ -495,6 +497,7 @@ export * from './designs';
 export * from './delivery';
 export * from './storefront';
 export * from './emblems';
+export * from './blank-prices';
 export * from './emblem-svg';
 export * from './garments';
 export * from './payments';

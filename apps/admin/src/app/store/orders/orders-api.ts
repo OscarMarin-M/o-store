@@ -6,6 +6,7 @@ import type {
   OrderInput,
   OrderListDto,
   OrderListQuery,
+  OrderShipmentInput,
   OrderStatus,
   OrderStatusInput,
   OrderUpdateInput,
@@ -41,6 +42,16 @@ export class OrdersApi {
 
   setStatus(storeId: string, id: string, input: OrderStatusInput): Promise<OrderDto> {
     return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/status`, input));
+  }
+
+  /** URL firmada para subir la foto de la guía de envío. */
+  shipmentUpload(storeId: string, id: string, extension: 'png' | 'jpg' | 'webp'): Promise<{ path: string; signedUrl: string }> {
+    return firstValueFrom(this.http.post<{ path: string; signedUrl: string }>(`${this.base(storeId)}/${id}/shipment-upload`, { extension }));
+  }
+
+  /** Corrige la guía, su foto o el mensaje de un pedido ya enviado. */
+  updateShipment(storeId: string, id: string, input: OrderShipmentInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.patch<OrderDto>(`${this.base(storeId)}/${id}/shipment`, input));
   }
 
   addNote(storeId: string, id: string, message: string): Promise<OrderDto> {

@@ -160,7 +160,12 @@ export interface OrdersTable {
   accessTokenHash: string | null;
   paymentProofPath: string | null;
   paymentProofAt: Date | null;
+  /** N.º de transacción del banco, normalizado (migración 0015). */
+  paymentReference: string | null;
+  paymentProofSha256: string | null;
   shipmentReference: string | null;
+  shipmentPhotoPath: string | null;
+  shipmentNote: string | null;
   deliveryCarrier: string | null;
   deliveryCity: string | null;
   deliveryAddress: string | null;

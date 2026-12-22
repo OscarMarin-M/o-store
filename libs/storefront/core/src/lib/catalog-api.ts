@@ -68,8 +68,8 @@ export class CatalogApi {
   }
 
   /** Guarda el comprobante ya subido con `DesignUploader` (ticket `orders/<token>/proof-upload`). */
-  submitProof(token: string, path: string): Promise<PublicOrderDto> {
-    return firstValueFrom(this.http.post<PublicOrderDto>(this.url(`orders/${encodeURIComponent(token)}/proof`), { path }));
+  submitProof(token: string, path: string, reference: string): Promise<PublicOrderDto> {
+    return firstValueFrom(this.http.post<PublicOrderDto>(this.url(`orders/${encodeURIComponent(token)}/proof`), { path, reference }));
   }
 
   private url(path: string): string {

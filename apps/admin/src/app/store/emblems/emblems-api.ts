@@ -298,6 +298,9 @@ export async function svgToJpeg(
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('El navegador no permite dibujar la foto');
+  // Al reducir un PNG grande a su caja, el suavizado alto evita bordes dentados.
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, width, height);
   if (overlay) {
     const [vx, vy, vw] = overlay.viewBox.split(/\s+/).map(Number);
@@ -311,6 +314,6 @@ export async function svgToJpeg(
     ctx.globalAlpha = 1;
   }
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear la foto'))), 'image/jpeg', 0.9),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo crear la foto'))), 'image/jpeg', 0.92),
   );
 }

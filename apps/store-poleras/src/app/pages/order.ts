@@ -1,7 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, resource, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { formatOrderNumber, type OrderStatus } from '@o-stores/contracts';
+import { formatOrderNumber, isApiError, type OrderStatus } from '@o-stores/contracts';
+import { normalizePaymentReference, paymentConcept } from '@o-stores/contracts/payment-reference';
 import { whatsappLink } from '@o-stores/contracts/contact';
 import { CatalogApi, DesignUploader, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from '../ui/icon';
@@ -32,8 +34,17 @@ export class OrderPage {
   /** Porcentaje de la subida del comprobante; null si no se está subiendo. */
   protected readonly progress = signal<number | null>(null);
   protected readonly proofError = signal<string | null>(null);
+  protected readonly referenceError = signal<string | null>(null);
+  /** Glosa que el cliente escribe en la transferencia («Pedido 0012»). */
+  protected readonly concept = paymentConcept;
+  protected readonly conceptCopied = signal(false);
 
   protected readonly order = resource({ params: () => this.token(), loader: ({ params }) => this.catalog.order(params) });
+
+  /** N.º de transacción del comprobante; empieza con el ya enviado. */
+  protected readonly reference = linkedSignal(() => this.order.value()?.paymentReference ?? '');
+  /** Sin número no se sube el comprobante: es lo que la tienda busca en su banco. */
+  protected readonly referenceReady = computed(() => normalizePaymentReference(this.reference()).length >= 4);
 
   /** Chat con la tienda, con un mensaje que ya dice de qué pedido se trata. */
   protected readonly contact = computed(() => {
@@ -71,6 +82,11 @@ export class OrderPage {
     const file = input.files?.[0];
     input.value = '';
     if (!file || !this.browser) return;
+    if (!this.referenceReady()) {
+      this.referenceError.set('Escribe el n.º de transacción de tu comprobante');
+      return;
+    }
+    this.referenceError.set(null);
     const problem = this.uploader.check(file);
     this.proofError.set(problem);
     if (problem) return;
@@ -78,11 +94,25 @@ export class OrderPage {
     try {
       const token = this.token();
       const path = await this.uploader.upload(file, (f) => this.progress.set(Math.round(f * 100)), `orders/${encodeURIComponent(token)}/proof-upload`).done;
-      this.order.set(await this.catalog.submitProof(token, path));
-    } catch {
-      this.proofError.set('No se pudo subir el comprobante. Revisa tu conexión y vuelve a intentarlo.');
+      this.order.set(await this.catalog.submitProof(token, path, this.reference()));
+    } catch (error) {
+      const body = error instanceof HttpErrorResponse && isApiError(error.error) ? error.error : null;
+      if (body?.fields?.['reference']) this.referenceError.set(`${body.fields['reference']}.`);
+      else if (body) this.proofError.set(`${body.fields?.['path'] ?? body.message}.`);
+      else this.proofError.set('No se pudo subir el comprobante. Revisa tu conexión y vuelve a intentarlo.');
     } finally {
       this.progress.set(null);
+    }
+  }
+
+  protected async copyConcept(text: string): Promise<void> {
+    if (!this.browser) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.conceptCopied.set(true);
+      setTimeout(() => this.conceptCopied.set(false), 2500);
+    } catch {
+      // Sin portapapeles: la glosa se lee en pantalla.
     }
   }
 

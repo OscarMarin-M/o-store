@@ -71,6 +71,12 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
       loadComponent: () => import('./store/inventory/purchase-form-page').then((m) => m.PurchaseFormPage),
     },
     {
+      path: 'compras/prendas-lisas',
+      title: 'Prendas lisas',
+      canActivate: [storeRoleGuard(['store_owner'])],
+      loadComponent: () => import('./store/inventory/blank-prices-page').then((m) => m.BlankPricesPage),
+    },
+    {
       path: 'compras/:purchaseId',
       title: 'Compra',
       canActivate: [storeRoleGuard(['store_owner'])],

@@ -45,6 +45,14 @@ export const APPAREL_MODULE = {
       ],
     },
     {
+      key: 'pocket',
+      label: 'Bolsillo canguro',
+      type: 'boolean',
+      default: false,
+      when: { field: 'garment', in: ['hoodie', 'sweatshirt'] },
+      description: 'Bolsillo delantero. Cuenta para el precio de la prenda lisa en Compras por lote.',
+    },
+    {
       key: 'material',
       label: 'Tela',
       type: 'text',

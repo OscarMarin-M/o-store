@@ -1,18 +1,22 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import {
   counterSaleSchema,
   type CounterSaleInput,
   orderInputSchema,
   orderListQuerySchema,
   orderNoteInputSchema,
+  orderShipmentInputSchema,
   orderStatusInputSchema,
   orderUpdateSchema,
   sellableQuerySchema,
+  shipmentPhotoUploadSchema,
   type OrderInput,
   type OrderListQuery,
   type OrderNoteInput,
+  type OrderShipmentInput,
   type OrderStatusInput,
   type OrderUpdateInput,
+  type ShipmentPhotoUploadInput,
 } from '@o-stores/contracts';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Roles } from '../auth/decorators';
@@ -99,6 +103,30 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.orders.setStatus(storeId, orderId, body, user);
+  }
+
+  /** URL firmada para subir la foto de la guía de envío (encomienda). */
+  @Post(':orderId/shipment-upload')
+  @HttpCode(200)
+  @Roles('store_owner', 'store_staff')
+  shipmentUpload(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(shipmentPhotoUploadSchema)) body: ShipmentPhotoUploadInput,
+  ) {
+    return this.orders.shipmentUpload(storeId, orderId, body.extension);
+  }
+
+  /** Corrige la guía, su foto o el mensaje de un pedido ya enviado. */
+  @Patch(':orderId/shipment')
+  @Roles('store_owner', 'store_staff')
+  updateShipment(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(orderShipmentInputSchema)) body: OrderShipmentInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.updateShipment(storeId, orderId, body, user);
   }
 
   @Post(':orderId/notes')

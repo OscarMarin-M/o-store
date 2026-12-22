@@ -111,10 +111,15 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth), 'la imagen del QR carga').toBeGreaterThan(0);
     const input = page.locator('input[type="file"]');
     // Igual que el carrito: el campo responde solo después de hidratar.
-    await expect(input).toBeEnabled();
     await page.waitForLoadState('networkidle');
-    await input.setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: PNG_1PX });
+    // Sin n.º de transacción no se puede subir: es lo que la tienda busca en su banco.
+    await expect(input).toBeDisabled();
+    await page.getByLabel('N.º de transacción', { exact: true }).fill(PAYMENT_REFERENCE);
+    await expect(input).toBeEnabled();
+    // Bytes propios en cada pasada: el mismo archivo no sirve como comprobante de dos pedidos.
+    await input.setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: Buffer.concat([PNG_1PX, Buffer.from(PAYMENT_REFERENCE)]) });
     await expect(page.getByText('Comprobante enviado')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(`N.º de transacción ${PAYMENT_REFERENCE}`)).toBeVisible();
   });
 
   test('el admin ve el comprobante en la lista y en el pedido', async ({ page }) => {
@@ -135,6 +140,8 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
 
     await advance(page, 'Marcar como pagado', async (panel) => {
       await panel.getByRole('button', { name: 'QR', exact: true }).click();
+      await expect(panel.getByRole('textbox', { name: /^N\.º de transacción/ })).toHaveValue(PAYMENT_REFERENCE);
+      await panel.getByRole('checkbox', { name: /Vi el pago en mi cuenta del banco/ }).check();
     });
     await expect.poll(() => statusOf(store, order.id)).toBe('paid');
 
@@ -246,6 +253,9 @@ async function statusOf(store: string, orderId: string): Promise<string> {
 async function stockOf(store: string, productId: string): Promise<number> {
   return (await apiOk<Product>('ownerPrueba', 'GET', `stores/${store}/products/${productId}`)).stock;
 }
+
+/** N.º de transacción único: el mismo no puede repetirse en otro pedido de la tienda. */
+const PAYMENT_REFERENCE = `E2E${Date.now()}`;
 
 /** PNG de 1×1 px, como comprobante de mentira. */
 const PNG_1PX = Buffer.from(

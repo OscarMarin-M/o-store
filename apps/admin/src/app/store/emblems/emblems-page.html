@@ -183,6 +183,26 @@
             ></textarea>
           </os-field>
           <fieldset class="os-fieldset">
+            <legend class="os-field-label">Prenda</legend>
+            <div class="os-segmented">
+              @for (g of garments; track g) {
+                <button type="button" [attr.aria-pressed]="kind() === g" (click)="kind.set(g)">{{ garmentLabels[g] }}</button>
+              }
+            </div>
+            <label class="os-check">
+              <input type="checkbox" [checked]="oversize()" (change)="oversize.set($any($event.target).checked)" />
+              <strong>Oversize</strong>
+              <small>Hombro caído, más ancha y larga.</small>
+            </label>
+            @if (kind() !== 'tshirt') {
+              <label class="os-check">
+                <input type="checkbox" [checked]="pocket()" (change)="pocket.set($any($event.target).checked)" />
+                <strong>Bolsillo canguro</strong>
+              </label>
+            }
+            <p class="os-field-message">Las fotos se dibujan con esta prenda y el producto queda con este tipo de prenda.</p>
+          </fieldset>
+          <fieldset class="os-fieldset">
             <legend class="os-field-label">Colores de tela</legend>
             <div class="os-toggles">
               @for (f of fabrics; track f.name) {

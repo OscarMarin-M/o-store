@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { ORDER_STATUS_LABELS, formatOrderNumber, type OrderView, type StoreHomeDto } from '@o-stores/contracts';
+import { MatIconModule } from '@angular/material/icon';
+import { AuthService } from '../../core/auth.service';
 import { formatDateTime } from '../../core/dates';
+import { ROLE_ICONS, ROLE_LABELS } from '../../core/roles';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
@@ -28,7 +31,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  */
 @Component({
   selector: 'os-home-page',
-  imports: [MatButtonModule, RouterLink, OS_UI, OsBarChart],
+  imports: [MatButtonModule, MatIconModule, RouterLink, OS_UI, OsBarChart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
@@ -36,8 +39,22 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export class HomePage {
   private readonly api = inject(ReportsApi);
   private readonly stores = inject(StoresService);
+  private readonly auth = inject(AuthService);
 
   protected readonly store = computed(() => this.stores.active());
+  protected readonly roleLabels = ROLE_LABELS;
+  protected readonly roleIcons = ROLE_ICONS;
+  protected readonly role = computed(() => {
+    const s = this.store();
+    return s ? this.auth.roleIn(s.id) : null;
+  });
+  /** Nombre de pila de la cuenta (Google lo da); si no, lo que va antes de la @ del correo. */
+  protected readonly userName = computed(() => {
+    const me = this.auth.me();
+    const name = me?.name?.trim().split(/\s+/)[0];
+    if (name) return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+    return me?.email?.split('@')[0] ?? '';
+  });
   protected readonly home = signal<StoreHomeDto | null>(null);
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
 

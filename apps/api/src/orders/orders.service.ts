@@ -29,6 +29,7 @@ import {
   type OrderNoteInput,
   type ActionOrigin,
   type OrderStatus,
+  type OrderShipmentInput,
   type OrderStatusInput,
   type OrderUpdateInput,
   type OrderAttentionDto,
@@ -541,29 +542,121 @@ export class OrdersService {
     return this.designs.createProofUpload(storeId, o.id, extension);
   }
 
-  /** Guarda el comprobante subido; se puede reemplazar mientras el pedido espera el pago. */
-  async submitProof(storeId: string, token: string, path: string): Promise<PublicOrderDto> {
+  /**
+   * Guarda el comprobante subido y su n.º de transacción; se puede reemplazar mientras
+   * el pedido espera el pago. Ni el número ni el mismo archivo (su huella) pueden estar
+   * en otro pedido vivo de la tienda: así un comprobante no sirve para dos compras.
+   */
+  async submitProof(storeId: string, token: string, path: string, reference: string): Promise<PublicOrderDto> {
     const tenant = await this.tenants.forStore(storeId, { public: true });
     const o = await this.waitingForPayment(tenant.db, token);
     const prefix = DesignFilesService.proofPrefix(storeId, o.id);
     if (!path.startsWith(prefix) || path.includes('..') || !/\.(png|jpe?g|webp|pdf)$/.test(path)) {
       throw new BadRequestException(fieldError('path', 'Ese archivo no es de este pedido. Vuelve a subir el comprobante'));
     }
-    await tenant.conn.transaction().execute(async (trx) => {
-      const db = trx.withSchema(tenant.schema);
-      const current = await db.selectFrom('orders').select(['status', 'version', 'paymentProofAt']).where('id', '=', o.id).forUpdate().executeTakeFirstOrThrow();
-      if (current.status !== 'pending_payment') throw new ConflictException('Este pedido ya no espera el pago');
-      await db
-        .updateTable('orders')
-        .set({ paymentProofPath: path, paymentProofAt: new Date(), version: current.version + 1, updatedAt: new Date() })
-        .where('id', '=', o.id)
-        .execute();
-      await this.event(db, o.id, null, {
-        type: 'note',
-        message: current.paymentProofAt ? 'El cliente cambió el comprobante de pago' : 'El cliente envió el comprobante de pago',
-      }, 'online');
+    const sha256 = (await this.designs.sha256?.(path)) ?? null;
+    await this.withUniquePayment(async () => {
+      await tenant.conn.transaction().execute(async (trx) => {
+        const db = trx.withSchema(tenant.schema);
+        const current = await db.selectFrom('orders').select(['status', 'version', 'paymentProofAt']).where('id', '=', o.id).forUpdate().executeTakeFirstOrThrow();
+        if (current.status !== 'pending_payment') throw new ConflictException('Este pedido ya no espera el pago');
+        await this.assertPaymentUnused(db, o.id, { reference, sha256 });
+        await db
+          .updateTable('orders')
+          .set({
+            paymentProofPath: path,
+            paymentProofAt: new Date(),
+            paymentReference: reference,
+            paymentProofSha256: sha256,
+            version: current.version + 1,
+            updatedAt: new Date(),
+          })
+          .where('id', '=', o.id)
+          .execute();
+        await this.event(db, o.id, null, {
+          type: 'note',
+          message: `${current.paymentProofAt ? 'El cliente cambió el comprobante de pago' : 'El cliente envió el comprobante de pago'} (n.º de transacción ${reference})`,
+        }, 'online');
+      });
     });
     return this.publicLoad(tenant.db, { id: o.id });
+  }
+
+  /** Ni el n.º de transacción ni el archivo pueden estar en otro pedido vivo de la tienda. */
+  private async assertPaymentUnused(db: Db, orderId: string, payment: { reference?: string | null; sha256?: string | null }): Promise<void> {
+    const used = (column: 'paymentReference' | 'paymentProofSha256', value: string) =>
+      db
+        .selectFrom('orders')
+        .select('number')
+        .where(column, '=', value)
+        .where('id', '!=', orderId)
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    if (payment.reference && (await used('paymentReference', payment.reference))) {
+      throw new BadRequestException(fieldError('reference', 'Ese n.º de transacción ya se usó en otro pedido. Revisa que sea el de este pago'));
+    }
+    if (payment.sha256 && (await used('paymentProofSha256', payment.sha256))) {
+      throw new BadRequestException(fieldError('path', 'Este comprobante ya se envió para otro pedido. Sube el comprobante de este pago'));
+    }
+  }
+
+  /** Dos envíos a la vez con el mismo número los frena el índice único de la base (0015). */
+  private async withUniquePayment<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      const e = error as { code?: string; constraint?: string; message?: string };
+      if (e.code !== '23505') throw error;
+      const isFile = (e.constraint ?? e.message ?? '').includes('sha256');
+      throw new BadRequestException(
+        isFile
+          ? fieldError('path', 'Este comprobante ya se envió para otro pedido. Sube el comprobante de este pago')
+          : fieldError('reference', 'Ese n.º de transacción ya se usó en otro pedido. Revisa que sea el de este pago'),
+      );
+    }
+  }
+
+  /** URL firmada para subir la foto de la guía de un pedido. */
+  async shipmentUpload(storeId: string, orderId: string, extension: 'png' | 'jpg' | 'webp'): Promise<DesignUploadDto> {
+    const { db } = await this.tenants.forStore(storeId);
+    const exists = await db.selectFrom('orders').select('id').where('id', '=', orderId).executeTakeFirst();
+    if (!exists) throw new NotFoundException('Pedido no encontrado');
+    return this.designs.createShipmentUpload(storeId, orderId, extension);
+  }
+
+  /** La foto de la guía solo vale si es de la carpeta de este pedido. */
+  private checkShipmentPhoto(storeId: string, orderId: string, path: string | null | undefined): void {
+    if (!path) return;
+    const prefix = DesignFilesService.shipmentPrefix(storeId, orderId);
+    if (!path.startsWith(prefix) || path.includes('..') || !/\.(png|jpe?g|webp)$/.test(path)) {
+      throw new BadRequestException(fieldError('shipmentPhotoPath', 'Esa foto no es de este pedido. Vuelve a subirla'));
+    }
+  }
+
+  /** Corrige la guía de un pedido enviado: número, foto y mensaje para el cliente. */
+  async updateShipment(storeId: string, orderId: string, input: OrderShipmentInput, user: AuthUser): Promise<OrderDto> {
+    this.checkShipmentPhoto(storeId, orderId, input.shipmentPhotoPath);
+    const tenant = await this.tenants.forStore(storeId);
+    await tenant.conn.transaction().execute(async (trx) => {
+      const db = trx.withSchema(tenant.schema);
+      const current = await this.lock(db, orderId, input.version);
+      if (current.deliveryType !== 'delivery' || !['shipped', 'delivered'].includes(current.status)) {
+        throw new ConflictException('La guía se anota cuando el pedido ya se envió');
+      }
+      await db
+        .updateTable('orders')
+        .set({
+          shipmentReference: input.shipmentReference,
+          ...(input.shipmentPhotoPath !== undefined ? { shipmentPhotoPath: input.shipmentPhotoPath } : {}),
+          shipmentNote: input.shipmentNote,
+          version: current.version + 1,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', orderId)
+        .execute();
+      await this.event(db, orderId, user, { type: 'note', message: 'Se actualizó la guía del envío' }, 'admin');
+    });
+    return this.load(tenant.db, orderId);
   }
 
   private async waitingForPayment(db: Db, token: string) {
@@ -634,8 +727,9 @@ export class OrdersService {
   }
 
   async setStatus(storeId: string, orderId: string, input: OrderStatusInput, user: AuthUser): Promise<OrderDto> {
+    if (input.status === 'shipped') this.checkShipmentPhoto(storeId, orderId, input.shipmentPhotoPath);
     const tenant = await this.tenants.forStore(storeId);
-    await tenant.conn.transaction().execute(async (trx) => {
+    await this.withUniquePayment(() => tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const current = await this.lock(db, orderId, input.version);
       const to = input.status;
@@ -647,31 +741,41 @@ export class OrdersService {
       if (to === 'cancelled') {
         await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user, origin: 'admin' });
       }
-      const payment =
-        to === 'paid' && current.status === 'pending_payment'
-          ? { paymentMethod: input.paymentMethod ?? null, paidAt: new Date() }
-          : to === 'pending_payment'
-            ? { paymentMethod: null, paidAt: null }
-            : {};
+      const confirming = to === 'paid' && current.status === 'pending_payment';
+      // El n.º de transacción visto en el banco reemplaza al del cliente; tampoco puede repetirse.
+      const reference = confirming ? (input.paymentReference ?? current.paymentReference) : current.paymentReference;
+      if (confirming && input.paymentReference) await this.assertPaymentUnused(db, orderId, { reference: input.paymentReference });
+      const payment = confirming
+        ? { paymentMethod: input.paymentMethod ?? null, paidAt: new Date(), paymentReference: reference }
+        : to === 'pending_payment'
+          ? { paymentMethod: null, paidAt: null }
+          : {};
       await db
         .updateTable('orders')
         .set({
           status: to,
           ...payment,
-          // La guía se anota al enviar (y se puede corregir volviendo a marcarlo).
-          ...(to === 'shipped' && input.shipmentReference !== undefined ? { shipmentReference: input.shipmentReference } : {}),
+          // La guía (número, foto y mensaje) se anota al enviar; después se corrige con updateShipment.
+          ...(to === 'shipped'
+            ? {
+                shipmentReference: input.shipmentReference,
+                ...(input.shipmentPhotoPath !== undefined ? { shipmentPhotoPath: input.shipmentPhotoPath } : {}),
+                shipmentNote: input.shipmentNote,
+              }
+            : {}),
           version: current.version + 1,
           updatedAt: new Date(),
         })
         .where('id', '=', orderId)
         .execute();
+      const verified = confirming && reference ? `Pago verificado en el banco, n.º de transacción ${reference}` : null;
       await this.event(db, orderId, user, {
         type: 'status',
         fromStatus: current.status,
         toStatus: to,
-        message: input.note,
+        message: [verified, input.note].filter(Boolean).join('. ') || null,
       }, 'admin');
-    });
+    }));
     const order = await this.load(tenant.db, orderId);
     // Con Ota activo, el cliente recibe el aviso por WhatsApp sin que nadie lo envíe a mano.
     this.assistant?.orderStatusChanged(storeId, order);
@@ -1039,9 +1143,10 @@ export class OrdersService {
         .orderBy('seq')
         .execute(),
     ]);
-    const [designs, paymentProof] = await Promise.all([
+    const [designs, paymentProof, shipmentPhotoUrl] = await Promise.all([
       Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
       this.proofDto(o),
+      o.shipmentPhotoPath ? this.designs.readUrl(o.shipmentPhotoPath) : Promise.resolve(null),
     ]);
     return {
       id: o.id,
@@ -1062,6 +1167,8 @@ export class OrdersService {
       deliveryCity: o.deliveryCity,
       deliveryCarrier: o.deliveryCarrier,
       shipmentReference: o.shipmentReference,
+      shipmentPhotoUrl,
+      shipmentNote: o.shipmentNote,
       deliveryAddress: o.deliveryAddress,
       deliveryCost: Number(o.deliveryCost),
       subtotal: Number(o.subtotal),
@@ -1071,6 +1178,7 @@ export class OrdersService {
       paymentMethod: o.paymentMethod,
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
       paymentProof,
+      paymentReference: o.paymentReference,
       customerNote: o.customerNote,
       notes: o.notes,
       items: items.map((i, n) => ({
@@ -1134,9 +1242,10 @@ export class OrdersService {
         .executeTakeFirstOrThrow(),
     ]);
     const hours = settings.unpaidOrderHours;
-    const [designs, proof] = await Promise.all([
+    const [designs, proof, shipmentPhotoUrl] = await Promise.all([
       Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
       this.proofDto(o),
+      o.shipmentPhotoPath ? this.designs.readUrl(o.shipmentPhotoPath) : Promise.resolve(null),
     ]);
     const waiting = o.status === 'pending_payment';
     // Con comprobante enviado ya no vence: la tienda tiene que revisarlo.
@@ -1155,6 +1264,8 @@ export class OrdersService {
       deliveryCity: o.deliveryCity,
       deliveryCarrier: o.deliveryCarrier,
       shipmentReference: o.shipmentReference,
+      shipmentPhotoUrl,
+      shipmentNote: o.shipmentNote,
       deliveryAddress: o.deliveryAddress,
       items: items.map((i, n) => ({
         name: i.name,
@@ -1173,6 +1284,7 @@ export class OrdersService {
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
       payment: waiting && qrUrl ? { qrUrl, instructions: settings.paymentInstructions } : null,
       proof,
+      paymentReference: o.paymentReference,
       expiresAt: expires,
       history: events.map((e) => ({ status: e.toStatus as OrderStatus, at: e.createdAt.toISOString() })),
       createdAt: o.createdAt.toISOString(),

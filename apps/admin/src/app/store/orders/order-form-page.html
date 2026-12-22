@@ -321,7 +321,8 @@
           </os-form-section>
         }
 
-        <!-- ---- Factura ---- -->
+        <!-- ---- Factura (oculta: INVOICING_ENABLED) ---- -->
+        @if (invoicing) {
         <os-form-section heading="Factura" icon="request_quote" description="Si el cliente pide factura. Se usará cuando conectemos la facturación del SIN.">
           <os-field label="NIT o CI" span="half" optional hint="Ej.: 1234567 o 1020304050" [error]="errors()['billingDocument']">
             <input osControl class="os-mono" maxlength="20" autocomplete="off" [value]="billingDocument()" (input)="billingDocument.set($any($event.target).value)" />
@@ -330,6 +331,7 @@
             <input osControl maxlength="160" autocomplete="off" [value]="billingName()" (input)="billingName.set($any($event.target).value)" />
           </os-field>
         </os-form-section>
+        }
 
         <!-- ---- Notas ---- -->
         <os-form-section heading="Notas" icon="sticky_note_2">

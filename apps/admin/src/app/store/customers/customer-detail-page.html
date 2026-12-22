@@ -95,18 +95,20 @@
                 <p class="os-muted">Sin teléfono ni correo.</p>
               }
               @if (whatsapp(); as link) {
-                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir por WhatsApp</a>
+                <a mat-button class="whatsapp" [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir desde tu WhatsApp</a>
               }
             </os-card>
 
-            <os-card heading="Factura" icon="request_quote">
-              @if (c.documentNumber || c.businessName) {
-                @if (c.businessName) { <p class="strong">{{ c.businessName }}</p> }
-                @if (c.documentNumber) { <p class="os-mono">NIT/CI {{ c.documentNumber }}</p> }
-              } @else {
-                <p class="os-muted">Sin datos de factura.</p>
-              }
-            </os-card>
+            @if (invoicing || c.documentNumber || c.businessName) {
+              <os-card heading="Factura" icon="request_quote">
+                @if (c.documentNumber || c.businessName) {
+                  @if (c.businessName) { <p><span class="os-muted">Razón social:</span> <strong>{{ c.businessName }}</strong></p> }
+                  @if (c.documentNumber) { <p><span class="os-muted">NIT o CI:</span> <span class="os-mono">{{ c.documentNumber }}</span></p> }
+                } @else {
+                  <p class="os-muted">Sin datos de factura.</p>
+                }
+              </os-card>
+            }
 
             @if (c.notes) {
               <os-card heading="Nota interna" icon="sticky_note_2">

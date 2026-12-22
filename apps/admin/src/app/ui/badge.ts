@@ -5,8 +5,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  * store: identidad de la tienda (principal).
  * ok: algo funciona o está publicado. warning: falta una acción de la persona.
  * danger: algo falló o se canceló.
+ * info: lo hace Ota (opción premium de WhatsApp), en Cielo como el resto de Ota.
  */
-export type BadgeTone = 'neutral' | 'store' | 'ok' | 'warning' | 'danger';
+export type BadgeTone = 'neutral' | 'store' | 'ok' | 'warning' | 'danger' | 'info';
 
 /**
  * Etiqueta de estado: <os-badge tone="ok">Publicado</os-badge>.
@@ -43,6 +44,7 @@ export type BadgeTone = 'neutral' | 'store' | 'ok' | 'warning' | 'danger';
     :host([data-tone='ok']) { --tone: var(--os-color-success); }
     :host([data-tone='warning']) { --tone: var(--os-color-accent); }
     :host([data-tone='danger']) { --tone: var(--os-color-danger); }
+    :host([data-tone='info']) { --tone: var(--os-color-info); }
     .dot {
       flex: none;
       width: 7px;

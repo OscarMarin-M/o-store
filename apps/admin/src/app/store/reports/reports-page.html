@@ -208,9 +208,15 @@
             </tbody>
           </table>
         </div>
-        <p class="os-muted note">Toca un día para ver todo lo que pasó, quién lo hizo y por dónde.</p>
-      } @else {
-        <p class="os-muted note">Para verlo día a día, elige un periodo de 3 meses o menos.</p>
+        @if (dailyRemaining(); as remaining) {
+          <div class="more">
+            <button mat-stroked-button type="button" [disabled]="loadingMoreDaily()" (click)="loadMoreDaily()">
+              <mat-icon>expand_more</mat-icon>{{ loadingMoreDaily() ? 'Cargando…' : 'Ver ' + (remaining < dailyPage ? remaining : dailyPage) + ' días anteriores' }}
+            </button>
+            <span class="os-muted">Quedan {{ remaining }} {{ remaining === 1 ? 'día' : 'días' }} del periodo.</span>
+          </div>
+        }
+        <p class="os-muted note">Toca un día para ver todo lo que pasó, quién lo hizo y por dónde. El CSV trae el periodo completo.</p>
       }
     </os-card>
   </div>

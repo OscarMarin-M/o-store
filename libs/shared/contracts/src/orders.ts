@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { documentSchema, emailSchema, optionalText, phoneSchema } from './customers';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
-import type { PaymentProofDto } from './payments';
+import { paymentReferenceSchema, type PaymentProofDto } from './payments';
 
 // ---- Estados ----
 
@@ -288,6 +288,11 @@ export const orderStatusInputSchema = z
     note: optionalText(500),
     /** Al marcar como enviado: número de guía o código de la encomienda. */
     shipmentReference: optionalText(80),
+    /** Al confirmar el pago: n.º de transacción que se vio en el banco (si el cliente no lo dio o era otro). */
+    paymentReference: paymentReferenceSchema.optional(),
+    /** Al marcar como enviado: foto de la guía (ruta de `shipment-upload`) y mensaje para el cliente. */
+    shipmentPhotoPath: z.string().max(200).nullable().optional(),
+    shipmentNote: optionalText(500),
   })
   .superRefine((s, ctx) => {
     if (s.status === 'paid' && !s.paymentMethod) {
@@ -295,6 +300,22 @@ export const orderStatusInputSchema = z
     }
   });
 export type OrderStatusInput = z.infer<typeof orderStatusInputSchema>;
+
+/** Corregir la guía de un pedido ya enviado: número, foto y mensaje para el cliente. */
+export const orderShipmentInputSchema = z.strictObject({
+  version: z.number().int().min(1),
+  shipmentReference: optionalText(80),
+  /** Ruta de la foto subida con `shipment-upload`; null la quita y sin el campo se conserva. */
+  shipmentPhotoPath: z.string().max(200).nullable().optional(),
+  shipmentNote: optionalText(500),
+});
+export type OrderShipmentInput = z.infer<typeof orderShipmentInputSchema>;
+
+/** Subida de la foto de la guía: solo imágenes. */
+export const shipmentPhotoUploadSchema = z.strictObject({
+  extension: z.enum(['png', 'jpg', 'webp'], { error: 'Sube una foto de la guía (PNG, JPG o WEBP)' }),
+});
+export type ShipmentPhotoUploadInput = z.infer<typeof shipmentPhotoUploadSchema>;
 
 export const orderNoteInputSchema = z.strictObject({
   message: z.string().trim().min(1, 'Escribe la nota').max(1000),
@@ -405,6 +426,9 @@ export interface OrderDto {
   deliveryCarrier: string | null;
   /** Número de guía o código de la encomienda, al enviarla. */
   shipmentReference: string | null;
+  /** Foto de la guía (URL firmada de una hora) y mensaje que ve el cliente. */
+  shipmentPhotoUrl: string | null;
+  shipmentNote: string | null;
   deliveryAddress: string | null;
   deliveryCost: number;
   subtotal: number;
@@ -416,6 +440,8 @@ export interface OrderDto {
   paidAt: string | null;
   /** Comprobante de pago que subió el cliente (pago con QR). */
   paymentProof: PaymentProofDto | null;
+  /** N.º de transacción del banco (normalizado), del cliente o del equipo al confirmar. */
+  paymentReference: string | null;
   customerNote: string | null;
   notes: string | null;
   items: OrderItemDto[];
@@ -464,6 +490,9 @@ export interface PublicOrderDto {
   deliveryCarrier: string | null;
   /** Número de guía o código de la encomienda, cuando ya se envió. */
   shipmentReference: string | null;
+  /** Foto de la guía (URL firmada de una hora) y mensaje de la tienda sobre el envío. */
+  shipmentPhotoUrl: string | null;
+  shipmentNote: string | null;
   deliveryAddress: string | null;
   items: {
     name: string;
@@ -484,6 +513,8 @@ export interface PublicOrderDto {
   payment: { qrUrl: string; instructions: string | null } | null;
   /** Comprobante enviado por el cliente. */
   proof: PaymentProofDto | null;
+  /** N.º de transacción que escribió el cliente con su comprobante. */
+  paymentReference: string | null;
   /** Hasta cuándo se guarda sin pagar; null si ya se pagó, envió comprobante o la tienda no lo vence. */
   expiresAt: string | null;
   /** Cambios de estado, del más antiguo al más reciente. */

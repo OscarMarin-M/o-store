@@ -1,3 +1,4 @@
+import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -66,6 +67,7 @@ type Field = (typeof FIELDS)[number];
               </os-field>
             </os-form-section>
 
+            @if (invoicing) {
             <os-form-section heading="Factura" icon="request_quote" description="Se proponen al registrar sus pedidos.">
               <os-field label="NIT o CI" span="half" optional hint="Ej.: 1234567 o 1020304050" [error]="errors()['documentNumber']">
                 <input osControl class="os-mono" maxlength="20" autocomplete="off" [value]="values().documentNumber" (input)="set('documentNumber', $any($event.target).value)" />
@@ -74,6 +76,7 @@ type Field = (typeof FIELDS)[number];
                 <input osControl maxlength="160" autocomplete="off" [value]="values().businessName" (input)="set('businessName', $any($event.target).value)" />
               </os-field>
             </os-form-section>
+            }
 
             <os-form-section heading="Nota interna" icon="sticky_note_2">
               <os-field label="Nota" optional hint="Solo la ve tu equipo. Ej.: Prefiere que le escriban por la tarde." [error]="errors()['notes']">
@@ -98,6 +101,8 @@ type Field = (typeof FIELDS)[number];
   `,
 })
 export class CustomerFormPage {
+  /** Factura oculta hasta conectar la del SIN. */
+  protected readonly invoicing = INVOICING_ENABLED;
   private readonly api = inject(CustomersApi);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);

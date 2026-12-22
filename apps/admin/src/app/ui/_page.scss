@@ -56,6 +56,30 @@
 }
 
 // Subtotal, descuento, envío y total, alineados a la derecha.
+// Datos de una ficha con su nombre delante («Teléfono  +591…»): que nada quede sin decir qué es.
+.os-facts {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+  gap: var(--os-space-2) var(--os-space-3);
+  margin: 0;
+
+  dt {
+    color: var(--os-color-text-muted);
+    font-size: var(--os-text-sm);
+    line-height: 1.6;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & + * {
+    margin-top: var(--os-space-3);
+  }
+}
+
 .os-totals {
   display: grid;
   grid-template-columns: 1fr auto;

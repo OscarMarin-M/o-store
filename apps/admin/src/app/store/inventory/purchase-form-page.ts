@@ -16,12 +16,15 @@ import { ToastService } from '../../core/toast.service';
 import { warnBeforeUnload } from '../../core/unsaved';
 import { OS_UI } from '../../ui/ui';
 import { OrdersApi } from '../orders/orders-api';
+import { BlankPricesApi } from './blank-prices-api';
 import { PurchasesApi } from './purchases-api';
 
 interface Line {
   item: SellableDto;
   quantity: string;
   baseCost: string;
+  /** De dónde salió el costo de compra propuesto (se borra al escribirlo a mano). */
+  costFrom: 'table' | 'sibling' | null;
 }
 
 interface Cost {
@@ -50,10 +53,12 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz
 export class PurchaseFormPage {
   private readonly api = inject(PurchasesApi);
   private readonly orders = inject(OrdersApi);
+  private readonly blankPrices = inject(BlankPricesApi);
   private readonly stores = inject(StoresService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   protected readonly store = computed(() => this.stores.active());
+  protected readonly hasApparel = computed(() => this.store()?.modules.includes('apparel') ?? false);
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
   protected readonly suggestions = PURCHASE_COST_SUGGESTIONS;
 
@@ -111,14 +116,66 @@ export class PurchaseFormPage {
   /** Añade la línea; la lista de resultados sigue abierta para sumar otras tallas seguidas. */
   protected add(s: SellableDto): void {
     if (this.added(s)) return;
-    // Otra talla del mismo producto suele costar lo mismo: se copia el costo propio.
-    const sibling = this.lines().find((l) => l.item.productId === s.productId);
-    this.lines.update((list) => [...list, { item: s, quantity: '', baseCost: sibling?.baseCost ?? '' }]);
+    this.lines.update((list) => [...list, { item: s, quantity: '', baseCost: '', costFrom: null }]);
     this.clearError('items');
+    // Primero la tabla de prendas lisas; si no tiene esa talla, el costo de otra talla del producto.
+    if (this.hasApparel()) void this.fillFromTable(s);
+    else this.copySibling(s);
+  }
+
+  /** Tallas sin precio en la tabla que esperan copiar el costo de otra talla del producto. */
+  private readonly waitingCopy = new Set<string>();
+
+  /**
+   * Otra talla del mismo producto suele costar lo mismo: se copia su costo, avisando.
+   * Si ninguna tiene costo aún (su consulta no volvió), la talla espera a la primera que lo tenga.
+   */
+  private copySibling(s: SellableDto): void {
+    const sibling = this.lines().find((l) => l.item.productId === s.productId && this.key(l.item) !== this.key(s) && l.baseCost.trim());
+    if (!sibling) {
+      this.waitingCopy.add(this.key(s));
+      return;
+    }
+    this.waitingCopy.delete(this.key(s));
+    this.lines.update((list) =>
+      list.map((l) => (this.key(l.item) === this.key(s) && !l.baseCost.trim() ? { ...l, baseCost: sibling.baseCost, costFrom: 'sibling' } : l)),
+    );
+  }
+
+  /** Cuando una talla recibe su costo de la tabla, las que esperaban copiarlo lo toman. */
+  private releaseWaiting(productId: string): void {
+    for (const line of this.lines()) {
+      if (line.item.productId === productId && this.waitingCopy.has(this.key(line.item))) this.copySibling(line.item);
+    }
+  }
+
+  /** Costo de la prenda lisa según su tipo, bolsillo y talla (Inventario › Prendas lisas). */
+  private async fillFromTable(s: SellableDto): Promise<void> {
+    const store = this.store();
+    if (!store) return;
+    try {
+      const [match] = await this.blankPrices.match(store.id, { items: [{ productId: s.productId, variantId: s.variantId }] });
+      if (match?.unitCost == null) {
+        this.copySibling(s);
+        return;
+      }
+      const cost = match.unitCost.toFixed(2).replace('.', ',');
+      // Solo si la persona no escribió otro costo mientras tanto.
+      const untouched = (l: Line) => l.costFrom !== null || !l.baseCost.trim();
+      this.lines.update((list) =>
+        list.map((l) => (this.key(l.item) === this.key(s) && untouched(l) ? { ...l, baseCost: cost, costFrom: 'table' } : l)),
+      );
+      this.releaseWaiting(s.productId);
+    } catch {
+      // Sin la tabla, vale la copia de otra talla o el costo a mano.
+      this.copySibling(s);
+    }
   }
 
   protected setLine(i: number, field: 'quantity' | 'baseCost', value: string): void {
-    this.lines.update((list) => list.map((l, j) => (j === i ? { ...l, [field]: value } : l)));
+    this.lines.update((list) => list.map((l, j) => (j === i ? { ...l, [field]: value, ...(field === 'baseCost' ? { costFrom: null } : {}) } : l)));
+    const line = this.lines()[i];
+    if (field === 'baseCost' && line && value.trim()) this.releaseWaiting(line.item.productId);
     this.clearError(`items.${i}.${field}`);
   }
 

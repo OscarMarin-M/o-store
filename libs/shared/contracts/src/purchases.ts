@@ -4,7 +4,7 @@ import { listQuerySchema } from './lists';
 
 /*
  * Compras (lotes): llega mercadería terminada y se anota cuánto costó cada unidad.
- * Cada línea es un producto o variante con su cantidad y su costo propio por unidad
+ * Cada línea es un producto o variante con su cantidad y su costo de compra por unidad
  * (p. ej. la prenda lisa). La «manufactura» (estampado, bordado, transporte…) se pone
  * por unidad o para todo el lote; lo del lote se reparte igual entre todas las unidades.
  * Al registrarla suma el stock; anularla lo resta si aún está.
@@ -23,7 +23,7 @@ export const purchaseItemInputSchema = z.strictObject({
   productId: z.uuid({ error: 'Elige un producto' }),
   variantId: z.uuid().nullable().default(null),
   quantity: z.number({ error: 'Escribe la cantidad' }).int('Debe ser un número entero').min(1, 'Al menos 1').max(100_000, 'Demasiado grande'),
-  /** Costo propio por unidad, en Bs (0 si todo va en manufactura). */
+  /** Costo de compra por unidad, en Bs (0 si todo va en manufactura). */
   baseCost: money.default(0),
 });
 

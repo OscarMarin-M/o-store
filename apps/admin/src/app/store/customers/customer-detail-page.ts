@@ -1,3 +1,4 @@
+import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,8 @@ import { AdminTitleStrategy } from '../../core/title.strategy';
   styleUrl: './customer-detail-page.scss',
 })
 export class CustomerDetailPage {
+  /** Factura oculta hasta conectar la del SIN. */
+  protected readonly invoicing = INVOICING_ENABLED;
   private readonly api = inject(CustomersApi);
   private readonly pageTitle = inject(AdminTitleStrategy);
   protected readonly lists = inject(ListMemory);
