@@ -11,6 +11,7 @@ import {
 import { formatDateTime } from '../../core/dates';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
+import { onOrderNews } from '../../core/order-alerts.service';
 import { OS_UI, injectListState, listData } from '../../ui/ui';
 import { OrdersApi, STATUS_TONES, VIEW_FILTERS } from './orders-api';
 
@@ -67,6 +68,10 @@ export class OrdersPage {
   protected readonly viewLabel = computed(
     () => this.views.find((v) => v.value === this.list.filters().vista)?.label.toLowerCase() ?? '',
   );
+
+  constructor() {
+    onOrderNews(() => this.orders.reload());
+  }
 
   protected open(id: string): void {
     void this.router.navigate(['/tienda', this.store()?.id, 'pedidos', id]);

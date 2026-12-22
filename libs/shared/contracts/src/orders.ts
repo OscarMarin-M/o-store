@@ -374,7 +374,29 @@ export interface OrderAttentionDto {
   toReview: number;
   /** Pagados o en preparación. */
   toPrepare: number;
+  /** Hora de esta cuenta; se devuelve en `since` para pedir solo lo que pasó después. */
+  checkedAt: string;
+  /**
+   * Lo que hicieron los clientes desde `since`, de lo más antiguo a lo más reciente. Puede
+   * repetir algo ya entregado (se mira un poco hacia atrás para no perder nada): se
+   * distingue por `id`.
+   */
+  news: OrderNewsDto[];
 }
+
+/** Un cliente hizo un pedido en la tienda o envió el comprobante de uno. */
+export interface OrderNewsDto {
+  /** Del evento del pedido. */
+  id: string;
+  kind: 'order' | 'proof';
+  orderId: string;
+  number: number;
+  customerName: string;
+  total: number;
+}
+
+export const orderAttentionQuerySchema = z.object({ since: z.iso.datetime().optional() });
+export type OrderAttentionQuery = z.infer<typeof orderAttentionQuerySchema>;
 
 export interface OrderItemDto {
   id: string;

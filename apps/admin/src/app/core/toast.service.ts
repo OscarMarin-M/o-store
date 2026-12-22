@@ -34,8 +34,8 @@ export class ToastService {
     this.show('ok', text, link);
   }
 
-  info(text: string): void {
-    this.show('info', text);
+  info(text: string, link?: ToastLink, duration?: number): void {
+    this.show('info', text, link, duration);
   }
 
   error(text: string): void {
@@ -46,10 +46,10 @@ export class ToastService {
     this.list.update((all) => all.filter((t) => t.id !== id));
   }
 
-  private show(kind: Toast['kind'], text: string, link?: ToastLink): void {
+  private show(kind: Toast['kind'], text: string, link?: ToastLink, duration = link ? LINK_DURATION : DURATION[kind]): void {
     const id = ++this.next;
     // El mismo aviso dos veces seguidas no se apila.
     this.list.update((all) => [...all.filter((t) => t.text !== text), { id, kind, text, link }].slice(-MAX_VISIBLE));
-    setTimeout(() => this.dismiss(id), link ? LINK_DURATION : DURATION[kind]);
+    setTimeout(() => this.dismiss(id), duration);
   }
 }

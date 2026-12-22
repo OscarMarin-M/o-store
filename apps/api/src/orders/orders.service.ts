@@ -49,6 +49,7 @@ import { recordStock, type StockChange } from '../inventory/stock-ledger';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService, type Tenant } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
+import { phoneTail, phoneTailOf } from '../common/phone';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
 import { DesignFilesService } from './design-files.service';
@@ -76,6 +77,15 @@ interface ResolvedItem {
   notes: string | null;
   designs: DesignFile[];
 }
+
+/**
+ * Las novedades se buscan desde un poco antes de lo pedido: un evento lleva la hora en que
+ * se anotó, y si su pedido tardó en guardarse podría quedar detrás de la última consulta.
+ */
+const NEWS_OVERLAP_MS = 2 * 60_000;
+/** Tras una noche con el equipo dormido no se avisa de todo lo pasado: para eso está Inicio. */
+const NEWS_MAX_MS = 12 * 3_600_000;
+const NEWS_LIMIT = 20;
 
 const CONFLICT = 'Otra persona cambió este pedido mientras lo editabas. Recarga para ver los cambios';
 
@@ -512,16 +522,46 @@ export class OrdersService {
     return this.publicLoad(db, { hash: tokenHash(token) });
   }
 
-  async attention(storeId: string): Promise<OrderAttentionDto> {
+  /** Pedidos que esperan algo del equipo y lo que hicieron los clientes desde `since`. */
+  async attention(storeId: string, since?: string): Promise<OrderAttentionDto> {
     const { db } = await this.tenants.forStore(storeId);
     const row = await db
       .selectFrom('orders')
       .select([
         sql<string>`count(*) filter (where status = 'pending_payment' and payment_proof_at is not null)`.as('toReview'),
         sql<string>`count(*) filter (where status in ('paid', 'preparing'))`.as('toPrepare'),
+        // La hora de la base, la misma que llevan los eventos.
+        sql<Date>`now()`.as('now'),
       ])
       .executeTakeFirstOrThrow();
-    return { toReview: Number(row.toReview), toPrepare: Number(row.toPrepare) };
+    const now = new Date(row.now);
+    const from = Math.max(since ? Date.parse(since) : now.getTime(), now.getTime() - NEWS_MAX_MS) - NEWS_OVERLAP_MS;
+    const events = await db
+      .selectFrom('orderEvents as e')
+      .innerJoin('orders as o', 'o.id', 'e.orderId')
+      .select(['e.id', 'e.type', 'e.orderId', 'o.number', 'o.customerName', 'o.total'])
+      .where('e.createdAt', '>', new Date(from))
+      // Solo lo que hizo el cliente: crear el pedido o (única nota suya) enviar el comprobante.
+      .where('e.actorId', 'is', null)
+      .where('e.origin', 'in', [...STORE_CHANNELS])
+      .where('e.type', 'in', ['created', 'note'])
+      .where('o.status', '!=', 'cancelled')
+      .orderBy('e.seq', 'desc')
+      .limit(NEWS_LIMIT)
+      .execute();
+    return {
+      toReview: Number(row.toReview),
+      toPrepare: Number(row.toPrepare),
+      checkedAt: now.toISOString(),
+      news: events.reverse().map((e) => ({
+        id: e.id,
+        kind: e.type === 'created' ? 'order' : 'proof',
+        orderId: e.orderId,
+        number: e.number,
+        customerName: e.customerName,
+        total: Number(e.total),
+      })),
+    };
   }
 
   /**
@@ -1024,8 +1064,12 @@ export class OrdersService {
   }
 
   /**
-   * Cliente del pedido: el elegido, uno con el mismo correo o uno nuevo con los
-   * datos del pedido, así toda venta queda en Clientes.
+   * Cliente del pedido: el elegido, uno con el mismo correo, uno con el mismo teléfono o
+   * uno nuevo con los datos del pedido, así toda venta queda en Clientes.
+   *
+   * Quien comparte teléfono comparte ficha (decisión de Oscar 2026-12-22): el pedido guarda
+   * el nombre que se escribió al comprar. La ficha encontrada no se cambia: cualquiera puede
+   * escribir el teléfono de otra persona en la tienda, y su correo no debe quedar en ella.
    */
   private async customerFor(
     db: Db,
@@ -1042,6 +1086,18 @@ export class OrdersService {
         .selectFrom('customers')
         .select('id')
         .where(sql<boolean>`lower(${sql.ref('email')}) = ${email}`)
+        .executeTakeFirst();
+      if (same) return same.id;
+    }
+    const tail = phoneTail(input.customerPhone);
+    if (tail) {
+      const same = await db
+        .selectFrom('customers')
+        .select('id')
+        .where(phoneTailOf('phone'), '=', tail)
+        // Con fichas repetidas de antes, siempre la misma: la más antigua.
+        .orderBy('createdAt')
+        .orderBy('id')
         .executeTakeFirst();
       if (same) return same.id;
     }

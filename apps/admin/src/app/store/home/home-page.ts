@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { formatDateTime } from '../../core/dates';
 import { ROLE_ICONS, ROLE_LABELS } from '../../core/roles';
 import { formatMoney } from '../../core/money';
+import { onOrderNews } from '../../core/order-alerts.service';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
 import { STATUS_TONES } from '../orders/orders-api';
@@ -131,17 +132,22 @@ export class HomePage {
       const id = storeId();
       if (id) untracked(() => void this.load(id));
     });
+    onOrderNews(() => {
+      const id = storeId();
+      if (id) void this.load(id, true);
+    });
   }
 
-  protected async load(storeId: string): Promise<void> {
-    this.state.set('loading');
+  /** `quiet`: se actualiza sin tapar lo que se está viendo; si falla, se queda como estaba. */
+  protected async load(storeId: string, quiet = false): Promise<void> {
+    if (!quiet) this.state.set('loading');
     try {
       const home = await this.api.home(storeId);
       if (this.store()?.id !== storeId) return;
       this.home.set(home);
       this.state.set('ready');
     } catch {
-      this.state.set('error');
+      if (!quiet) this.state.set('error');
     }
   }
 }

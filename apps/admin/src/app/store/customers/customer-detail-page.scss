@@ -54,6 +54,12 @@ p {
   text-decoration: none;
 }
 
+/* El pedido lleva otro nombre que la ficha: se reconoció por el teléfono. */
+.by {
+  display: block;
+  font-size: var(--os-text-sm);
+}
+
 .more {
   padding: var(--os-space-3) var(--os-space-4);
 }

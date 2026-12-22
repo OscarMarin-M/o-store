@@ -151,6 +151,12 @@
       <section class="block account" aria-label="Tu cuenta">
         <span class="email" [title]="auth.me()?.email ?? ''">{{ auth.me()?.email }}</span>
         <div class="account-actions">
+          @if (seesOrders()) {
+            @let soundLabel = alerts.sound() ? 'Silenciar los avisos de pedidos' : 'Activar el sonido de los avisos de pedidos';
+            <button type="button" class="icon-link" (click)="alerts.toggleSound()" [attr.aria-label]="soundLabel" [title]="soundLabel">
+              <mat-icon aria-hidden="true">{{ alerts.sound() ? 'notifications_active' : 'notifications_off' }}</mat-icon>
+            </button>
+          }
           <button
             type="button"
             class="icon-link"
