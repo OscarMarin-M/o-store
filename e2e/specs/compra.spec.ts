@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { STORES, env, storeFetch } from '../support/env';
 import { RUN, api, apiOk, expect, signInAdmin, test } from '../support/fixtures';
@@ -104,6 +105,17 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     await expect(page.locator(`a[href*="/pedido/${token}"]`)).toBeVisible();
   });
 
+  test('un comprobante que nunca se subió no cuenta, y los diseños en pausa no se suben', async () => {
+    const order = `public/stores/${store}/orders/${token}`;
+    // La API da el enlace de subida, pero no se sube nada: Storage debe decir que no existe.
+    const upload = await apiOk<{ path: string }>(null, 'POST', `${order}/proof-upload`, { extension: 'png' });
+    const res = await api<{ fields?: Record<string, string> }>(null, 'POST', `${order}/proof`, { path: upload.path, reference: `NO${PAYMENT_REFERENCE}` });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(res.body.fields?.['path']).toContain('No encontramos el archivo');
+    expect((await apiOk<{ proof: unknown }>(null, 'GET', order)).proof).toBeNull();
+    expect((await api(null, 'POST', `public/stores/${store}/design-upload`, { extension: 'png' })).status).toBe(404);
+  });
+
   test('el pedido muestra el QR y el cliente sube su comprobante', async ({ page }) => {
     await page.goto(`${shop}/pedido/${token}`);
     const qr = page.getByRole('img', { name: 'QR para pagar el pedido' });
@@ -167,16 +179,23 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
     expect(String(csv.body)).toContain(String(PRICE));
   });
 
-  test('cancelar un pedido devuelve el stock', async ({ page }) => {
+  test('reintentar una compra no la duplica, y cancelar un pedido devuelve el stock', async ({ page }) => {
     const before = await stockOf(store, product.id);
-    const created = await apiOk<{ accessToken: string }>(null, 'POST', `public/stores/${store}/checkout`, {
+    const purchase = {
+      attemptKey: randomBytes(24).toString('base64url'),
       customerName: `${CUSTOMER} cancela`,
       customerPhone: '71234567',
       deliveryMethodId: methodId,
       items: [{ productId: product.id, quantity: 1 }],
-    });
+    };
+    const checkout = `public/stores/${store}/checkout`;
+    expect((await api(null, 'POST', checkout, { ...purchase, items: [{ productId: product.id, quantity: 11 }] })).status, 'más de 10').toBe(400);
+    const created = await apiOk<{ accessToken: string; order: { number: number } }>(null, 'POST', checkout, purchase);
+    const again = await apiOk<{ accessToken: string; order: { number: number } }>(null, 'POST', checkout, purchase);
     expect(created.accessToken).toBeTruthy();
-    expect(await stockOf(store, product.id)).toBe(before - 1);
+    expect(again.accessToken).toBe(created.accessToken);
+    expect(again.order.number).toBe(created.order.number);
+    expect(await stockOf(store, product.id), 'el reintento no descuenta otra vez').toBe(before - 1);
 
     const order = await findOrder(store, `${CUSTOMER} cancela`);
     await signInAdmin(page, 'ownerPrueba');
