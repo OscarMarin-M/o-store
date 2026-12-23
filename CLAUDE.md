@@ -109,7 +109,6 @@ Pendiente de Oscar:
 
 Pendiente de Claude:
 
-- Que Ota acepte mensajes sin número de teléfono (nombres de usuario de WhatsApp), antes de atender clientes reales: propuesto, espera el visto bueno de Oscar (ver hoja de ruta en `docs/ECOSISTEMA.md`).
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
 - Al desplegar: cabeceras de seguridad, `X-Forwarded-Proto`, `TRUST_PROXY`, dominios permitidos en el servidor SSR y URL real del admin en Supabase y en Google.
 - Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).

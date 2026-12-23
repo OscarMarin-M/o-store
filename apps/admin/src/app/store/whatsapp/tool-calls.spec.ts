@@ -15,6 +15,11 @@ describe('describeToolCall', () => {
     expect(v.empty).toBe(false);
   });
 
+  it('si el cliente oculta su número, lo explica sin mostrar las instrucciones de Ota', () => {
+    const v = describeToolCall({ name: 'pedidos_del_cliente', input: {}, output: '{"compartir_numero":true,"resultado":"Tu respuesta saldrá con un botón"}' });
+    expect(v).toEqual({ title: 'No buscó pedidos', lines: ['El cliente oculta su número y tiene que compartirlo primero'], empty: true });
+  });
+
   it('marca lo que no encontró y lo que falló', () => {
     expect(describeToolCall({ name: 'buscar_productos', input: { consulta: 'gorra' }, output: '{"resultado":"Sin productos para esa búsqueda"}' })).toEqual({
       title: 'Buscó «gorra»',

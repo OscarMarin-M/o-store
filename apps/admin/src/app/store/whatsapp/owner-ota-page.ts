@@ -7,7 +7,8 @@ import { formatDateTime } from '../../core/dates';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { OS_UI } from '../../ui/ui';
-import { AssistantApi, assistantError, chatTime, formatPhone } from './assistant-api';
+import { AssistantApi, assistantError, chatTime } from './assistant-api';
+import { contactReach } from './contact-label';
 
 /** Preguntas de un toque para probar (las mismas que entiende sin IA). */
 const SUGGESTIONS = ['Resumen', 'Ventas de hoy', 'Ventas del mes', 'Por preparar', 'Comprobantes', 'Stock bajo'];
@@ -95,13 +96,13 @@ const SUGGESTIONS = ['Resumen', 'Ventas de hoy', 'Ventas del mes', 'Por preparar
                     @for (l of p.links; track l.id) {
                       <li>
                         <span class="link-main">
-                          <strong>{{ phone(l.phone) }}</strong>
-                          <span class="os-muted">{{ l.mine ? 'Tu número' : 'Otro dueño' }} · desde {{ day(l.linkedAt) }}</span>
+                          <strong>{{ reach(l) }}</strong>
+                          <span class="os-muted">{{ l.mine ? 'Tu WhatsApp' : 'Otro dueño' }} · desde {{ day(l.linkedAt) }}</span>
                         </span>
                         <button
                           type="button"
                           class="os-icon-button"
-                          [attr.aria-label]="'Desvincular ' + phone(l.phone)"
+                          [attr.aria-label]="'Desvincular ' + reach(l)"
                           title="Desvincular"
                           [disabled]="busy()"
                           (click)="unlink(l)"
@@ -311,8 +312,8 @@ export class OwnerOtaPage {
     const storeId = this.stores.active()?.id;
     if (!storeId) return;
     const ok = await this.confirm.ask({
-      title: `¿Desvincular ${formatPhone(link.phone)}?`,
-      message: 'Ota dejará de responder consultas de la tienda a ese número; si escribe, lo atenderá como a un cliente. Puedes volver a vincularlo con un código nuevo.',
+      title: `¿Desvincular ${contactReach(link)}?`,
+      message: 'Ota dejará de responder consultas de la tienda a ese WhatsApp; si escribe, lo atenderá como a un cliente. Puedes volver a vincularlo con un código nuevo.',
       confirmLabel: 'Desvincular',
       destructive: true,
     });
@@ -341,7 +342,7 @@ export class OwnerOtaPage {
     }
   }
 
-  protected phone = formatPhone;
+  protected reach = contactReach;
   protected time = chatTime;
   protected day = (iso: string) => formatDateTime(iso).split(',')[0];
 }
@@ -355,7 +356,7 @@ function pendingMessage(body: string): ChatMessageDto {
     status: 'received',
     error: null,
     toolCalls: null,
-    usage: null,
+    usage: null, requestContact: false,
     createdAt: new Date().toISOString(),
   };
 }

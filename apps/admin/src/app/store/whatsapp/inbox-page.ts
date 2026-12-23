@@ -15,7 +15,8 @@ import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { AttentionService } from '../../core/attention.service';
 import { OS_UI, type BadgeTone } from '../../ui/ui';
-import { AssistantApi, assistantError, chatTime, formatPhone } from './assistant-api';
+import { AssistantApi, assistantError, chatTime } from './assistant-api';
+import { contactName, contactReach } from './contact-label';
 import { describeToolCall } from './tool-calls';
 
 /** Cada cuánto se miran mensajes nuevos con la pestaña visible. */
@@ -62,8 +63,8 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
           </button>
         }
       </div>
-      <os-field label="Buscar por nombre o teléfono" labelHidden icon="search">
-        <input osControl type="search" placeholder="Nombre o teléfono" [value]="query()" (input)="query.set($any($event.target).value)" />
+      <os-field label="Buscar por nombre, teléfono o usuario" labelHidden icon="search">
+        <input osControl type="search" placeholder="Nombre, teléfono o usuario" [value]="query()" (input)="query.set($any($event.target).value)" />
       </os-field>
     </div>
 
@@ -85,7 +86,7 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
               <li>
                 <button type="button" class="row" [class.active]="c.id === selectedId()" [attr.aria-current]="c.id === selectedId()" (click)="select(c.id)">
                   <span class="row-top">
-                    <strong class="name">{{ c.contact.name || phone(c.contact.phone) }}</strong>
+                    <strong class="name">{{ name(c.contact) }}</strong>
                     <time class="os-muted">{{ time(c.lastMessageAt) }}</time>
                   </span>
                   <span class="preview os-muted">
@@ -128,8 +129,8 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
               <mat-icon>arrow_back</mat-icon>
             </button>
             <div class="who">
-              <strong>{{ d.contact.name || phone(d.contact.phone) }}</strong>
-              <span class="os-muted">{{ phone(d.contact.phone) }}</span>
+              <strong>{{ name(d.contact) }}</strong>
+              <span class="os-muted" [class.digits]="d.contact.phone">{{ reach(d.contact) }}</span>
             </div>
             <os-badge [tone]="statusTones[d.status]">{{ statusLabels[d.status] }}</os-badge>
             <div class="head-actions">
@@ -159,6 +160,7 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
                     [value]="suggestionText(m)"
                     (input)="editSuggestion(m.id, $any($event.target).value)"
                   ></textarea>
+                  @if (m.requestContact) { <ng-container *ngTemplateOutlet="askPhone" /> }
                   <ng-container *ngTemplateOutlet="sources; context: { $implicit: m }" />
                   <div class="suggestion-actions">
                     <button mat-flat-button class="os-primary" type="button" [disabled]="busy() || !d.windowOpen" (click)="approve(m)">
@@ -173,6 +175,7 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
                 <li class="bubble" [class.out]="m.direction === 'out'" [class.failed]="m.status === 'failed'">
                   <span class="by">{{ authorLabel(m) }}</span>
                   <p>{{ m.body }}</p>
+                  @if (m.requestContact) { <ng-container *ngTemplateOutlet="askPhone" /> }
                   @if (m.author === 'bot') { <ng-container *ngTemplateOutlet="sources; context: { $implicit: m }" /> }
                   <span class="meta os-muted">
                     {{ time(m.createdAt) }}
@@ -185,6 +188,10 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
               }
             }
           </ol>
+
+          <ng-template #askPhone>
+            <span class="ask-phone"><mat-icon aria-hidden="true">contact_phone</mat-icon>Lleva un botón para que comparta su número</span>
+          </ng-template>
 
           <ng-template #sources let-m>
             @if (m.toolCalls?.length) {
@@ -318,7 +325,7 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
       padding: var(--os-space-3) var(--os-space-4);
       border-bottom: 1px solid var(--os-color-line);
     }
-    .who { display: grid; span { font-size: var(--os-text-sm); font-family: var(--os-font-mono); } }
+    .who { display: grid; span { font-size: var(--os-text-sm); } .digits { font-family: var(--os-font-mono); } }
     .head-actions { display: flex; flex-wrap: wrap; margin-left: auto; }
     .back { display: none; }
 
@@ -376,6 +383,7 @@ const STATUS_TONES: Record<ConversationStatus, BadgeTone> = { bot: 'store', huma
       font: inherit;
       resize: vertical;
     }
+    .ask-phone { display: flex; align-items: center; gap: 6px; margin-top: var(--os-space-1); font-size: var(--os-text-sm); color: var(--os-color-info); mat-icon { width: 18px; height: 18px; font-size: 18px; flex: none; } }
     .suggestion-actions { display: flex; flex-wrap: wrap; gap: var(--os-space-1); margin-top: var(--os-space-2); }
     .sources {
       margin-top: var(--os-space-1);
@@ -555,7 +563,7 @@ export class InboxPage {
     if (!storeId || !text || this.busy()) return;
     const d = this.detail();
     await this.run(async () => {
-      const { conversationId } = await this.api.simulate(storeId, text, d?.contact.phone, d?.contact.name ?? undefined);
+      const { conversationId } = await this.api.simulate(storeId, text, d?.contact.phone ?? undefined, d?.contact.name ?? undefined);
       this.draft.set('');
       this.simulating.set(false);
       if (this.selectedId() === conversationId) await this.loadDetail(conversationId);
@@ -663,5 +671,6 @@ export class InboxPage {
   protected describe = describeToolCall;
 
   protected time = chatTime;
-  protected phone = formatPhone;
+  protected name = contactName;
+  protected reach = contactReach;
 }

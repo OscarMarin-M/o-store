@@ -145,8 +145,4 @@ export function chatTime(iso: string): string {
   return `${date.toLocaleDateString('es-BO', { timeZone: tz, day: 'numeric', month: 'short' })} ${time}`;
 }
 
-/** +591 72097731 */
-export function formatPhone(digits: string): string {
-  return digits.startsWith('591') && digits.length === 11 ? `+591 ${digits.slice(3)}` : `+${digits}`;
-}
 
