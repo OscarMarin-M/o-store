@@ -30,7 +30,6 @@ import { apiMessage } from '../../core/api-error';
 import { ConfirmService } from '../../core/confirm.service';
 import { ToastService } from '../../core/toast.service';
 import { StoresService } from '../../core/stores.service';
-import { uploadWithProgress } from '../../core/upload';
 import { OS_UI } from '../../ui/ui';
 import { ProductsApi } from '../products/products-api';
 import { SizeGuidesApi } from '../size-guides/size-guides-api';
@@ -628,11 +627,8 @@ export class EmblemsPage {
     }
   }
 
-  private async upload(storeId: string, file: File): Promise<string> {
-    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-    const target = await this.products.requestImageUpload(storeId, ext);
-    await uploadWithProgress(target.signedUrl, file, () => undefined).done;
-    return target.path;
+  private upload(storeId: string, file: File): Promise<string> {
+    return this.products.uploadPhoto(storeId, file).done;
   }
 
   private async run(

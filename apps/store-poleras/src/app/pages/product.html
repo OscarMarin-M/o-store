@@ -17,7 +17,7 @@
             (pointerleave)="lens.set(null)"
           >
             @if (p.images.length) {
-              <img [src]="p.images[photoIndex()]" [alt]="p.name" [style.view-transition-name]="photoIndex() === 0 ? id(p) : null" fetchpriority="high" />
+              <img [sfPhoto]="p.images[photoIndex()]" [attr.sizes]="zoomed() ? '300vw' : '(max-width: 860px) 95vw, 625px'" [alt]="p.name" [style.view-transition-name]="photoIndex() === 0 ? id(p) : null" fetchpriority="high" />
               <!-- Lupa: amplía lo que está bajo el cursor (el emblema, sobre todo). -->
               @if (lens(); as l) {
                 <span
@@ -25,7 +25,7 @@
                   aria-hidden="true"
                   [style.left.%]="l.x"
                   [style.top.%]="l.y"
-                  [style.background-image]="'url(' + p.images[photoIndex()] + ')'"
+                  [style.background-image]="'url(' + photoAt(p.images[photoIndex()], 2000) + ')'"
                   [style.background-size]="l.w * lensZoom + 'px ' + l.h * lensZoom + 'px'"
                   [style.background-position]="l.x + '% ' + l.y + '%'"
                 ></span>
@@ -41,7 +41,7 @@
             <div class="thumbs" role="group" aria-label="Fotos">
               @for (n of gallery(); track n; let i = $index) {
                 <button type="button" [attr.aria-pressed]="photo() === i" [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + gallery().length" (click)="photo.set(i)">
-                  <img [src]="p.images[n]" alt="" loading="lazy" />
+                  <img [sfPhoto]="p.images[n]" sizes="80px" alt="" loading="lazy" />
                 </button>
               }
             </div>

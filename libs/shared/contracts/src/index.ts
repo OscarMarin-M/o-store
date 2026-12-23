@@ -358,6 +358,9 @@ export const productImageUploadSchema = z.strictObject({
 });
 export type ProductImageUploadInput = z.infer<typeof productImageUploadSchema>;
 
+export const productImageReadySchema = z.strictObject({ path: z.string().max(200) });
+export type ProductImageReadyInput = z.infer<typeof productImageReadySchema>;
+
 export const updateStoreSettingsSchema = z.strictObject({
   currency: z.enum(CURRENCIES).optional(),
   /** Horas que espera un pedido online sin pagar antes de cancelarse; null = no vence. */
@@ -433,9 +436,15 @@ export interface ProductListItemDto {
 
 export type ProductListDto = Page<ProductListItemDto>;
 
+/** Dónde subir una foto; después se avisa a `image-ready` con esta misma ruta. */
 export interface ProductImageUploadDto {
   path: string;
   signedUrl: string;
+}
+
+/** Foto con sus versiones pequeñas (`photos.ts`): la ruta que se guarda en el producto. */
+export interface ProductImageReadyDto {
+  path: string;
 }
 
 /** Tipo de cambio oficial: 1 USD = rate BOB. */
@@ -495,6 +504,7 @@ export * from './order-limits';
 export * from './inventory';
 export * from './purchases';
 export * from './designs';
+export * from './photos';
 export * from './delivery';
 export * from './storefront';
 export * from './emblems';

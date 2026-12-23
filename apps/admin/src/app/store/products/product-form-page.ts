@@ -41,7 +41,7 @@ import {
   type ModuleDraft,
   type ReferenceOptions,
 } from './module-fields';
-import { ProductImages, type ImageItem, type PhotoOption, type RequestUpload } from './product-images';
+import { ProductImages, type ImageItem, type PhotoOption, type UploadPhoto } from './product-images';
 import { ProductsApi, STATUS_LABELS } from './products-api';
 import { ListMemory } from '../../core/list-memory';
 import { ToastService } from '../../core/toast.service';
@@ -166,11 +166,7 @@ export class ProductFormPage {
   protected readonly isNew = computed(() => !this.productId());
   protected readonly uploading = computed(() => this.images().some((i) => i.state === 'uploading'));
 
-  protected readonly requestUpload: RequestUpload = (extension) => {
-    const id = this.store()?.id;
-    if (!id) return Promise.reject(new Error('Sin tienda'));
-    return this.api.requestImageUpload(id, extension);
-  };
+  protected readonly uploadPhoto: UploadPhoto = (file, onProgress) => this.api.uploadPhoto(this.store()?.id ?? '', file, onProgress);
 
   /** Código que se verá: el escrito, el guardado o uno de ejemplo con el prefijo. */
   protected readonly codePreview = computed(

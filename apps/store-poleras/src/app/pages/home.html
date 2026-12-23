@@ -27,8 +27,9 @@
       (focusout)="paused.set(false)"
     >
       <a class="frame" [routerLink]="['/producto', f.slug]" [attr.aria-label]="f.name + ', ' + money(f.priceFrom)">
+        <!-- En escritorio se pide más grande que el hueco: la portada arranca ampliada sobre el emblema. -->
         @for (p of slides(); track p.id; let i = $index) {
-          <img [src]="p.coverUrl" alt="" [class.active]="i === current()" [attr.fetchpriority]="i === 0 ? 'high' : null" [attr.loading]="i === 0 ? null : 'lazy'" />
+          <img [sfPhoto]="p.coverUrl" sizes="(max-width: 820px) 95vw, 1000px" alt="" [class.active]="i === current()" [attr.fetchpriority]="i === 0 ? 'high' : null" [attr.loading]="i === 0 ? null : 'lazy'" />
         }
       </a>
       <span class="feature-label" aria-live="polite">
@@ -39,7 +40,7 @@
         <div class="picker" role="group" aria-label="Prendas destacadas">
           @for (p of slides(); track p.id; let i = $index) {
             <button type="button" class="pick" [class.on]="i === current()" [attr.aria-pressed]="i === current()" [attr.aria-label]="p.name" (click)="go(i)">
-              <img [src]="p.hoverUrl ?? p.coverUrl" alt="" loading="lazy" />
+              <img [sfPhoto]="p.hoverUrl ?? p.coverUrl" sizes="76px" alt="" loading="lazy" />
               @if (i === current()) {
                 <span class="pick-progress" aria-hidden="true"></span>
               }
@@ -70,7 +71,7 @@
         @for (c of list; track c.id) {
           <a class="col sp-reveal" [routerLink]="['/categoria', c.slug]">
             @if (c.image) {
-              <img [src]="c.image" alt="" loading="lazy" />
+              <img [sfPhoto]="c.image" sizes="(max-width: 900px) 48vw, 301px" alt="" loading="lazy" />
             }
             <span class="col-text">
               <span class="col-name">{{ c.name }}</span>

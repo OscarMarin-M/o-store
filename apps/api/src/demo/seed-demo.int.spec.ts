@@ -38,7 +38,7 @@ describe('datos de prueba de ropa (Postgres en memoria)', () => {
       [CategoriesService, new CategoriesService(tenants)],
       [SizeGuidesService, new SizeGuidesService(tenants)],
       [DeliveryService, new DeliveryService(tenants)],
-      [ProductsService, new ProductsService(tenants, config, supabase)],
+      [ProductsService, new ProductsService(tenants, config)],
       [SUPABASE_ADMIN, supabase],
     ]);
   }, 60_000);

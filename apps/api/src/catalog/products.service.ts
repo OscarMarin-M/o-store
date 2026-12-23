@@ -1,9 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
-  Inject,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { fieldError } from '@o-stores/contracts';
@@ -11,7 +9,6 @@ import type {
   ModuleFilterValues,
   ProductDto,
   ProductModules,
-  ProductImageUploadDto,
   ProductInput,
   ProductListDto,
   ProductListQuery,
@@ -20,15 +17,13 @@ import type {
   UpdateStoreSettingsInput,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type Selectable, type Transaction } from 'kysely';
-import { randomUUID } from 'node:crypto';
 import { paginate } from '../common/paginate';
 import { isForeignKeyViolation, isUniqueViolation } from '../common/pg-errors';
-import { AppConfig, STORE_ASSETS_BUCKET } from '../config/app-config';
-import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
+import { AppConfig } from '../config/app-config';
 import type { ProductVariantsTable, ProductsTable, TenantDB } from '../database/types';
 import type { AuthUser } from '../auth/auth.types';
 import { recordStock, type StockChange } from '../inventory/stock-ledger';
-import { cleanImageValues, productCode, productSlug, variantCode } from '@o-stores/contracts';
+import { cleanImageValues, photoAt, productCode, productSlug, variantCode } from '@o-stores/contracts';
 import {
   checkModules,
   loadModuleData,
@@ -48,7 +43,6 @@ export class ProductsService {
   constructor(
     private readonly tenants: TenantDbService,
     private readonly config: AppConfig,
-    @Inject(SUPABASE_ADMIN) private readonly supabase: SupabaseAdmin,
   ) {}
 
   // ---- Ajustes ----
@@ -170,7 +164,7 @@ export class ProductsService {
         madeToOrder: r.madeToOrder,
         variantCount: Number(r.variantCount ?? 0),
         categoryId: r.categoryId,
-        coverUrl: this.config.publicAssetUrl(r.images[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(r.images[0] ?? null), 640),
         updatedAt: r.updatedAt.toISOString(),
       }),
     );
@@ -267,19 +261,6 @@ export class ProductsService {
       .executeTakeFirst();
     if (result.numUpdatedRows === 0n) throw new NotFoundException('Producto no encontrado');
     return this.load(tenant, productId);
-  }
-
-  /** URL firmada para subir una foto de producto directo a Storage. */
-  async createImageUpload(storeId: string, extension: string): Promise<ProductImageUploadDto> {
-    await this.tenants.forStore(storeId);
-    const path = `${storeId}/products/${randomUUID()}.${extension}`;
-    const { data, error } = await this.supabase.storage
-      .from(STORE_ASSETS_BUCKET)
-      .createSignedUploadUrl(path);
-    if (error || !data) {
-      throw new InternalServerErrorException('No se pudo preparar la subida de la foto');
-    }
-    return { path: data.path, signedUrl: data.signedUrl };
   }
 
   // ---- Interno ----

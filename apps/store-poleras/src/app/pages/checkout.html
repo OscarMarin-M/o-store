@@ -118,7 +118,7 @@
           <ul class="lines">
             @for (line of cart.lines(); track line.key; let i = $index) {
               <li>
-                @if (line.coverUrl) { <img [src]="line.coverUrl" alt="" /> } @else { <span class="ph" aria-hidden="true"></span> }
+                @if (line.coverUrl) { <img [sfPhoto]="line.coverUrl" sizes="64px" alt="" /> } @else { <span class="ph" aria-hidden="true"></span> }
                 <span class="l-name">
                   {{ line.name }}@if (line.variantLabel) {<span class="sp-muted">, {{ line.variantLabel }}</span>}
                   @if (line.designs?.length) {<span class="sp-muted l-design">Con tu diseño ({{ line.designs!.length }})</span>}

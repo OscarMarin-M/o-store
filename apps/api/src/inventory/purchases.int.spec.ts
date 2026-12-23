@@ -5,7 +5,6 @@ import type { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
-import type { SupabaseAdmin } from '../database/database.module';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { EmblemLibraryService } from '../store-modules/apparel/emblem-library.service';
@@ -66,7 +65,7 @@ describe('compras, encomiendas y emblemas (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
-    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    products = new ProductsService(tenants, config);
     purchases = new PurchasesService(tenants, config);
     orders = new OrdersService(tenants, rates, config, designs);
     sudadera = await products.create(

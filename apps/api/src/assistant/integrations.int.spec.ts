@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
-import type { SupabaseAdmin } from '../database/database.module';
 import type { DatabaseService } from '../database/database.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { signAssistantPass, verifyAssistantPass } from './assistant-pass';
@@ -27,7 +26,7 @@ describe('integración con Ota (Postgres en memoria)', () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
     integrations = new TestIntegrations({} as DatabaseService, tenants, config);
-    const products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    const products = new ProductsService(tenants, config);
     await products.create(
       storeId,
       productInputSchema.parse({

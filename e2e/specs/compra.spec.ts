@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { STORES, env, storeFetch } from '../support/env';
 import { RUN, api, apiOk, expect, signInAdmin, test } from '../support/fixtures';
@@ -9,7 +11,7 @@ import { storeId } from '../support/state';
  * Flujo completo de venta en la tienda «prueba»: un invitado compra, guarda el pedido en
  * «Mis pedidos», el dueño lo cobra y lo entrega; otro pedido se cancela y devuelve el stock.
  *
- * ESCRIBE en Supabase (tienda prueba): crea un producto «E2E…» (se archiva al final), una forma
+ * ESCRIBE en Supabase (tienda prueba): crea un producto «E2E…» con una foto (se archiva al final), una forma
  * de entrega «E2E Recojo» (se reutiliza), dos pedidos (los pedidos no se borran) y, si la tienda
  * no tiene QR de pago, le pone uno ficticio (se queda: «prueba» no cobra de verdad).
  */
@@ -18,6 +20,7 @@ const WAS = 150;
 const STOCK = 3;
 const METHOD = 'E2E Recojo';
 const CUSTOMER = `Cliente ${RUN}`;
+const PHOTO = join(__dirname, '../../tools/demo/poleras/altiplano-negro.png');
 
 interface Product {
   id: string;
@@ -40,11 +43,13 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
   let methodId: string;
   let token: string;
   let orderNumber: number;
+  let photo: string;
 
   test.beforeAll(async () => {
     store = storeId(STORES.prueba);
     methodId = await ensurePickupMethod(store);
     await ensureFakeQr(store);
+    photo = await uploadPhoto(store);
     product = await apiOk<Product>('ownerPrueba', 'POST', `stores/${store}/products`, {
       name: `Polera ${RUN}`,
       description: 'Producto creado por las pruebas automatizadas; se archiva al terminar.',
@@ -52,11 +57,26 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
       compareAtPrice: WAS,
       stock: STOCK,
       status: 'active',
+      images: [photo],
     });
   });
 
   test.afterAll(async () => {
     if (product) await api('ownerPrueba', 'PUT', `stores/${store}/products/${product.id}/status`, { status: 'archived' });
+  });
+
+  test('la foto subida se guarda intacta y la tienda descarga una versión pequeña', async ({ page }) => {
+    await page.goto(`${shop}/productos`);
+    const card = page.locator(`a[href*="/producto/${product.slug}"] img.cover`).first();
+    await card.scrollIntoViewIfNeeded();
+    // Cargada de verdad, y no el original.
+    await expect.poll(() => card.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThan(0);
+    expect(await card.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/-r1\.(640|1200)\.webp$/);
+
+    const original = await card.getAttribute('src');
+    expect(original).toContain(photo);
+    const stored = Buffer.from(await (await fetch(original ?? '')).arrayBuffer());
+    expect(stored.equals(readFileSync(PHOTO)), 'el taller recibe el archivo original').toBe(true);
   });
 
   test('la ficha muestra la oferta y el catálogo la filtra', async ({ page }) => {
@@ -228,6 +248,14 @@ async function advance(page: Page, label: string, fill?: (panel: ReturnType<Page
   }
   const later = page.getByRole('button', { name: 'Ahora no' });
   await later.click({ timeout: 10_000 }).catch(() => undefined);
+}
+
+/** Sube una foto como lo hace el admin: URL firmada, PUT y esperar sus versiones pequeñas. */
+async function uploadPhoto(store: string): Promise<string> {
+  const target = await apiOk<{ path: string; signedUrl: string }>('ownerPrueba', 'POST', `stores/${store}/products/image-upload`, { extension: 'png' });
+  const put = await fetch(target.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: new Uint8Array(readFileSync(PHOTO)) });
+  expect(put.ok, 'Storage acepta la foto').toBe(true);
+  return (await apiOk<{ path: string }>('ownerPrueba', 'POST', `stores/${store}/products/image-ready`, { path: target.path })).path;
 }
 
 /** Si la tienda no tiene QR de pago, sube uno ficticio como lo haría el admin (URL firmada + PUT). */

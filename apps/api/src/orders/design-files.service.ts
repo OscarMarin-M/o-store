@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { CUSTOMER_DESIGNS_ENABLED, DESIGN_TYPES, fieldError, type DesignExtension, type DesignFile, type DesignFileDto, type DesignUploadDto } from '@o-stores/contracts';
 import { createHash, randomUUID } from 'node:crypto';
+import { isMissingFile } from '../common/storage';
 import { ORDER_FILES_BUCKET } from '../config/app-config';
 import { SUPABASE_ADMIN, type SupabaseAdmin } from '../database/database.module';
 
@@ -94,13 +95,6 @@ export class DesignFilesService {
       isImage: !f.path.endsWith('.pdf'),
     }));
   }
-}
-
-/** Storage dice que el archivo no existe (según su versión, con código propio o con un 404). */
-export function isMissingFile(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const { code, status, statusCode } = error as { code?: string; status?: number; statusCode?: string };
-  return code === 'NoSuchKey' || ((!code || code === '404') && (status === 404 || String(statusCode) === '404'));
 }
 
 export const designContentType = (extension: DesignExtension) => DESIGN_TYPES[extension];

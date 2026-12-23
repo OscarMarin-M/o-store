@@ -41,6 +41,7 @@ import {
   type PaymentProofDto,
   type PublicOrderDto,
   type SellableDto,
+  photoAt,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type Selectable } from 'kysely';
 import { AssistantNotifier } from '../assistant/assistant-notifier.service';
@@ -260,7 +261,7 @@ export class OrdersService {
         priceBob: r.priceCurrency === 'USD' ? fromCents(Math.round(price * rate * 100)) : price,
         stock: r.madeToOrder ? null : stock,
         status: r.status as 'draft' | 'active',
-        coverUrl: this.config.publicAssetUrl(r.images[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(r.images[0] ?? null), 640),
       };
     });
   }
@@ -598,7 +599,7 @@ export class OrdersService {
         status: o.status,
         total: Number(o.total),
         itemCount: lines.reduce((n, i) => n + i.quantity, 0),
-        coverUrl: this.config.publicAssetUrl(lines[0]?.images?.[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(lines[0]?.images?.[0] ?? null), 640),
         proofSent: o.status === 'pending_payment' && o.paymentProofAt !== null,
         expiresAt: waiting ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString() : null,
         createdAt: o.createdAt.toISOString(),
@@ -1289,7 +1290,7 @@ export class OrdersService {
         stockTracked: i.stockTracked,
         notes: i.notes,
         designs: designs[n],
-        coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(i.images?.[0] ?? null), 640),
       })),
       events: events.map((e) => ({
         id: e.id,
@@ -1368,7 +1369,7 @@ export class OrdersService {
         lineTotal: Number(i.lineTotal),
         notes: i.notes,
         designs: designs[n],
-        coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(i.images?.[0] ?? null), 640),
       })),
       subtotal: Number(o.subtotal),
       discount: Number(o.discount),

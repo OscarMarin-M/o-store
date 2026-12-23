@@ -8,6 +8,7 @@ import {
   type PurchaseListQuery,
   type PurchasesOverviewDto,
   type PurchaseSummaryDto,
+  photoAt,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator } from 'kysely';
 import type { AuthUser } from '../auth/auth.types';
@@ -165,7 +166,7 @@ export class PurchasesService {
         productCode: i.productCode ?? null,
         variantId: i.variantId,
         variantLabel: i.variantLabel,
-        coverUrl: this.config.publicAssetUrl(i.images?.[0] ?? null),
+        coverUrl: photoAt(this.config.publicAssetUrl(i.images?.[0] ?? null), 640),
         quantity: i.quantity,
         baseCost: Number(i.baseCost),
         unitCost: Number(i.unitCost),

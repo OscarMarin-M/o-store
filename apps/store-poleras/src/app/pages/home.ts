@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CatalogApi, Seo, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { CatalogApi, Seo, SfPhoto, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from '../ui/icon';
 import { SpProductCard } from '../ui/product-card';
 import { SpValueBand } from '../ui/value-band';
@@ -15,7 +15,7 @@ const LEAD = 'Poleras y sudaderas con un emblema pequeño, del lado del corazón
 
 @Component({
   selector: 'sp-home',
-  imports: [RouterLink, SpProductCard, SpValueBand, SpIcon],
+  imports: [RouterLink, SfPhoto, SpProductCard, SpValueBand, SpIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './home.html',
   styleUrl: './home.scss',

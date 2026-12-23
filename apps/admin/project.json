@@ -8,6 +8,8 @@
   "targets": {
     "build": {
       "executor": "@angular/build:application",
+      "dependsOn": ["^build", "icons"],
+      "inputs": ["production", "^production", { "dependentTasksOutputFiles": "**/*" }],
       "outputs": [
         "{options.outputPath}"
       ],
@@ -44,7 +46,14 @@
               "maximumError": "12kb"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "styles": [
+            "@fontsource/atkinson-hyperlegible-next/400.css",
+            "@fontsource/atkinson-hyperlegible-next/600.css",
+            "@fontsource/atkinson-hyperlegible-mono/400.css",
+            "dist/icons/admin/icons.css",
+            "apps/admin/src/styles.scss"
+          ]
         },
         "development": {
           "optimization": false,
@@ -53,6 +62,18 @@
         }
       },
       "defaultConfiguration": "production"
+    },
+    "icons": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/icons/subset.mjs",
+        { "externalDependencies": ["material-symbols", "subset-font", "harfbuzzjs"] }
+      ],
+      "outputs": ["{workspaceRoot}/dist/icons/admin"],
+      "options": { "command": "node tools/icons/subset.mjs" }
     },
     "serve": {
       "continuous": true,
