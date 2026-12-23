@@ -12,7 +12,7 @@ Hay dos lugares y cada dato vive en uno solo.
 | `CLAUDE.md` (en el repo) | Stack, comandos, arquitectura acordada, reglas de datos, estado de las fases | Cualquiera que clone el repo; se versiona |
 | Memoria (directorio que indica la sección "Memory" del prompt de la sesión) | Preferencias de Oscar, correcciones a la forma de trabajar, punteros a recursos externos, datos del entorno que no están en el repo | Solo las sesiones de Claude en este equipo |
 
-Regla para decidir: si es verdad sobre el proyecto, va en `CLAUDE.md`. Si es verdad sobre cómo quiere trabajar Oscar o sobre algo externo al repo, va en la memoria.
+Regla para decidir: si es verdad sobre el proyecto, va en `CLAUDE.md` o en su tema de `docs/decisiones/`. Si es verdad sobre cómo quiere trabajar Oscar o sobre algo externo al repo, va en la memoria.
 
 ## Qué se guarda en la memoria
 

@@ -1,0 +1,38 @@
+# Pedidos, pagos, entregas y clientes
+
+Leer antes de tocar `orders`, `payments`, `delivery`, `customers`, el pago de la tienda o la página del pedido.
+
+## Estados y stock
+
+- Pedidos: estados `pending_payment → paid → preparing → ready_for_pickup | shipped → delivered`, más `cancelled`; el mapa `ORDER_TRANSITIONS` (`contracts/orders.ts`) manda, con un paso atrás para corregir (pagado → pendiente). "Listo para recoger" solo con recojo y "enviado" solo con envío. Entregado y cancelado son finales.
+- Avance de pedidos (2026-12-03): el botón principal del detalle es el siguiente paso; tras el pago es «Pasar a preparación» si alguna línea es bajo pedido (`stockTracked` falso), si no salta a listo para recoger o enviado. Al marcar como enviado se anota la guía (`orders.shipment_reference`), que el cliente ve en su pedido. Tras cada cambio de estado, el admin ofrece «Avisar por WhatsApp» con el mensaje del paso (`orders/order-messages.ts`); el motivo de una cancelación no se incluye (es interno).
+- Stock: se descuenta al crear el pedido con `update … where stock >= cantidad` (dos ventas a la vez no lo dejan negativo) y vuelve al cancelar o al cambiar los productos. Los productos "bajo pedido" (`made_to_order`) no llevan stock. Los productos de un pedido solo se cambian mientras espera el pago.
+- Edición simultánea: columna `version` (sube en cada cambio) en vez de comparar `updated_at` (Postgres guarda microsegundos y JS milisegundos). La API responde 409 "Otra persona cambió este pedido…" y el admin ofrece recargar.
+- Dinero: los pedidos se cobran en BOB (el precio en USD de un producto se convierte y se congela en el pedido).
+- Importes de pedido en centavos enteros (`orders/order-money.ts`); precio unitario en BOB congelado en `order_items` junto al precio y moneda originales y el tipo de cambio del pedido. Contacto y factura se copian al pedido.
+- Pedidos online sin pagar: se cancelan solos pasado `settings.unpaid_order_hours` (24 por defecto, null = nunca) y devuelven su stock (`OrdersExpiryJob`, cada 10 min). Vencen los que hace el cliente en la tienda (`STORE_CHANNELS`: online y whatsapp, el enlace de Ota); los del admin, no. Un comprobante solo cuenta si el archivo existe de verdad en Storage (si no, un pedido podría no vencer nunca).
+
+## Compra en la tienda
+
+- Canal principal de pedidos: la tienda pública, con compra como invitado (nombre y teléfono obligatorios, correo opcional); si luego crea su cuenta con ese correo, sus pedidos se enlazan. El pedido manual del admin es secundario (WhatsApp, en persona). En la tienda solo se venden productos publicados; desde el admin también borradores.
+- Enlace privado del pedido: token aleatorio de 192 bits que se entrega una sola vez; la base guarda su sha256 (`orders.access_token_hash`).
+- Tope por compra (decisión de Oscar 2026-12-22): 10 unidades por producto en la tienda online, sumando tallas y colores (`MAX_UNITS_PER_PRODUCT`, `contracts/order-limits.ts`, sin zod); lo aplican el carrito, la API y el enlace de Ota. El admin y Vender no tienen tope: los pedidos grandes van por WhatsApp.
+- Compra sin duplicados (2026-12-22): `CatalogApi.checkout` manda una `attemptKey` al azar (`CheckoutAttempt`, sessionStorage, 1 h) que se repite si se reintenta lo mismo y pasa a ser el enlace privado del pedido; la API devuelve el pedido ya creado (índice único de `access_token_hash`, sin migración).
+
+## Clientes
+
+- Clientes: `customers.user_id` opcional (clientes creados por la tienda). Un pedido sin cliente elegido reusa el que tenga el mismo correo o teléfono, o crea uno (ver «Cliente que vuelve»). Correo único sin distinguir mayúsculas. La sección Clientes es del dueño; el personal los busca desde el pedido.
+- Cliente que vuelve (decisión de Oscar 2026-12-22): un pedido sin cliente elegido busca la ficha por correo y luego por teléfono (últimos 8 dígitos, `common/phone.ts`, la misma regla que Ota); con varias, la más antigua. Mismo teléfono con otro nombre: misma ficha y el pedido guarda el nombre escrito («a nombre de…» en la ficha). La ficha encontrada nunca se modifica: en la tienda cualquiera puede escribir el teléfono de otro. Las fichas repetidas de antes no se unen.
+
+## Pago
+
+- Pago con QR manual (2026-12-03): admin › Pagos (solo dueño, `apps/api/src/payments/`) guarda la imagen del QR del banco (bucket público store-assets, `<store>/payments/`) e instrucciones en `settings`. La página del pedido muestra QR, total y pasos mientras espera el pago, y el cliente sube el comprobante (imagen o PDF) a order-files `<store>/proofs/<order_id>/` con `DesignUploader` (ticket `orders/<token>/proof-upload`) y `POST .../orders/:token/proof`; la API solo acepta rutas de la carpeta de ese pedido y se puede reemplazar mientras espera el pago. Un pedido con comprobante no vence. El admin lo marca en la lista («Comprobante»), lo muestra en el detalle y al confirmar propone «QR». Sin QR configurado, la página dice que la tienda escribirá por WhatsApp. La pasarela (CUCU, PagosYa o Libélula) irá en la misma sección tras una interfaz de proveedor.
+- Comprobante seguro, capa 1 (decisión de Oscar 2026-12-22; sin «monto único» por ahora): el cliente escribe el **n.º de transacción** antes de subir el comprobante (`normalizePaymentReference`: mayúsculas, solo letras y cifras, mínimo 4) y la página le da la glosa «Pedido 0012» (`paymentConcept`, `contracts/payment-reference.ts`, sin zod) para copiar. Ni ese número ni el mismo archivo (huella sha256 al recibirlo, `DesignFilesService.sha256`) pueden estar en otro pedido no cancelado de la tienda: lo comprueba `assertPaymentUnused` y lo asegura un índice único parcial (migración 0015). Al confirmar con QR o transferencia, el admin muestra monto y glosa, deja anotar o corregir el número visto en el banco y exige la casilla «Vi el pago en mi cuenta del banco» (la captura sola no basta). La tienda muestra «Pago verificado por la tienda» con fecha y número.
+- Facturación oculta (decisión de Oscar 2026-12-22, régimen simplificado): `INVOICING_ENABLED = false` (`contracts/invoicing.ts`) oculta NIT y razón social en el pago de la tienda y en los formularios del admin; los detalles solo los muestran si un pedido ya los tiene.
+
+## Entregas
+
+- Entregas por ahora (decisión de Oscar, 2026-12-02): solo recojo en tienda (La Paz) y encomienda a otros departamentos (`asks_carrier`: el cliente elige la empresa de transporte, el flete se paga al recoger, "por pagar", y la tienda cobra una comisión configurable, que es el precio de la forma). El envío a domicilio con zonas existe en el código pero se trabajará más adelante.
+- Entregas: formas (`delivery_methods`) de tipo recojo o envío, con zonas de precio propio (`delivery_zones`), envío gratis desde un subtotal y "pide ciudad" para encomiendas. El costo lo calcula `deliveryCost()` (contracts) en la API y en las tiendas; en el admin se puede escribir otro. El pedido copia nombre de forma y zona.
+- Encomiendas (decisión de Oscar 2026-12-10): nuestra parte termina al despachar. Un pedido con empresa de transporte (`delivery_carrier`) en estado «Enviado» cuenta como terminado (`isCarrierDispatch`, contratos): sale de «En curso», «Por entregar» y de los pendientes de Inicio, entra en «Entregados o despachados», y el detalle no propone «Entregado» (queda en «Más cambios» por si el cliente lo confirma).
+- Guía de encomienda (2026-12-22): al marcar «Enviado» se anotan número, foto de la guía (order-files `<store>/shipments/<order_id>/`, `POST orders/:id/shipment-upload`) y mensaje para el cliente; después se corrigen con «Editar guía» (`PATCH orders/:id/shipment`; sin `shipmentPhotoPath` se conserva la foto, null la quita). La página del pedido los muestra en Entrega.

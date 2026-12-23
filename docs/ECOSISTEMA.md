@@ -59,7 +59,7 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 
 ## Hoja de ruta conjunta
 
-1. **Pruebas al 100 %**: hechas el 2026-12-20 y 2026-12-22, salvo la segunda cuenta de Google. Falta ampliar e2e (emblemas, encomienda con guía, pedido manual, mostrador).
+1. **Pruebas al 100 %**: hechas (2026-12-23), también con la segunda cuenta de Google. Las e2e cubren además emblemas, encomienda con guía, pedido manual, mostrador y compra por lote.
 2. **Meta, fase 0** (Oscar, sin código; siguiente paso): portafolio comercial, app de desarrollador con el número de prueba, token permanente de usuario de sistema y luego el chip 74023540. Después, túnel hacia el 3100 (cloudflared) y webhook verificado.
 3. **Despliegue** de los dos (ver arriba).
 4. **Ota para el dueño con acciones** con confirmación (cerrar venta, cambiar estado, movimientos de stock), anotadas con origen `whatsapp` y autor.
