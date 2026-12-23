@@ -102,6 +102,8 @@ Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-polera
 
 Probado por Oscar: flujo de pedido, QR real, merma, Ota para ti, segunda cuenta de Google y Registrar compra con un lote ficticio (115 sudaderas).
 
+Por dónde seguimos: guiar a Oscar paso a paso por las pantallas de Meta (fase 0) y, con el token, conectar Ota al número de prueba.
+
 Pendiente de Oscar:
 
 - Meta, fase 0: portafolio comercial, app con número de prueba y token permanente; recarga del chip 74023540 (ver «Números de WhatsApp» en `docs/ECOSISTEMA.md`).
@@ -111,7 +113,7 @@ Pendiente de Claude:
 
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
 - Al desplegar: cabeceras de seguridad, `X-Forwarded-Proto`, `TRUST_PROXY`, dominios permitidos en el servidor SSR y URL real del admin en Supabase y en Google.
-- Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).
+- Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado). Ota contesta también a las reacciones (un 👍 llega como «[reaction]»), y desde octubre Meta cobra cada respuesta a partir de la 1.001 del mes: conviene ignorarlas. En una encomienda sin «quién recoge», la API pide «la dirección de entrega».
 
 Plan completo: `C:\Users\oscar\.claude\plans\hola-quiero-iniciar-un-refactored-pancake.md`.
 Plan de despliegue (borrador, pendiente de decisiones de Oscar): `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Supabase de desarrollo está en `us-east-1`: la API debe ir cerca (costa este de EE. UU.). Acordado: un dominio genérico con subdominios al inicio; hosting entre Railway y un VPS barato (sin decidir, el VPS no se descarta); Supabase prod en proyecto aparte, plan gratuito con copia propia hasta pasar a Pro; falta elegir dominio (`.com` o `.com.bo`).
