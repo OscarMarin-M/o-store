@@ -176,17 +176,17 @@ describe('ganancia de un lote de principio a fin (Postgres en memoria)', () => {
         revenue += (costed.length * order.total) / units.length;
         cost += costed.reduce((n, u) => n + (u.cost ?? 0), 0);
       } else if (action === 2 && open.length) {
-        // Se cambia la cantidad de un pedido que espera el pago.
+        // Editar un pedido que espera el pago devuelve todo y vuelve a tomar lo más antiguo.
         const entry = open[random(open.length)];
-        const before = entry.units.length;
         entry.order = await orders.update(
           storeId,
           entry.order.id,
           orderUpdateSchema.parse({ customerName: 'Ana', version: entry.order.version, items: [{ productId: mug.id, quantity: 1 }] }),
           user,
         );
-        shelf.push(...entry.units.splice(1, before));
+        shelf.push(...entry.units);
         shelf.sort((a, b) => a.seq - b.seq);
+        entry.units = shelf.splice(0, 1);
       } else if (action === 3 && shelf.length > 12) {
         await inventory.record(storeId, stockMovementInputSchema.parse({ productId: mug.id, reason: 'loss', quantity: 1, note: 'Rota' }), user);
         lostCost += shelf.shift()?.cost ?? 0;
