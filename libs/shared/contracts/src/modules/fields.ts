@@ -1,10 +1,9 @@
-import { z } from 'zod';
-
 /**
  * Campos propios de un módulo (ropa, cartas…). Cada módulo los declara una vez y
  * de esa lista salen la validación (API y admin), el formulario del producto, los
  * filtros de la lista y la lectura y escritura en su tabla. Un módulo nuevo no
  * necesita código propio en el admin ni en la API: solo su definición y su migración.
+ * Sin zod: lo importan las tiendas; la validación está en ./schemas.
  */
 
 export interface ModuleFieldOption {
@@ -160,67 +159,6 @@ export function emptyValue(field: ModuleField): ModuleFieldValue {
 /** ¿El campo aplica con estos datos? (ver FieldBase.when). */
 export function fieldApplies(field: ModuleField, data: ModuleData): boolean {
   return !field.when || field.when.in.includes(data[field.when.field] as string | boolean);
-}
-
-const blankToUndefined = (value: unknown) =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
-
-function choiceOf(field: SelectField | MultiSelectField) {
-  const values = field.options.map((o) => o.value) as [string, ...string[]];
-  return z.enum(values, { error: 'Elige una de las opciones' });
-}
-
-function fieldSchema(field: ModuleField): z.ZodType<ModuleFieldValue | undefined> {
-  switch (field.type) {
-    case 'text':
-    case 'longtext': {
-      const text = z.string().trim().max(field.max, `Hasta ${field.max} caracteres`);
-      return z.preprocess(blankToUndefined, (field.code ? text.toUpperCase() : text).nullish());
-    }
-    case 'number': {
-      let n = z
-        .number({ error: 'Escribe un número' })
-        .min(field.min, `Mínimo ${field.min}`)
-        .max(field.max, `Máximo ${field.max}`);
-      n = field.decimals === 0 ? n.int('Debe ser un número entero') : n.multipleOf(10 ** -field.decimals, `Máximo ${field.decimals} decimales`);
-      return n.nullish();
-    }
-    case 'select':
-      return z.preprocess(blankToUndefined, choiceOf(field).nullish());
-    case 'multiselect':
-      return z.array(choiceOf(field)).max(field.options.length).nullish();
-    case 'boolean':
-      return z.boolean().nullish();
-    case 'reference':
-      return z.preprocess(blankToUndefined, z.uuid('Elige una de las opciones').nullish());
-  }
-}
-
-/**
- * Esquema de los datos de un módulo. Lo que falta toma su valor vacío, los campos
- * que no aplican (when) se vacían y las listas quedan sin repetidos y en el orden
- * de las opciones, así lo guardado siempre tiene la misma forma.
- */
-export function moduleDataSchema(def: ModuleDefinition): z.ZodType<ModuleData, unknown> {
-  const shape = Object.fromEntries(def.fields.map((f) => [f.key, fieldSchema(f)]));
-  return z.strictObject(shape).transform((raw) => {
-    const data: ModuleData = {};
-    for (const field of def.fields) {
-      const value = (raw as Record<string, ModuleFieldValue | undefined>)[field.key];
-      if (value === undefined || value === null) {
-        data[field.key] = emptyValue(field);
-      } else if (field.type === 'multiselect') {
-        const chosen = new Set(value as string[]);
-        data[field.key] = field.options.map((o) => o.value).filter((v) => chosen.has(v));
-      } else {
-        data[field.key] = value;
-      }
-    }
-    for (const field of def.fields) {
-      if (!fieldApplies(field, data)) data[field.key] = emptyValue(field);
-    }
-    return data;
-  });
 }
 
 /** Datos de un producto sin nada rellenado: todos los campos con su valor vacío. */
