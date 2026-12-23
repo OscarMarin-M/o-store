@@ -24,7 +24,7 @@ export interface CostLayer {
 }
 
 export interface LedgerMovement {
-  /** Producto y variante: `productId|variantId` (vacío sin variante). */
+  /** Producto y variante: ver `stockKey`. */
   key: string;
   delta: number;
   stockAfter: number;
@@ -46,7 +46,13 @@ export interface LedgerResult {
   lost: Taken[];
 }
 
-export const stockKey = (productId: string, variantId: string | null) => `${productId}|${variantId ?? ''}`;
+/**
+ * Producto y variante. Al quitar una variante del producto, la base deja su id en null en
+ * los movimientos, las compras y los pedidos: se la sigue reconociendo por su nombre
+ * («Negro / M»), para no mezclar sus costos con los de otras tallas quitadas.
+ */
+export const stockKey = (productId: string, variantId: string | null, variantLabel: string | null) =>
+  `${productId}|${variantId ?? (variantLabel ? `~${variantLabel}` : '')}`;
 
 /**
  * Recorre los movimientos (en el orden en que se hicieron) y reparte cada salida entre
@@ -223,10 +229,23 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
   const [movements, purchaseItems, orderItems] = await Promise.all([
     db
       .selectFrom('stockMovements')
-      .select(['productId', 'variantId', 'delta', 'stockAfter', 'reason', 'orderId', 'purchaseId'])
+      .select(['productId', 'variantId', 'variantLabel', 'delta', 'stockAfter', 'reason', 'orderId', 'purchaseId'])
       .orderBy('seq')
       .execute(),
-    db.selectFrom('purchaseItems').select(['id', 'purchaseId', 'productId', 'variantId', 'unitCost']).execute(),
+    db
+      .selectFrom('purchaseItems')
+      .innerJoin('purchases', 'purchases.id', 'purchaseItems.purchaseId')
+      .select([
+        'purchaseItems.id',
+        'purchaseItems.purchaseId',
+        'purchaseItems.productId',
+        'purchaseItems.variantId',
+        'purchaseItems.variantLabel',
+        'purchaseItems.quantity',
+        'purchaseItems.unitCost',
+        'purchases.total',
+      ])
+      .execute(),
     db
       .selectFrom('orderItems')
       .innerJoin('orders', 'orders.id', 'orderItems.orderId')
@@ -234,6 +253,7 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
         'orderItems.orderId',
         'orderItems.productId',
         'orderItems.variantId',
+        'orderItems.variantLabel',
         'orderItems.quantity',
         'orderItems.lineTotal',
         'orders.status',
@@ -244,12 +264,23 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
       .execute(),
   ]);
 
+  // El costo guardado por unidad va redondeado al centavo. Se ajusta para que las unidades
+  // del lote sumen justo lo que se pagó: vendido + perdido + lo que queda = lo invertido.
+  const rounded = new Map<string, number>();
+  for (const i of purchaseItems) rounded.set(i.purchaseId, (rounded.get(i.purchaseId) ?? 0) + Number(i.unitCost) * i.quantity);
+  const exactCost = (i: (typeof purchaseItems)[number]) => {
+    const sum = rounded.get(i.purchaseId) ?? 0;
+    return sum > 0 ? (Number(i.unitCost) * Number(i.total)) / sum : Number(i.unitCost);
+  };
   const purchaseLines = new Map(
-    purchaseItems.map((i) => [`${i.purchaseId}|${stockKey(i.productId, i.variantId)}`, { purchaseItemId: i.id, unitCost: Number(i.unitCost) }]),
+    purchaseItems.map((i) => [
+      `${i.purchaseId}|${stockKey(i.productId, i.variantId, i.variantLabel)}`,
+      { purchaseItemId: i.id, unitCost: exactCost(i) },
+    ]),
   );
   const ledger = runCostLedger(
     movements.map((m) => ({
-      key: stockKey(m.productId, m.variantId),
+      key: stockKey(m.productId, m.variantId, m.variantLabel),
       delta: m.delta,
       stockAfter: m.stockAfter,
       reason: m.reason as StockReason,
@@ -265,7 +296,7 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
     if (!i.productId) continue;
     const subtotal = Number(i.subtotal);
     const factor = subtotal > 0 ? Math.max(0, subtotal - Number(i.discount)) / subtotal : 0;
-    const k = `${i.orderId}|${stockKey(i.productId, i.variantId)}`;
+    const k = `${i.orderId}|${stockKey(i.productId, i.variantId, i.variantLabel)}`;
     const s = sales.get(k) ?? { orderId: i.orderId, status: i.status as OrderStatus, quantity: 0, revenueCents: 0 };
     s.quantity += i.quantity;
     s.revenueCents += Number(i.lineTotal) * 100 * factor;
@@ -328,12 +359,15 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
   }
 
   const lines = new Map<string, LotResultsDto>();
-  const byPurchase = new Map<string, LotResultsDto[]>();
+  // La compra suma sus líneas sin redondear: así no arrastra un centavo por cada una.
+  const byPurchase = new Map<string, Tally>();
   for (const i of purchaseItems) {
-    const results = toLotResults(tallies.get(i.id) ?? emptyTally());
-    lines.set(i.id, results);
-    byPurchase.set(i.purchaseId, [...(byPurchase.get(i.purchaseId) ?? []), results]);
+    const line = tallies.get(i.id) ?? emptyTally();
+    lines.set(i.id, toLotResults(line));
+    const total = byPurchase.get(i.purchaseId) ?? emptyTally();
+    byPurchase.set(i.purchaseId, total);
+    for (const k of Object.keys(total) as (keyof Tally)[]) total[k] += line[k];
   }
-  const purchases = new Map([...byPurchase].map(([id, list]) => [id, addLotResults(list)]));
+  const purchases = new Map([...byPurchase].map(([id, t]) => [id, toLotResults(t)]));
   return { lines, purchases, orders };
 }

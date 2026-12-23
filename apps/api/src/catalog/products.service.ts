@@ -289,6 +289,10 @@ export class ProductsService {
   private async recordEdit(db: TenantQuery, productId: string, before: Map<string, StockChange>, actor: AuthUser | null, note: string | null = null): Promise<void> {
     const after = await this.stockSnapshot(db, productId);
     const changes = [...after.entries()].map(([key, now]) => ({ ...now, delta: now.stockAfter - (before.get(key)?.stockAfter ?? 0) }));
+    // Una talla o color que se quitó con stock: sus unidades salen (la variante ya no existe, queda su nombre).
+    for (const [key, was] of before) {
+      if (!after.has(key)) changes.push({ ...was, variantId: null, delta: -was.stockAfter, stockAfter: 0 });
+    }
     await recordStock(db, changes, { reason: 'edit', actor, note, origin: 'admin' });
   }
 
