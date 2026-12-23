@@ -61,10 +61,17 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 
 1. **Pruebas al 100 %**: hechas (2026-12-23), también con la segunda cuenta de Google. Las e2e cubren además emblemas, encomienda con guía, pedido manual, mostrador y compra por lote.
 2. **Meta, fase 0** (Oscar, sin código; siguiente paso): portafolio comercial, app de desarrollador con el número de prueba, token permanente de usuario de sistema y luego el chip 74023540. Después, túnel hacia el 3100 (cloudflared) y webhook verificado.
+   Antes de atender clientes reales, que Ota acepte mensajes **sin número de teléfono**: quien activa un nombre de usuario en WhatsApp llega con `from_user_id` (BSUID) y sin `from`, salvo que haya habido trato con ese número en los últimos 30 días o esté en la libreta de contactos (documentación de Meta, 2026-11-05). Hoy el motor da por hecho que siempre hay teléfono y ese mensaje se pierde. Toca también a O-stores: los pedidos se buscan por teléfono. Propuesto a Oscar el 2026-12-23, sin decidir.
 3. **Despliegue** de los dos (ver arriba).
 4. **Ota para el dueño con acciones** con confirmación (cerrar venta, cambiar estado, movimientos de stock), anotadas con origen `whatsapp` y autor.
 5. **Ota crea pedidos** para negocios sin tienda web.
 6. Más adelante: pasarela de pago QR (CUCU, PagosYa o Libélula) y facturación del SIN, ambas como proveedores intercambiables.
+
+## Alternativas revisadas (2026-12-23, recomendación de Claude; decide Oscar)
+
+- **WhatsappAgentKit** (`soyenriquerocha/whatsapp-agentkit`, MIT): instrucciones para que Claude Code genere un bot en Python para un solo negocio. No se recomienda: Ota ya hace lo mismo y además tiene bandeja, catálogo, pedidos y modo dueño. No se encontró nada malicioso en lo revisado (no se leyó entero).
+- **Zernio** (empresa española, antes Late): intermediario sobre la Cloud API oficial. No hace falta para O-store, que va directo con Meta. Puede servir como segundo canal del motor para clientes que quieran seguir usando WhatsApp en su celular (coexistencia), porque Meta solo la da a socios o proveedores de tecnología. Precio: 2 cuentas gratis, luego USD 6 por cuenta al mes; los mensajes de Meta van aparte.
+- **Cobro de Meta** (confirmado en su documentación): desde el 2026-10-01 cada respuesta se cobra a partir de la 1.001 del mes por número. Sin método de pago, Meta deja de entregarlas al agotar las gratuitas.
 
 ## Registro
 
@@ -75,3 +82,4 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 - 2026-12-22: chip de pruebas de Ota (Entel 74023540) y hoja de ruta al día. En O-stores, los avisos del detalle de pedido distinguen «Gratis» (tu WhatsApp) de «Ota (premium)», y el pago con QR pide n.º de transacción. El motor no cambia.
 - 2026-12-22: los pedidos con enlace de Ota (canal `whatsapp`) ahora vencen si no se pagan (antes apartaban stock para siempre) y `cart-link` rechaza más de 10 unidades por producto. El motor no cambia: su herramienta aún permite pedir hasta 20 y recibe el aviso como error.
 - 2026-12-22: contrato único. Todo lo que viaja entre los dos se define en O-stores y se copia al motor con `npm run ota:sync`; el tope por producto viaja en `GET info` (`limits`) y el motor deja de tener su propio 20. Al unificarlo apareció una diferencia: los envíos son `delivery` en O-stores y el motor esperaba `shipping` (sin efecto para los clientes; corregido).
+- 2026-12-23: contrato único fusionado en `main` de los dos. Revisados WhatsappAgentKit y Zernio (ver «Alternativas revisadas») y detectado que el motor no acepta mensajes sin teléfono. Sin cambios de código.
