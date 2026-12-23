@@ -1,0 +1,55 @@
+# CI (integración continua): en cada push, GitHub descarga el proyecto en un equipo limpio con
+# Linux y lo comprueba entero. No usa claves ni toca Supabase: las pruebas de la API llevan su
+# propio Postgres en memoria. Las e2e, que sí necesitan Supabase, se ejecutan a mano.
+#
+# El despliegue (CD) irá aquí como un trabajo más, con `needs: comprobar` y solo en `main`:
+# así nunca se publica algo que no haya pasado por todo esto.
+name: CI
+
+on:
+  push:
+  # Botón «Run workflow» en la pestaña Actions.
+  workflow_dispatch:
+
+# Solo lectura del código: aunque una dependencia fuera maliciosa, no podría escribir en el repo.
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama cancela la comprobación anterior; en main se terminan todas.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  NX_DAEMON: 'false'
+  NX_NO_CLOUD: 'true'
+
+jobs:
+  comprobar:
+    name: ${{ matrix.nombre }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Si una falla, las demás siguen: se ven todos los problemas de una vez.
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Lint y tipos
+            # Primero Nx: crea el mapa del proyecto. Sin él, ESLint se salta la regla de límites
+            # entre módulos con un simple aviso y saldría en verde.
+            orden: |
+              npx nx run-many -t lint
+              npx eslint apps/api/src libs
+              npx tsc --noEmit -p e2e/tsconfig.json
+          - nombre: Pruebas
+            orden: npx nx run-many -t test
+          - nombre: Compilar y arrancar
+            orden: |
+              npx nx run-many -t build
+              node tools/ci/arranque.mjs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar
+      - run: ${{ matrix.orden }}
