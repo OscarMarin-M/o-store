@@ -11,6 +11,8 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+// El pago sí valida con zod el mismo esquema que la API.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import {
   BOLIVIA_DEPARTMENTS,
   checkoutInputSchema,

@@ -1,4 +1,4 @@
-import { decodeCartLink, productInputSchema } from '@o-stores/contracts';
+import { decodeCartLink, MAX_UNITS_PER_PRODUCT, productInputSchema } from '@o-stores/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
@@ -61,6 +61,10 @@ describe('integración con Ota (Postgres en memoria)', () => {
     expect(orders[0]).toMatchObject({ status: 'pending_payment', total: 100, url: null });
     expect(orders[0]?.code).toMatch(/^#\d{4}$/);
     expect(await integrations.ordersByPhone(storeId, '123')).toEqual([]);
+  });
+
+  it('le dice a Ota el tope de la tienda: cambiarlo en O-stores basta', async () => {
+    expect((await integrations.info(storeId)).limits).toEqual({ unitsPerProduct: MAX_UNITS_PER_PRODUCT });
   });
 
   it('arma el enlace de carrito con la variante elegida (sin importar mayúsculas ni orden)', async () => {

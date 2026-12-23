@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { OtaDeliveryMethodDto } from './assistant';
 import { optionalText } from './customers';
 import type { DeliveryType } from './orders';
 
@@ -68,7 +69,8 @@ export interface DeliveryZoneDto {
   price: number;
 }
 
-export interface DeliveryMethodDto {
+/** Ota lee las formas de entrega: `extends` hace que no compile si falta algo que necesita. */
+export interface DeliveryMethodDto extends OtaDeliveryMethodDto {
   id: string;
   name: string;
   type: DeliveryType;

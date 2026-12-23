@@ -3,6 +3,7 @@
  * tienda online (decisión de Oscar 2026-12-22). Un pedido sin pagar aparta stock hasta que
  * vence: sin tope, un invitado podría dejar un producto agotado para todos. Los pedidos
  * más grandes se coordinan por WhatsApp y se registran desde el admin, que no tiene tope.
+ * Ota lo recibe al pedir los datos de la tienda (`limits` en assistant.ts): cambiarlo aquí basta.
  * Sin zod: lo importan las tiendas (`@o-stores/contracts/order-limits`).
  */
 export const MAX_UNITS_PER_PRODUCT = 10;

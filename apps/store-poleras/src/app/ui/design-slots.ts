@@ -9,7 +9,8 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { DESIGN_MAX_BYTES, type DesignFile } from '@o-stores/contracts';
+import type { DesignFile } from '@o-stores/contracts';
+import { DESIGN_MAX_BYTES } from '@o-stores/contracts/designs';
 import { DesignUploader, type DesignUpload } from '@o-stores/storefront-core';
 import { SpIcon } from './icon';
 

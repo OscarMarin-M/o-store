@@ -131,11 +131,6 @@ export const ORDER_VIEWS = {
 export type OrderView = keyof typeof ORDER_VIEWS;
 export const ORDER_VIEW_KEYS = Object.keys(ORDER_VIEWS) as [OrderView, ...OrderView[]];
 
-/** #0042: el número que ven la tienda y el cliente. */
-export function formatOrderNumber(n: number): string {
-  return `#${String(n).padStart(4, '0')}`;
-}
-
 // ---- Entrada ----
 
 const money = z

@@ -75,7 +75,7 @@ export class IntegrationsService {
     facts.push({ label: 'Cómo comprar', value: `Se compra en la web (${store.url}) sin crear cuenta; el pedido se paga con QR.` });
     if (store.instagram) facts.push({ label: 'Instagram', value: store.instagram });
     if (store.tiktok) facts.push({ label: 'TikTok', value: store.tiktok });
-    return { name: store.name, url: store.url, facts };
+    return { name: store.name, url: store.url, facts, limits: { unitsPerProduct: MAX_UNITS_PER_PRODUCT } };
   }
 
   /** Últimos pedidos del teléfono (cruza por los últimos 8 dígitos: con o sin +591). */

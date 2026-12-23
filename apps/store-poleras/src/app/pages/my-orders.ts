@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { formatOrderNumber, type OrderSummaryDto } from '@o-stores/contracts';
+import type { OrderSummaryDto } from '@o-stores/contracts';
+import { formatOrderNumber } from '@o-stores/contracts/order-number';
 import { whatsappLink } from '@o-stores/contracts/contact';
 import { CatalogApi, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { CUSTOMER_STATUS, formatDay, formatWhen } from '../ui/order-status';

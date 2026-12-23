@@ -18,13 +18,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  MODULE_FILTERS,
-  filterOptions,
-  type ModuleFilter,
-  type ProductCardDto,
-  type StorefrontSort,
-} from '@o-stores/contracts';
+import type { ProductCardDto, StorefrontSort } from '@o-stores/contracts';
+import { MODULE_FILTERS, type ModuleFilter } from '@o-stores/contracts/modules/definitions';
+import { filterOptions } from '@o-stores/contracts/modules/fields';
 import { CatalogApi, Seo, StoreContext } from '@o-stores/storefront-core';
 import { NavigationMemory, type ListSnapshot } from '../navigation-memory';
 import { SpProductCard } from '../ui/product-card';
