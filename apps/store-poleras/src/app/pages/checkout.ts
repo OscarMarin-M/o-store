@@ -19,7 +19,7 @@ import {
   issuesToFields,
   type DeliveryMethodDto,
 } from '@o-stores/contracts';
-import { Cart, CatalogApi, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, MyOrders, SfPhoto, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 
 interface Contact {
@@ -35,7 +35,7 @@ const emptyContact = (): Contact => ({ name: '', phone: '', email: '', city: '',
 
 @Component({
   selector: 'sp-checkout',
-  imports: [RouterLink],
+  imports: [RouterLink, SfPhoto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './checkout.html',
   styleUrl: './checkout.scss',

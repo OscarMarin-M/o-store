@@ -9,8 +9,9 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { uploadWithProgress, type UploadHandle } from '../../core/upload';
-import { MAX_PRODUCT_IMAGES } from '@o-stores/contracts';
+import { apiError } from '../../core/api-error';
+import { PHOTO_EXTENSIONS, type PhotoUpload } from './products-api';
+import { MAX_PRODUCT_IMAGES, photoAt } from '@o-stores/contracts';
 import { OsNotice } from '../../ui/notice';
 
 export interface ImageItem {
@@ -33,14 +34,8 @@ export interface PhotoOption {
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = MAX_PRODUCT_IMAGES;
-const TYPES: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-};
-
-/** Pide la URL firmada para subir una foto; lo da el formulario. */
-export type RequestUpload = (extension: string) => Promise<{ path: string; signedUrl: string }>;
+/** Sube una foto y da su ruta; lo pone el formulario, que sabe en qué tienda está. */
+export type UploadPhoto = (file: File, onProgress: (fraction: number) => void) => PhotoUpload;
 
 /**
  * Fotos del producto: arrastrar, pegar o elegir varias; vista previa inmediata,
@@ -73,7 +68,7 @@ export type RequestUpload = (extension: string) => Promise<{ path: string; signe
       <ol class="grid" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="reorder($event)" aria-label="Fotos, en orden">
         @for (img of images(); track img.key; let first = $first; let i = $index) {
           <li class="item" cdkDrag [cdkDragData]="img" [class.cover]="first">
-            <img [src]="img.url" alt="" />
+            <img [src]="small(img.url, 640)" alt="" />
             @if (first) {
               <span class="badge">Portada</span>
             }
@@ -130,14 +125,15 @@ export type RequestUpload = (extension: string) => Promise<{ path: string; signe
 })
 export class ProductImages implements OnDestroy {
   readonly images = model<ImageItem[]>([]);
-  readonly requestUpload = input.required<RequestUpload>();
+  readonly uploadPhoto = input.required<UploadPhoto>();
   /** Si el producto tiene una opción como Color, cada foto puede decir qué valor muestra. */
   readonly photoOption = input<PhotoOption | null>(null);
 
   protected readonly max = MAX_IMAGES;
+  protected readonly small = photoAt;
   protected readonly dragging = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly uploads = new Map<string, UploadHandle>();
+  private readonly uploads = new Map<string, PhotoUpload>();
 
   protected setValue(img: ImageItem, event: Event): void {
     const value = (event.target as HTMLSelectElement).value || null;
@@ -193,6 +189,7 @@ export class ProductImages implements OnDestroy {
   }
 
   protected retry(img: ImageItem): void {
+    this.error.set(null);
     if (img.file) void this.upload(img.key, img.file);
   }
 
@@ -202,7 +199,7 @@ export class ProductImages implements OnDestroy {
     const problems: string[] = [];
     const accepted: File[] = [];
     for (const file of files) {
-      if (!TYPES[file.type]) problems.push(`${file.name}: solo PNG, JPG o WebP.`);
+      if (!PHOTO_EXTENSIONS[file.type]) problems.push(`${file.name}: solo PNG, JPG o WebP.`);
       else if (file.size > MAX_BYTES) problems.push(`${file.name}: pesa ${(file.size / 1048576).toFixed(1)} MB y el límite es 5 MB.`);
       else accepted.push(file);
     }
@@ -225,15 +222,16 @@ export class ProductImages implements OnDestroy {
   private async upload(key: string, file: File): Promise<void> {
     this.patch(key, { state: 'uploading', progress: 0 });
     try {
-      const target = await this.requestUpload()(TYPES[file.type]);
-      const handle = uploadWithProgress(target.signedUrl, file, (progress) => this.patch(key, { progress }));
+      const handle = this.uploadPhoto()(file, (progress) => this.patch(key, { progress }));
       this.uploads.set(key, handle);
-      await handle.done;
-      this.patch(key, { state: 'done', progress: 1, path: target.path });
+      this.patch(key, { state: 'done', path: await handle.done, progress: 1 });
     } catch (error) {
       // Cancelada: la foto ya se quitó de la lista.
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         this.patch(key, { state: 'error' });
+        // La API explica qué tiene la foto (no se abre, demasiado grande…).
+        const reason = apiError(error);
+        if (reason?.statusCode === 400) this.error.set(`${file.name}: ${reason.message}`);
       }
     } finally {
       this.uploads.delete(key);

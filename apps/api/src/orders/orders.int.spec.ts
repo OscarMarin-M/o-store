@@ -18,7 +18,6 @@ import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
 import { CustomersService } from '../customers/customers.service';
-import type { SupabaseAdmin } from '../database/database.module';
 import { SizeGuidesService } from '../store-modules/apparel/size-guides.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { DesignFilesService } from './design-files.service';
@@ -70,7 +69,7 @@ describe('pedidos (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
-    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    products = new ProductsService(tenants, config);
     orders = new OrdersService(tenants, rates, config, fakeDesigns);
     customers = new CustomersService(tenants);
     guides = new SizeGuidesService(tenants);

@@ -11,7 +11,6 @@ import type { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
-import type { SupabaseAdmin } from '../database/database.module';
 import { SizeGuidesService } from '../store-modules/apparel/size-guides.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { StorefrontService } from './storefront.service';
@@ -28,7 +27,7 @@ describe('catálogo público (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
-    const products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    const products = new ProductsService(tenants, config);
     const categories = new CategoriesService(tenants);
     storefront = new StorefrontService(tenants, rates, config);
 
@@ -131,7 +130,7 @@ describe('catálogo público (Postgres en memoria)', () => {
 
   it('fotos por color: se guardan limpias y la ficha las da alineadas con sus fotos', async () => {
     const tenants = store.tenants as unknown as TenantDbService;
-    const created = await new ProductsService(tenants, config, {} as SupabaseAdmin).create(
+    const created = await new ProductsService(tenants, config).create(
       storeId,
       productInputSchema.parse({
         name: 'Polera Pergamino',
@@ -163,7 +162,7 @@ describe('catálogo público (Postgres en memoria)', () => {
   });
 
   it('renombrar cambia la dirección y la vieja sigue llevando al producto', async () => {
-    const products = new ProductsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
+    const products = new ProductsService(store.tenants as unknown as TenantDbService, config);
     const input = { name: 'gemini-generated-image-xyz', price: 80, stock: 2, status: 'active' as const };
     const created = await products.create(storeId, productInputSchema.parse(input));
     const renamed = await products.update(storeId, created.id, productInputSchema.parse({ ...input, name: 'Gon full power', code: created.code }));
@@ -182,7 +181,7 @@ describe('catálogo público (Postgres en memoria)', () => {
   });
 
   it('ofertas: «precio antes» en bolivianos, solo si es mayor, y filtro «en oferta»', async () => {
-    const products = new ProductsService(store.tenants as unknown as TenantDbService, config, {} as SupabaseAdmin);
+    const products = new ProductsService(store.tenants as unknown as TenantDbService, config);
     const sale = await products.create(storeId, productInputSchema.parse({ name: 'Polera rebajada', price: 10, compareAtPrice: 13, priceCurrency: 'USD', stock: 3, status: 'active' }));
     expect(sale.compareAtPrice).toBe(13);
 

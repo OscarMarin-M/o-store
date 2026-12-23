@@ -18,11 +18,13 @@ import {
   type ModuleFilterValues,
   type CategoryInput,
   type ReorderCategoriesInput,
+  productImageReadySchema,
   productImageUploadSchema,
   productInputSchema,
   productListQuerySchema,
   setProductStatusSchema,
   updateStoreSettingsSchema,
+  type ProductImageReadyInput,
   type ProductImageUploadInput,
   type ProductInput,
   type ProductListQuery,
@@ -34,11 +36,15 @@ import { CurrentUser, Public, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
 import { CategoriesService } from './categories.service';
 import { ExchangeRateService } from './exchange-rate.service';
+import { ProductPhotosService } from './product-photos.service';
 import { ProductsService } from './products.service';
 
 @Controller('stores/:storeId')
 export class CatalogController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly photos: ProductPhotosService,
+  ) {}
 
   @Get('settings')
   @Roles('store_owner', 'store_staff')
@@ -82,7 +88,17 @@ export class CatalogController {
     @Param('storeId', ParseUUIDPipe) storeId: string,
     @Body(new ZodBody(productImageUploadSchema)) body: ProductImageUploadInput,
   ) {
-    return this.products.createImageUpload(storeId, body.extension);
+    return this.photos.createUpload(storeId, body.extension);
+  }
+
+  /** Tras subirla: crea sus versiones pequeñas y da la ruta para el producto. */
+  @Post('products/image-ready')
+  @Roles('store_owner', 'store_staff')
+  imageReady(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(productImageReadySchema)) body: ProductImageReadyInput,
+  ) {
+    return this.photos.finishUpload(storeId, body.path);
   }
 
   @Get('products/:productId')

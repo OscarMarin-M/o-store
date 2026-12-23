@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import type { ProductCardDto } from '@o-stores/contracts';
 import { discountPercent } from '@o-stores/contracts/offers';
-import { formatBs } from '@o-stores/storefront-core';
+import { SfPhoto, formatBs } from '@o-stores/storefront-core';
 
 /**
  * Tarjeta del catálogo. Al pasar el cursor, la foto se funde con la segunda (el
@@ -10,16 +10,16 @@ import { formatBs } from '@o-stores/storefront-core';
  */
 @Component({
   selector: 'sp-product-card',
-  imports: [RouterLink],
+  imports: [RouterLink, SfPhoto],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = product();
     <a class="card" [routerLink]="['/producto', p.slug]" [class.sold-out]="!p.available">
       <span class="media" [style.view-transition-name]="morph() ? 'foto-' + p.id : null">
         @if (p.coverUrl) {
-          <img class="cover" [src]="p.coverUrl" [alt]="p.name" loading="lazy" />
+          <img class="cover" [sfPhoto]="p.coverUrl" sizes="(max-width: 800px) 47vw, 315px" [alt]="p.name" loading="lazy" />
           @if (p.hoverUrl) {
-            <img class="hover" [src]="p.hoverUrl" alt="" loading="lazy" />
+            <img class="hover" [sfPhoto]="p.hoverUrl" sizes="(max-width: 800px) 47vw, 315px" alt="" loading="lazy" />
           }
         } @else {
           <span class="no-photo" aria-hidden="true">{{ initial() }}</span>

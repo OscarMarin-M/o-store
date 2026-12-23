@@ -18,7 +18,6 @@ import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
 import { CustomersService } from '../customers/customers.service';
-import type { SupabaseAdmin } from '../database/database.module';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
@@ -64,7 +63,7 @@ describe('mostrador e inventario (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore([]);
     const tenants = store.tenants as unknown as TenantDbService;
-    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    products = new ProductsService(tenants, config);
     orders = new OrdersService(tenants, rates, config, designs);
     inventory = new InventoryService(tenants);
     customers = new CustomersService(tenants);

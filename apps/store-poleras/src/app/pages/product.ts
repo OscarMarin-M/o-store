@@ -18,8 +18,9 @@ import {
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { NavigationMemory } from '../navigation-memory';
+import { photoAt } from '@o-stores/contracts/photos';
 import { APPAREL_MODULE, type DesignFile, type PublicProductDto, type PublicVariantDto } from '@o-stores/contracts';
-import { Cart, CatalogApi, Seo, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, Seo, SfPhoto, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
 import { CUSTOMER_DESIGNS_ENABLED } from '@o-stores/contracts/designs';
@@ -60,7 +61,7 @@ const SHOW_MADE_TO_ORDER = false;
 
 @Component({
   selector: 'sp-product',
-  imports: [RouterLink, SpIcon, SpDesignSlots],
+  imports: [RouterLink, SfPhoto, SpIcon, SpDesignSlots],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product.html',
   styleUrl: './product.scss',
@@ -142,6 +143,7 @@ export class ProductPage {
   protected readonly added = signal(false);
   /** Lupa sobre la foto: posición del cursor en %; null = oculta. */
   protected readonly lens = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+  protected readonly photoAt = photoAt;
   /** Aumento de la lupa. */
   protected readonly lensZoom = 2.6;
   /** En el móvil (sin cursor): la foto se acerca al emblema. */

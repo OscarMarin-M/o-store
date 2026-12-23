@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProductsService } from '../../catalog/products.service';
 import type { TenantDbService } from '../../catalog/tenant-db.service';
 import type { AppConfig } from '../../config/app-config';
-import type { SupabaseAdmin } from '../../database/database.module';
 import { createTestStore, type TestStore } from '../../testing/pglite';
 import { BlankPricesService } from './blank-prices.service';
 
@@ -57,7 +56,7 @@ describe('precios de prendas lisas (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore(['apparel']);
     const tenants = store.tenants as unknown as TenantDbService;
-    const products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    const products = new ProductsService(tenants, config);
     prices = new BlankPricesService(tenants);
     capucha = await products.create(
       storeId,

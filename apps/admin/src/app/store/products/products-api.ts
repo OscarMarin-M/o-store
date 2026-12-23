@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type {
   ExchangeRateDto,
   ProductDto,
+  ProductImageReadyDto,
   ProductImageUploadDto,
   ProductInput,
   ProductListDto,
@@ -12,7 +13,21 @@ import type {
   UpdateStoreSettingsInput,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
+import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import type { BadgeTone } from '../../ui/badge';
+
+/** Tipos de foto que se aceptan y su extensión en Storage. */
+export const PHOTO_EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+};
+
+/** Subida en curso; `done` da la ruta de la foto ya preparada. */
+export interface PhotoUpload {
+  done: Promise<string>;
+  abort(): void;
+}
 
 /** Productos, ajustes de tienda y tipo de cambio. */
 @Injectable({ providedIn: 'root' })
@@ -49,10 +64,32 @@ export class ProductsApi {
     );
   }
 
-  requestImageUpload(storeId: string, extension: string): Promise<ProductImageUploadDto> {
-    return firstValueFrom(
-      this.http.post<ProductImageUploadDto>(`${this.base(storeId)}/image-upload`, { extension }),
-    );
+  /**
+   * Sube una foto y espera a que la API cree sus versiones pequeñas. `done` da la ruta que
+   * se guarda en el producto.
+   */
+  uploadPhoto(storeId: string, file: File, onProgress: (fraction: number) => void = () => undefined): PhotoUpload {
+    let cancelled = false;
+    let transfer: UploadHandle | null = null;
+    const post = <T>(path: string, body: object) => {
+      if (cancelled) throw new DOMException('Cancelada', 'AbortError');
+      return firstValueFrom(this.http.post<T>(`${this.base(storeId)}/${path}`, body));
+    };
+    const run = async () => {
+      const target = await post<ProductImageUploadDto>('image-upload', { extension: PHOTO_EXTENSIONS[file.type] ?? 'jpg' });
+      if (cancelled) throw new DOMException('Cancelada', 'AbortError');
+      // El último tramo de la barra es crear las versiones (uno o dos segundos).
+      transfer = uploadWithProgress(target.signedUrl, file, (fraction) => onProgress(fraction * 0.9));
+      await transfer.done;
+      return (await post<ProductImageReadyDto>('image-ready', { path: target.path })).path;
+    };
+    return {
+      done: run(),
+      abort: () => {
+        cancelled = true;
+        transfer?.abort();
+      },
+    };
   }
 
   settings(storeId: string): Promise<StoreSettingsDto> {

@@ -10,13 +10,13 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
-import { Cart, formatBs } from '@o-stores/storefront-core';
+import { Cart, SfPhoto, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from './icon';
 
 /** Carrito como panel lateral: se abre al añadir algo, sin salir de la página. */
 @Component({
   selector: 'sp-cart-panel',
-  imports: [RouterLink, SpIcon],
+  imports: [RouterLink, SfPhoto, SpIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Clic en el fondo: atajo de ratón; con teclado se cierra con Escape (dialog nativo). -->
@@ -36,7 +36,7 @@ import { SpIcon } from './icon';
               <li [class.fresh]="cart.lastAdded()?.key === line.key">
                 <a class="thumb" [routerLink]="['/producto', line.slug]" (click)="cart.open.set(false)" tabindex="-1">
                   @if (line.coverUrl) {
-                    <img [src]="line.coverUrl" alt="" />
+                    <img [sfPhoto]="line.coverUrl" sizes="80px" alt="" />
                   }
                 </a>
                 <div class="info">

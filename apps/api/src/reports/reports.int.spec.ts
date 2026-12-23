@@ -12,7 +12,6 @@ import type { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { ProductsService } from '../catalog/products.service';
 import type { TenantDbService } from '../catalog/tenant-db.service';
 import type { AppConfig } from '../config/app-config';
-import type { SupabaseAdmin } from '../database/database.module';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
@@ -55,7 +54,7 @@ describe('reportes de ventas (Postgres en memoria)', () => {
   beforeAll(async () => {
     store = await createTestStore();
     const tenants = store.tenants as unknown as TenantDbService;
-    const products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    const products = new ProductsService(tenants, config);
     orders = new OrdersService(tenants, rates, config, { withUrls: async () => [] } as unknown as DesignFilesService);
     reports = new ReportsService(tenants);
 

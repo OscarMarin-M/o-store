@@ -74,7 +74,7 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
       enabledStores: async () => [{ id: storeId }],
     } as unknown as TenantDbService;
     orders = new OrdersService(tenants, rates, config, fakeDesigns);
-    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    products = new ProductsService(tenants, config);
     delivery = new DeliveryService(tenants);
 
     polera = await products.create(storeId, productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 50, status: 'active' }));
@@ -347,7 +347,7 @@ describe('compra: reintentos, tope y vencimiento (Postgres en memoria)', () => {
     store = await createTestStore();
     const tenants = store.tenants as unknown as TenantDbService;
     orders = new OrdersService(tenants, rates, config, fakeDesigns);
-    products = new ProductsService(tenants, config, {} as SupabaseAdmin);
+    products = new ProductsService(tenants, config);
     polera = await products.create(storeId, productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 50, status: 'active' }));
     talla = await products.create(
       storeId,
@@ -476,7 +476,7 @@ describe('novedades de los clientes y clientes que vuelven (Postgres en memoria)
     store = await createTestStore();
     const tenants = store.tenants as unknown as TenantDbService;
     orders = new OrdersService(tenants, rates, config, fakeDesigns);
-    polera = await new ProductsService(tenants, config, {} as SupabaseAdmin).create(
+    polera = await new ProductsService(tenants, config).create(
       storeId,
       productInputSchema.parse({ name: 'Polera Illimani', price: 100, stock: 500, status: 'active' }),
     );
