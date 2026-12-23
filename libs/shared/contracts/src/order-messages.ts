@@ -1,4 +1,5 @@
-import { formatOrderNumber, type OrderDto, type OrderStatus } from './orders';
+import { formatOrderNumber } from './order-number';
+import type { OrderDto, OrderStatus } from './orders';
 
 const bob = new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB' });
 

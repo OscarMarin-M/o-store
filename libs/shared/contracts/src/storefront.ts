@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { OtaProductCardDto, OtaProductDto } from './assistant';
 import type { Currency } from './index';
-import type { SizeGuideDto } from './modules/apparel';
+import type { SizeGuideDto } from './modules/size-guides';
 import type { ModuleData } from './modules/fields';
 
 /*

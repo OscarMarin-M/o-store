@@ -499,6 +499,7 @@ export * from './lists';
 export * from './errors';
 export * from './modules';
 export * from './customers';
+export * from './order-number';
 export * from './orders';
 export * from './order-limits';
 export * from './inventory';
