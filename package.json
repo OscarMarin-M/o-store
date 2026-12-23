@@ -38,9 +38,11 @@
     "angular-eslint": "^21.2.0",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
+    "harfbuzzjs": "^1.6.4",
     "jsdom": "^27.1.0",
     "nx": "^22.7.12",
     "prettier": "~3.6.2",
+    "subset-font": "^2.10.0",
     "tslib": "^2.3.0",
     "typescript": "~5.9.2",
     "typescript-eslint": "^8.40.0",
@@ -76,6 +78,7 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.1.13",
     "rxjs": "~7.8.0",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   }
 }
