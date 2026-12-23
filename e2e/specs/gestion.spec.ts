@@ -141,6 +141,8 @@ test.describe.serial('Gestión de la tienda (tienda prueba)', () => {
       deliveryMethodId: await ensureParcelMethod(store),
       deliveryCity: 'Cochabamba',
       deliveryCarrier: 'Trans Copacabana',
+      // En una encomienda este campo es «Quién recoge».
+      deliveryAddress: 'Ana Pérez, CI 1234567',
       items: [{ productId: product.id, quantity: 1 }],
     });
     const order = await findOrder(store, customer);
