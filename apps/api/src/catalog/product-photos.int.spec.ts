@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { productInputSchema, productListQuerySchema } from '@o-stores/contracts';
 import sharp from 'sharp';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config/app-config';
 import type { SupabaseAdmin } from '../database/database.module';
 import { createTestStore, type TestStore } from '../testing/pglite';
@@ -10,6 +10,9 @@ import { ProductsService } from './products.service';
 import type { TenantDbService } from './tenant-db.service';
 
 /* Fotos de producto con un Storage en memoria y la base real (PGlite). */
+
+// Convierte fotos de verdad: en el CI, con otras pruebas a la vez, los 5 s de Vitest no siempre alcanzan.
+vi.setConfig({ testTimeout: 30_000 });
 
 const storeId = 'store-test';
 const ID = '11111111-1111-4111-8111-111111111111';
