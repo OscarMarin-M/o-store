@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
 /*
- * Integración con Ota (whatsapp-assistant, repositorio y base aparte).
- * - El admin pide a la API un pase firmado (AssistantPassDto) y con él llama
- *   directo al asistente. Los DTO de abajo son copia de los del asistente
- *   (whatsapp-assistant/src/contracts): si cambia uno, cambia el otro.
- * - El asistente llama a las rutas /integrations/stores/:storeId/* con su propio
- *   pase (catálogo ya es público).
+ * Contrato entre O-stores y Ota (whatsapp-assistant, repositorio y base aparte): todo lo que
+ * viaja entre los dos se define SOLO aquí. El motor recibe una copia de este archivo con
+ * `npm run ota:sync` (tools/ota/sincronizar.mjs); en el motor no se edita. Por eso solo
+ * puede importar zod.
+ * - El admin pide a la API un pase firmado (AssistantPassDto) y con él llama directo al motor.
+ * - El motor llama a las rutas /integrations/stores/:storeId/* con su propio pase.
  */
 
 export interface AssistantPassDto {
@@ -24,6 +24,11 @@ export interface IntegrationInfoDto {
   /** Web de la tienda (dominio principal), null si no tiene. */
   url: string | null;
   facts: { label: string; value: string }[];
+  /** Reglas de la tienda que Ota debe respetar. Viajan aquí para que cambiarlas no pida tocar el motor. */
+  limits: {
+    /** Unidades de un mismo producto por compra online, sumando tallas y colores. */
+    unitsPerProduct: number;
+  };
 }
 
 export interface IntegrationOrderDto {
@@ -42,7 +47,8 @@ export const cartLinkInputSchema = z.object({
       z.object({
         ref: z.string().trim().min(1).max(200),
         options: z.array(z.string().trim().max(80)).max(5),
-        quantity: z.number().int().min(1).max(20),
+        // Sin el tope de la tienda: si se pasa, la respuesta explica el motivo (limits.unitsPerProduct).
+        quantity: z.number().int().min(1).max(1000),
       }),
     )
     .min(1)
@@ -52,21 +58,146 @@ export type CartLinkInput = z.infer<typeof cartLinkInputSchema>;
 
 export type CartLinkResultDto = { ok: true; url: string; summary: string } | { ok: false; error: string };
 
-/* ---------- Copia de los contratos del asistente ---------- */
+/* ---------- Catálogo público que lee Ota ---------- */
 
-export type BotMode = 'off' | 'suggest' | 'auto';
-export type AiProviderName = 'rules' | 'anthropic' | 'gemini' | 'openai-compatible';
+/*
+ * Lo que Ota necesita de la API pública (`/public/stores/...`), que responde con más campos.
+ * `storefront.ts` y `delivery.ts` comprueban al compilar que lo sigan teniendo.
+ */
 
-export type AiConfigDto =
-  | { provider: 'rules' }
-  | { provider: 'anthropic'; model?: string }
-  | { provider: 'gemini'; model?: string }
-  | { provider: 'openai-compatible'; model: string; baseUrl?: string };
+export interface OtaProductCardDto {
+  slug: string;
+  name: string;
+  priceFrom: number;
+  priceTo: number;
+  compareAtBob: number | null;
+  coverUrl: string | null;
+  available: boolean;
+}
 
-export type DataSourceConfigDto =
-  | { type: 'ostores' }
-  | { type: 'demo' }
-  | { type: 'sheets'; productsCsvUrl: string; faqsCsvUrl?: string; infoCsvUrl?: string; deliveryCsvUrl?: string };
+export interface OtaProductDto {
+  slug: string;
+  code: string;
+  name: string;
+  description: string | null;
+  images: string[];
+  priceBob: number;
+  compareAtBob: number | null;
+  optionNames: string[];
+  variants: { optionValues: string[]; priceBob: number; available: boolean; fewLeft: number | null }[];
+  available: boolean;
+  fewLeft: number | null;
+  madeToOrder: boolean;
+  details: { label: string; text: string }[];
+}
+
+export interface OtaDeliveryMethodDto {
+  name: string;
+  type: 'pickup' | 'delivery';
+  description: string | null;
+  pickupAddress: string | null;
+  price: number;
+  freeFrom: number | null;
+}
+
+/* ---------- Aviso de O-stores al motor ---------- */
+
+/** Un pedido cambió de estado (`POST /api/events/ostores`). */
+export const ostoresEventSchema = z.object({
+  id: z.string().min(1).max(100),
+  type: z.literal('order.status_changed'),
+  order: z.object({
+    /** Id y versión del pedido: el admin pregunta por ellos si Ota avisó. */
+    id: z.string().max(60).optional(),
+    version: z.number().int().optional(),
+    code: z.string().max(60),
+    status: z.string().max(40),
+    statusText: z.string().max(80),
+    /** Mensaje listo para el cliente (el mismo que ofrece «Avisar por WhatsApp»). */
+    message: z.string().max(2000),
+    customerName: z.string().max(200).nullable(),
+    customerPhone: z.string().max(40).nullable(),
+  }),
+});
+export type OStoresEvent = z.infer<typeof ostoresEventSchema>;
+
+/* ---------- Panel del admin (rutas /business del motor) ---------- */
+
+export const BOT_MODES = ['off', 'suggest', 'auto'] as const;
+export type BotMode = (typeof BOT_MODES)[number];
+export const AI_PROVIDERS = ['rules', 'anthropic', 'gemini', 'openai-compatible'] as const;
+export type AiProviderName = (typeof AI_PROVIDERS)[number];
+
+const httpUrl = z.string().trim().url().max(500);
+const textOrNull = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullable();
+
+export const aiConfigSchema = z.discriminatedUnion('provider', [
+  z.object({ provider: z.literal('rules') }),
+  z.object({ provider: z.literal('anthropic'), model: z.string().trim().max(80).optional() }),
+  z.object({ provider: z.literal('gemini'), model: z.string().trim().max(80).optional() }),
+  z.object({
+    provider: z.literal('openai-compatible'),
+    model: z.string().trim().min(1).max(120),
+    baseUrl: httpUrl.optional(),
+  }),
+]);
+export type AiConfigDto = z.infer<typeof aiConfigSchema>;
+
+export const dataSourceConfigSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ostores') }),
+  z.object({ type: z.literal('demo') }),
+  z.object({
+    type: z.literal('sheets'),
+    /** Enlaces CSV publicados (Archivo › Compartir › Publicar en la web) de cada pestaña. */
+    productsCsvUrl: httpUrl,
+    faqsCsvUrl: httpUrl.optional(),
+    infoCsvUrl: httpUrl.optional(),
+    deliveryCsvUrl: httpUrl.optional(),
+  }),
+]);
+export type DataSourceConfigDto = z.infer<typeof dataSourceConfigSchema>;
+
+export const templateRefSchema = z.object({
+  name: z.string().trim().regex(/^[a-z0-9_]+$/, 'Solo minúsculas, números y _').max(512),
+  language: z.string().trim().min(2).max(10).default('es'),
+});
+
+export const updateBusinessSchema = z
+  .object({
+    mode: z.enum(BOT_MODES),
+    botName: z.string().trim().min(1).max(40),
+    instructions: textOrNull(2000),
+    greeting: textOrNull(500),
+    handoffMessage: textOrNull(300),
+    ai: aiConfigSchema,
+    dataSource: dataSourceConfigSchema,
+    templates: z.object({ orderStatus: templateRefSchema.nullable().optional() }),
+  })
+  .partial();
+/** Lo que envía el admin; `UpdateBusinessInput` es lo mismo ya validado por el motor. */
+export type UpdateBusinessDto = z.input<typeof updateBusinessSchema>;
+export type UpdateBusinessInput = z.infer<typeof updateBusinessSchema>;
+
+const metaId = z.string().trim().regex(/^\d{6,30}$/, 'Debe ser el número largo que muestra Meta');
+/** Conexión con Meta. El token solo se escribe: nunca vuelve al navegador. */
+export const channelInputSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('simulator') }),
+  z.object({
+    type: z.literal('meta'),
+    phoneNumberId: metaId,
+    wabaId: metaId.optional(),
+    /** Vacío = conservar el guardado. */
+    accessToken: z.string().trim().max(1000).optional(),
+  }),
+]);
+export type ChannelInputDto = z.input<typeof channelInputSchema>;
+export type ChannelInput = z.infer<typeof channelInputSchema>;
 
 export interface BusinessDto {
   id: string;
@@ -87,25 +218,13 @@ export interface BusinessDto {
     hasAccessToken: boolean;
   };
   templates: { orderStatus?: { name: string; language: string } | null };
+  /** Datos para configurar el webhook en Meta. */
   webhook: { url: string; verifyToken: string };
+  /** Qué proveedores de IA tienen clave en el servidor. */
   providers: Record<AiProviderName, boolean>;
+  /** El usuario puede cambiar la configuración (dueño o super_admin). */
   canConfigure: boolean;
 }
-
-export interface UpdateBusinessDto {
-  mode?: BotMode;
-  botName?: string;
-  instructions?: string | null;
-  greeting?: string | null;
-  handoffMessage?: string | null;
-  ai?: AiConfigDto;
-  dataSource?: DataSourceConfigDto;
-  templates?: { orderStatus?: { name: string; language: string } | null };
-}
-
-export type ChannelInputDto =
-  | { type: 'simulator' }
-  | { type: 'meta'; phoneNumberId: string; wabaId?: string; accessToken?: string };
 
 export interface ConnectionCheckDto {
   channel: { ok: boolean; detail: string };
@@ -136,6 +255,7 @@ export interface ConversationSummaryDto {
   unread: number;
   lastMessageAt: string;
   lastMessage: { body: string; author: ChatMessageDto['author']; status: ChatMessageDto['status'] } | null;
+  /** Dentro de las 24 h desde el último mensaje del cliente: se puede escribir libre. */
   windowOpen: boolean;
 }
 
@@ -216,6 +336,7 @@ export const OWNER_SALES_PERIOD_LABELS: Record<OwnerSalesPeriod, string> = {
 export const ownerSalesQuerySchema = z.object({ period: z.enum(OWNER_SALES_PERIODS).default('today') });
 
 export const OWNER_ORDER_VIEWS = ['open', 'to_collect', 'to_prepare', 'to_deliver', 'delivered', 'cancelled', 'all'] as const;
+export type OwnerOrderView = (typeof OWNER_ORDER_VIEWS)[number];
 export const ownerOrdersQuerySchema = z.object({
   view: z.enum(OWNER_ORDER_VIEWS).default('open'),
   q: z.string().trim().max(100).default(''),
@@ -305,7 +426,7 @@ export interface OwnerStockItemDto {
   published: boolean;
 }
 
-// Panel «Ota para ti» (copia de whatsapp-assistant/src/contracts).
+// Panel «Ota para ti».
 
 export interface OwnerLinkDto {
   id: string;
@@ -320,6 +441,7 @@ export interface OwnerPanelDto {
   /** false si Ota no usa O-stores como fuente (sin ventas ni pedidos que consultar). */
   available: boolean;
   links: OwnerLinkDto[];
+  /** Hay un código vigente pedido por quien mira. */
   pendingCodeExpiresAt: string | null;
 }
 

@@ -16,7 +16,7 @@ Archivo compartido por los dos proyectos. Lo importan los `CLAUDE.md` de `O-stor
 
 Objetivo común: vender a pymes de Bolivia la tienda online, Ota o los dos juntos. Piloto: **O-store** (poleras con emblemas). Ota se vende como opción de la tienda: `assistant` (WhatsApp con Ota: bandeja, sugerencias, avisos) y `assistant_owner` (Ota para el dueño, se cobra aparte). Precio orientativo de Ota: Bs 400–800/mes según volumen.
 
-Principios que no se negocian en ninguno de los dos: sin base ni código compartidos (solo HTTP firmado); cada uno sigue funcionando si el otro cae; solo la WhatsApp Cloud API oficial; la IA solo responde con datos de sus herramientas; secretos solo en `.env`.
+Principios que no se negocian en ninguno de los dos: sin base ni código compartidos (solo HTTP firmado; lo único común es el contrato, que se copia con un comando); cada uno sigue funcionando si el otro cae; solo la WhatsApp Cloud API oficial; la IA solo responde con datos de sus herramientas; secretos solo en `.env`.
 
 ## Cómo se conectan
 
@@ -32,10 +32,15 @@ Todo va con JWT HS256 firmados con un secreto compartido: `ASSISTANT_SHARED_SECR
 | Catálogo, ficha, entregas | motor → O-stores | API pública `/api/public/stores/...` | sin pase | motor `ostores.source.ts` |
 | Mensajes de WhatsApp | Meta → motor | `GET/POST /api/webhooks/whatsapp` | firma de Meta (`WHATSAPP_APP_SECRET`) | motor `src/webhooks/` |
 
+**Un solo sitio para cambiar lo común** (2026-12-22): se escribe en O-stores y Ota lo recibe. Dos vías, según qué sea:
+
+- **Reglas con valores** (hoy, el tope de unidades por producto): viajan en la respuesta de `GET info` (`limits`). Se cambian en O-stores (`order-limits.ts`) y Ota las aplica sola en unos 10 minutos, sin tocar ni desplegar el motor. Toda regla nueva de la tienda que Ota deba respetar va por aquí, nunca escrita en el motor.
+- **Forma de los datos** (tipos y validaciones): `libs/shared/contracts/src/assistant.ts` de O-stores, que solo puede importar zod. `npm run ota:sync` (en O-stores) lo copia a `src/contracts/ostores/` del motor, donde no se edita. Lo vigilan tres pruebas: la de la API de O-stores falla si la copia está vieja, la del motor falla si alguien la editó a mano, y O-stores no compila si el catálogo o las entregas dejan de tener lo que Ota lee (`OtaProductCardDto`, `OtaProductDto`, `OtaDeliveryMethodDto`). Tras sincronizar: `npm run typecheck` y `npm test` en el motor, y commit en los dos.
+- Al desplegar por separado, quitar o renombrar un campo se hace en dos pasos (primero se añade el nuevo en los dos, después se quita el viejo): durante un rato conviven versiones distintas.
+
 Datos que cruzan y deben coincidir:
 
-- **DTOs:** O-stores `libs/shared/contracts/src/assistant.ts` es copia de los tipos del motor (`src/contracts/`). Si uno cambia, el otro cambia en el mismo día.
-- **Enlace de carrito:** `https://<tienda>/?carrito=<base64url>`. La tienda lo aplica, abre el carrito y recuerda 7 días que la compra vino de Ota (`o-stores:cart-origin:<storeId>`); el pedido sale con canal `whatsapp` («WhatsApp (Ota)») y así se ve en Reportes y en la bitácora del día. Tope: 10 unidades por producto sumando tallas y colores; si Ota pide más, `cart-link` responde `ok: false` con el motivo para que lo pase a una persona. El pedido vence como cualquier otro de la tienda si no se paga.
+- **Enlace de carrito:** `https://<tienda>/?carrito=<base64url>`. La tienda lo aplica, abre el carrito y recuerda 7 días que la compra vino de Ota (`o-stores:cart-origin:<storeId>`); el pedido sale con canal `whatsapp` («WhatsApp (Ota)») y así se ve en Reportes y en la bitácora del día. Tope: el de la tienda (`limits.unitsPerProduct`, hoy 10, sumando tallas y colores); Ota lo sabe de antemano y, si el cliente pide más, no lo recorta: `cart-link` responde `ok: false` con el motivo y lo pasa a una persona. El pedido vence como cualquier otro de la tienda si no se paga.
 - **Origen de cada acción** en O-stores (`ACTION_ORIGINS`: online, whatsapp, admin, counter, system). Cuando Ota haga acciones del dueño (cerrar venta, cambiar estado, stock), deben quedar con origen `whatsapp` y el usuario vinculado como autor.
 - **Opciones de tienda:** `assistant` y `assistant_owner` en `platform.stores.features`; solo las activa el super_admin. `OwnerPassGuard` las comprueba en cada consulta del dueño.
 - **Teléfonos:** los pedidos por teléfono se buscan por los últimos 8 dígitos.
@@ -69,3 +74,4 @@ Detalle de O-stores en `C:\Users\oscar\.claude\plans\o-stores-despliegue.md`. Lo
 - 2026-12-10: arrancar el motor con `npm start` (lee `.env`); `node dist/main.js` a secas usa un secreto de desarrollo y todo pase da «Pase inválido o vencido». En O-stores, una encomienda «Enviada» cuenta como terminada (`isCarrierDispatch`): las consultas del dueño por la vista «por entregar» ya no la incluyen. El admin explica Ota con una conversación simulada (WhatsApp › Ota). El motor no cambia.
 - 2026-12-22: chip de pruebas de Ota (Entel 74023540) y hoja de ruta al día. En O-stores, los avisos del detalle de pedido distinguen «Gratis» (tu WhatsApp) de «Ota (premium)», y el pago con QR pide n.º de transacción. El motor no cambia.
 - 2026-12-22: los pedidos con enlace de Ota (canal `whatsapp`) ahora vencen si no se pagan (antes apartaban stock para siempre) y `cart-link` rechaza más de 10 unidades por producto. El motor no cambia: su herramienta aún permite pedir hasta 20 y recibe el aviso como error.
+- 2026-12-22: contrato único. Todo lo que viaja entre los dos se define en O-stores y se copia al motor con `npm run ota:sync`; el tope por producto viaja en `GET info` (`limits`) y el motor deja de tener su propio 20. Al unificarlo apareció una diferencia: los envíos son `delivery` en O-stores y el motor esperaba `shipping` (sin efecto para los clientes; corregido).

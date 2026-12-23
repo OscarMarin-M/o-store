@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { OtaProductCardDto, OtaProductDto } from './assistant';
 import type { Currency } from './index';
 import type { SizeGuideDto } from './modules/apparel';
 import type { ModuleData } from './modules/fields';
@@ -100,6 +101,10 @@ export interface PublicProductDto {
   /** Guía de tallas del producto, si el módulo de ropa la tiene. */
   sizeGuide: Omit<SizeGuideDto, 'id' | 'productCount' | 'updatedAt'> | null;
 }
+
+/** Ota lee el catálogo: si una respuesta deja de tener lo que necesita, no compila aquí. */
+type Has<Need, Full extends Need> = Full;
+export type OtaReadsCatalog = [Has<OtaProductCardDto, ProductCardDto>, Has<OtaProductDto, PublicProductDto>];
 
 export interface PublicCategoryDto {
   id: string;

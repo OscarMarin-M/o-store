@@ -5,7 +5,9 @@
   "license": "UNLICENSED",
   "scripts": {
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "e2e:escribir": "node e2e/run.mjs"
+    "e2e:escribir": "node e2e/run.mjs",
+    "ota:sync": "node tools/ota/sincronizar.mjs",
+    "ota:check": "node tools/ota/sincronizar.mjs --check"
   },
   "devDependencies": {
     "@angular-devkit/core": "~21.2.0",

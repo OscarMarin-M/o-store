@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ORDER_STATUS_LABELS, statusMessage, type OrderDto } from '@o-stores/contracts';
+import { ORDER_STATUS_LABELS, statusMessage, type OrderDto, type OStoresEvent } from '@o-stores/contracts';
 import { AppConfig } from '../config/app-config';
 import { DatabaseService } from '../database/database.service';
 import { signAssistantPass } from './assistant-pass';
@@ -54,7 +54,7 @@ export class AssistantNotifier {
           customerName: order.customerName,
           customerPhone: order.customerPhone,
         },
-      }),
+      } satisfies OStoresEvent),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`el asistente respondió ${res.status}`);
