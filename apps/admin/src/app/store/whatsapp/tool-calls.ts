@@ -93,6 +93,9 @@ export function describeToolCall(call: ToolCall): ToolCallView {
       };
     }
     case 'pedidos_del_cliente': {
+      if (isObj(out) && out['compartir_numero']) {
+        return { title: 'No buscó pedidos', lines: ['El cliente oculta su número y tiene que compartirlo primero'], empty: true };
+      }
       if (!list?.length) return { title: 'Buscó pedidos de este número', lines: [problem || 'Sin pedidos'], empty: true };
       return {
         title: `Encontró ${list.length} ${list.length === 1 ? 'pedido' : 'pedidos'} de este número`,

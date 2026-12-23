@@ -242,13 +242,24 @@ export interface ChatMessageDto {
   status: 'received' | 'suggested' | 'sent' | 'delivered' | 'read' | 'failed' | 'discarded' | 'note';
   error: string | null;
   toolCalls: { name: string; input: unknown; output: string }[] | null;
+  /** Sale con el botón de WhatsApp para que el cliente comparta su número. */
+  requestContact: boolean;
   usage: { provider: string; model: string; inputTokens: number; outputTokens: number } | null;
   createdAt: string;
 }
 
+/** Quien escribe por WhatsApp. Con nombre de usuario puede ocultar su teléfono: entonces `phone` es null. */
+export interface ConversationContactDto {
+  name: string | null;
+  /** Solo dígitos, con código de país. */
+  phone: string | null;
+  /** Sin la arroba. */
+  username: string | null;
+}
+
 export interface ConversationSummaryDto {
   id: string;
-  contact: { name: string | null; phone: string };
+  contact: ConversationContactDto;
   channel: 'whatsapp' | 'simulator';
   status: ConversationStatus;
   needsAttention: boolean;
@@ -430,8 +441,10 @@ export interface OwnerStockItemDto {
 
 export interface OwnerLinkDto {
   id: string;
-  /** Solo dígitos, con código de país. */
-  phone: string;
+  /** Solo dígitos, con código de país; null si el dueño oculta su número. */
+  phone: string | null;
+  /** Nombre de usuario de WhatsApp, sin la arroba. */
+  username: string | null;
   /** Lo vinculó quien mira el panel. */
   mine: boolean;
   linkedAt: string;
