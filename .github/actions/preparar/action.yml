@@ -1,0 +1,13 @@
+# Pasos que comparten todos los trabajos: Node de .nvmrc y dependencias exactas del lockfile.
+name: Preparar
+description: Instala Node y las dependencias del proyecto
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        # Guarda lo descargado entre ejecuciones; cambia cuando cambia package-lock.json.
+        cache: npm
+    - run: npm ci --no-audit --no-fund
+      shell: bash
