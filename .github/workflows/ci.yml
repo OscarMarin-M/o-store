@@ -1,6 +1,6 @@
 # CI (integración continua): en cada push, GitHub descarga el proyecto en un equipo limpio con
-# Linux y lo comprueba entero. No usa claves ni toca Supabase: las pruebas de la API llevan su
-# propio Postgres en memoria. Las e2e, que sí necesitan Supabase, se ejecutan a mano.
+# Linux y lo comprueba entero. No usa claves ni toca Supabase: las pruebas de la API y las de
+# extremo a extremo (navegador) llevan su propio Postgres en memoria.
 #
 # El despliegue (CD) irá aquí como un trabajo más, con `needs: comprobar` y solo en `main`:
 # así nunca se publica algo que no haya pasado por todo esto.
@@ -47,6 +47,9 @@ jobs:
             orden: |
               npx nx run-many -t build
               node tools/ci/arranque.mjs
+          - nombre: Extremo a extremo
+            # Usa el Edge que ya trae el equipo de GitHub.
+            orden: npm run e2e:local
     steps:
       - uses: actions/checkout@v7
         with:

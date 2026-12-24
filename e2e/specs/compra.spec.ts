@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { STORES, env, storeFetch } from '../support/env';
-import { RUN, api, apiOk, expect, signInAdmin, test } from '../support/fixtures';
+import { RUN, api, apiOk, expect, scrollTo, signInAdmin, test } from '../support/fixtures';
 import { fakeQrPng } from '../support/fake-qr';
 import { storeId } from '../support/state';
 
@@ -35,7 +35,7 @@ interface Order {
 }
 
 test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
-  test.skip(!env.canWrite, 'Escribe en Supabase: ejecútalo con E2E_ESCRIBIR=1');
+  test.skip(!env.canWrite, 'Escribe en la base: npm run e2e:local o E2E_ESCRIBIR=1');
 
   const shop = env.storeUrl(STORES.prueba);
   let store: string;
@@ -68,7 +68,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
   test('la foto subida se guarda intacta y la tienda descarga una versión pequeña', async ({ page }) => {
     await page.goto(`${shop}/productos`);
     const card = page.locator(`a[href*="/producto/${product.slug}"] img.cover`).first();
-    await card.scrollIntoViewIfNeeded();
+    await scrollTo(card);
     // Cargada de verdad, y no el original.
     await expect.poll(() => card.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThan(0);
     expect(await card.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/-r1\.(640|1200)\.webp$/);
