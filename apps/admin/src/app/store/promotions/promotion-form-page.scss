@@ -1,0 +1,40 @@
+.piece {
+  display: grid;
+  gap: var(--os-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &.framed {
+    padding: var(--os-space-3);
+    border: 1px solid var(--os-color-line);
+    border-radius: var(--os-radius-field);
+  }
+
+  legend {
+    padding: 0 var(--os-space-1);
+    font-weight: 600;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+}
+
+.offer {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wrap {
+  text-align: right;
+  white-space: normal;
+}
+
+.message {
+  margin-bottom: var(--os-space-4);
+}

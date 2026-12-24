@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { DesignFile, OrderItemInput, PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
+import type { DesignFile, OrderItemInput, PromotionQuoteDto, PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
 import { CART_LINK_PARAM, decodeCartLink } from '@o-stores/contracts/cart-link';
 import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
 import { CatalogApi } from './catalog-api';
@@ -31,6 +31,9 @@ const lineKey = (productId: string, variantId: string | null) => `${productId}/$
  */
 /** Días que una compra sigue contando como «llegó por WhatsApp». */
 const ORIGIN_DAYS = 7;
+/** Espera antes de preguntar el descuento, para no hacerlo en cada toque de «Una más». */
+const QUOTE_DELAY_MS = 150;
+const NO_PROMOTIONS: PromotionQuoteDto = { applied: [], discount: 0, hint: null };
 
 @Injectable({ providedIn: 'root' })
 export class Cart {
@@ -52,6 +55,13 @@ export class Cart {
     () => this.lines().reduce((sum, l) => sum + Math.round(l.priceBob * 100) * l.quantity, 0) / 100,
   );
 
+  /** Promociones que la API aplica a este carrito, y lo que falta para la siguiente. */
+  readonly promotions = signal<PromotionQuoteDto>(NO_PROMOTIONS);
+  readonly discount = computed(() => Math.min(this.promotions().discount, this.subtotal()));
+  /** Con promociones, sin envío. */
+  readonly total = computed(() => (Math.round(this.subtotal() * 100) - Math.round(this.discount() * 100)) / 100);
+  private readonly quoteRequest = signal(0);
+
   constructor() {
     // Al saber la tienda, se recupera su carrito, sumando lo añadido antes de cargarlo.
     effect(() => {
@@ -72,6 +82,29 @@ export class Cart {
       if (!this.browser || !id || this.loadedFor !== id) return;
       localStorage.setItem(this.storageKey(id), JSON.stringify(lines));
     });
+    // El descuento lo calcula la API: aquí solo se pregunta cuando cambia lo que se lleva.
+    effect((onCleanup) => {
+      const items = this.lines().map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity }));
+      this.quoteRequest();
+      if (!this.browser || !this.context.id()) return;
+      let current = true;
+      const timer = setTimeout(() => void this.loadPromotions(items, () => current), items.length ? QUOTE_DELAY_MS : 0);
+      onCleanup(() => {
+        current = false;
+        clearTimeout(timer);
+      });
+    });
+  }
+
+  /** Vuelve a preguntar las promociones: una pudo empezar o terminar con el carrito guardado. */
+  refreshPromotions(): void {
+    this.quoteRequest.update((n) => n + 1);
+  }
+
+  /** Sin respuesta no se muestra descuento; al comprar, la API lo aplica igual. */
+  private async loadPromotions(items: { productId: string; variantId: string | null; quantity: number }[], current: () => boolean): Promise<void> {
+    const quote = !items.length ? NO_PROMOTIONS : await this.catalog.quotePromotions(items).catch(() => NO_PROMOTIONS);
+    if (current()) this.promotions.set(quote);
   }
 
   /**

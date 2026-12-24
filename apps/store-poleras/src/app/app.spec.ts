@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
-import { Cart, CheckoutAttempt, StoreContext, formatBs, readableOn } from '@o-stores/storefront-core';
+import { Cart, CatalogApi, CheckoutAttempt, StoreContext, formatBs, readableOn } from '@o-stores/storefront-core';
 
 // Node 26 trae un localStorage propio que, sin archivo, no existe: uno en memoria.
 const memory = new Map<string, string>();
@@ -69,6 +69,29 @@ describe('carrito', () => {
     cart.add(line('b', null, 100), 2);
     cart.setQuantity(cart.lines()[0].key, 6);
     expect(cart.room('a')).toBe(1);
+  });
+
+  it('pregunta las promociones una vez por cambio y descuenta lo que responde la API', async () => {
+    vi.useFakeTimers();
+    try {
+      const promo = { applied: [{ id: 'p', name: '2 poleras por Bs 180', times: 1, saving: 20 }], discount: 20, hint: null };
+      const quote = vi.spyOn(TestBed.inject(CatalogApi), 'quotePromotions').mockResolvedValue(promo);
+      cart.add(line('a', 'M', 100));
+      TestBed.tick();
+      cart.add(line('b', null, 100));
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(quote).toHaveBeenCalledTimes(1);
+      expect([cart.subtotal(), cart.discount(), cart.total()]).toEqual([200, 20, 180]);
+      // Sin respuesta no se promete ningún descuento.
+      quote.mockRejectedValue(new Error('sin red'));
+      cart.setQuantity(cart.lines()[0].key, 2);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(500);
+      expect([cart.discount(), cart.total()]).toEqual([0, 300]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('un carrito guardado con más del máximo se puede bajar de a uno', () => {

@@ -15,15 +15,17 @@ import { PublicOrdersController } from './public-orders.controller';
 import { PaymentsController } from '../payments/payments.controller';
 import { PaymentsService } from '../payments/payments.service';
 import { InventoryController } from '../inventory/inventory.controller';
+import { PromotionsController, PublicPromotionsController } from '../promotions/promotions.controller';
+import { PromotionsService } from '../promotions/promotions.service';
 import { PurchasesController } from '../inventory/purchases.controller';
 import { PurchasesService } from '../inventory/purchases.service';
 import { InventoryService } from '../inventory/inventory.service';
 
-/** Pedidos, clientes, entregas, cobros e inventario: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
+/** Pedidos, clientes, entregas, cobros, promociones e inventario: todo pedido queda ligado a un cliente, a una forma de entrega y a su pago. */
 @Module({
   imports: [AuthModule, CatalogModule, AssistantModule],
-  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController, InventoryController, PurchasesController],
-  providers: [OrdersService, ReturnsService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService, InventoryService, PurchasesService],
+  controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController, InventoryController, PurchasesController, PromotionsController, PublicPromotionsController],
+  providers: [OrdersService, ReturnsService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService, InventoryService, PurchasesService, PromotionsService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

@@ -34,7 +34,7 @@ export const sellableLabel = (s: { name: string; variantLabel: string | null }) 
     </os-field>
     @if (results(); as rows) {
       @if (rows.length) {
-        <ul aria-label="Productos encontrados">
+        <ul class="found" aria-label="Productos encontrados">
           @for (s of rows; track key(s)) {
             <li>
               <button type="button" [disabled]="s.stock === 0" (click)="pick(s)">
@@ -59,109 +59,7 @@ export const sellableLabel = (s: { name: string; variantLabel: string | null }) 
       }
     }
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--os-space-2);
-      min-width: 0;
-    }
-
-    ul {
-      max-height: 300px;
-      margin: 0;
-      padding: var(--os-space-1);
-      overflow-y: auto;
-      border: 1px solid var(--os-color-line);
-      border-radius: var(--os-radius-field);
-      background: var(--os-color-bg);
-      list-style: none;
-    }
-
-    button {
-      display: flex;
-      align-items: center;
-      gap: var(--os-space-3);
-      width: 100%;
-      min-height: 52px;
-      padding: var(--os-space-2);
-      border: 0;
-      border-radius: var(--os-radius-field);
-      background: none;
-      color: var(--os-color-text);
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    button:hover:not(:disabled) {
-      background: var(--os-color-surface-raised);
-    }
-
-    button:focus-visible {
-      outline: 2px solid var(--os-color-focus);
-      outline-offset: -2px;
-    }
-
-    button:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-    }
-
-    img,
-    .no-photo {
-      flex: none;
-      width: 40px;
-      height: 40px;
-      border-radius: var(--os-radius-field);
-      object-fit: cover;
-      background: var(--os-color-surface-raised);
-    }
-
-    mat-icon {
-      flex: none;
-      color: var(--os-color-text-muted);
-    }
-
-    .main {
-      display: grid;
-      flex: 1;
-      min-width: 0;
-    }
-
-    .name {
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-
-    .name .os-muted {
-      font-weight: 400;
-    }
-
-    .code,
-    .stock {
-      font-size: var(--os-text-sm);
-    }
-
-    .price {
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .stock {
-      min-width: 80px;
-      text-align: right;
-    }
-
-    .none {
-      margin: 0;
-    }
-
-    @media (max-width: 560px) {
-      .stock {
-        display: none;
-      }
-    }
-  `,
+  styleUrl: '../../ui/picker.scss',
 })
 export class SellablePicker {
   private readonly api = inject(OrdersApi);

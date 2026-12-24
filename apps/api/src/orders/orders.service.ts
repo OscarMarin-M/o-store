@@ -54,10 +54,12 @@ import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService, type Tenant } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
 import { phoneTail, phoneTailOf } from '../common/phone';
+import { todayInLaPaz } from '../common/today';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
 import { DesignFilesService } from './design-files.service';
 import { loadMethods } from '../delivery/delivery.service';
+import { promotionList, quotePromotions } from '../promotions/promotion-data';
 import type { OrderItemsTable, OrdersTable, TenantDB } from '../database/types';
 import { expiryOf, expirySql } from './order-expiry';
 import { cents, fromCents, orderTotals } from './order-money';
@@ -294,6 +296,7 @@ export class OrdersService {
           status: paid ? 'paid' : 'pending_payment',
           channel: 'admin',
           ...totals,
+          promotions: await this.promotionsFor(db, items, input.discount),
           exchangeRate: rate,
           paymentMethod: input.paymentMethod,
           paidAt: paid ? new Date() : null,
@@ -368,6 +371,7 @@ export class OrdersService {
           status: toPrepare ? 'paid' : 'delivered',
           channel: 'counter',
           ...totals,
+          promotions: await this.promotionsFor(db, items, input.discount),
           exchangeRate: rate,
           paymentMethod: input.paymentMethod,
           paidAt: new Date(),
@@ -398,6 +402,8 @@ export class OrdersService {
 
       let rate = current.exchangeRate === null ? null : Number(current.exchangeRate);
       let subtotalCents: number;
+      // Sin tocar los productos ni el descuento, las promociones que se aplicaron siguen ahí.
+      let promotions = JSON.stringify(cents(current.discount) === cents(input.discount) ? promotionList(current.promotions) : []);
       if (input.items) {
         if (current.status !== 'pending_payment') {
           throw new ConflictException(
@@ -413,6 +419,7 @@ export class OrdersService {
         await this.insertItems(db, orderId, resolved.items);
         rate = resolved.rate;
         subtotalCents = sumCents(resolved.items);
+        promotions = await this.promotionsFor(db, resolved.items, input.discount);
       } else {
         subtotalCents = cents(current.subtotal);
       }
@@ -426,6 +433,7 @@ export class OrdersService {
           ...deliveryValues(delivery),
           customerId: input.customerId,
           ...totals,
+          promotions,
           exchangeRate: rate,
           version: current.version + 1,
           updatedAt: new Date(),
@@ -481,7 +489,11 @@ export class OrdersService {
       const taken = await takeStock(db, items);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'online');
-      const totals = orderTotals(subtotalCents, { discount: 0, deliveryCost: delivery.deliveryCostCents / 100 });
+      const promotions = await quotePromotions(db, items, todayInLaPaz());
+      if (input.expectedDiscount !== undefined && cents(promotions.discount) < cents(input.expectedDiscount)) {
+        throw new ConflictException('Una promoción de tu carrito cambió. Revisa el nuevo total y vuelve a confirmar');
+      }
+      const totals = orderTotals(subtotalCents, { discount: promotions.discount, deliveryCost: delivery.deliveryCostCents / 100 });
       const contact = {
         customerId: null,
         customerName: input.customerName,
@@ -504,6 +516,7 @@ export class OrdersService {
           status: 'pending_payment',
           channel,
           ...totals,
+          promotions: JSON.stringify(promotions.applied),
           exchangeRate: rate,
           accessTokenHash: tokenHash(token),
         })
@@ -999,6 +1012,16 @@ export class OrdersService {
     return { items, rate };
   }
 
+  /**
+   * En el admin el descuento lo escribe la persona. Si es justo el de las promociones de hoy
+   * (el formulario lo propone), el pedido guarda cuáles fueron; si es otro, es una rebaja.
+   */
+  private async promotionsFor(db: Db, items: ResolvedItem[], discount: number): Promise<string> {
+    if (!discount) return '[]';
+    const quote = await quotePromotions(db, items, todayInLaPaz());
+    return JSON.stringify(cents(quote.discount) === cents(discount) ? quote.applied : []);
+  }
+
   private itemRows(db: Db, orderId: string): Promise<ItemRow[]> {
     return db.selectFrom('orderItems').selectAll().where('orderId', '=', orderId).execute();
   }
@@ -1234,6 +1257,7 @@ export class OrdersService {
       deliveryCost: Number(o.deliveryCost),
       subtotal: Number(o.subtotal),
       discount: Number(o.discount),
+      promotions: promotionList(o.promotions),
       total: Number(o.total),
       exchangeRate: o.exchangeRate === null ? null : Number(o.exchangeRate),
       paymentMethod: o.paymentMethod,
@@ -1338,6 +1362,7 @@ export class OrdersService {
       })),
       subtotal: Number(o.subtotal),
       discount: Number(o.discount),
+      promotions: promotionList(o.promotions),
       deliveryCost: Number(o.deliveryCost),
       total: Number(o.total),
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,

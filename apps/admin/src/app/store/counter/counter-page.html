@@ -117,6 +117,7 @@
           <dd>{{ money(subtotal()) }}</dd>
         </div>
       </dl>
+      <os-promotion-offer [items]="promoItems()" [discount]="discountValue()" (applied)="discount.set($event); clearError('discount')" />
       <os-field label="Descuento" prefix="Bs" optional hint="Una rebaja en el momento. Ej.: 10" [error]="errors()['discount']">
         <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="discount()" (input)="discount.set($any($event.target).value); clearError('discount')" />
       </os-field>

@@ -24,6 +24,7 @@ import {
   canReturn,
   canTransition,
   differenceText,
+  promotionLabel,
   formatOrderNumber,
   normalizePaymentReference,
   paymentConcept,
@@ -227,6 +228,7 @@ export class OrderDetailPage {
     return !!o && canReturn(o);
   });
   protected readonly conditionLabels = RETURN_CONDITION_LABELS;
+  protected readonly promotionLabel = promotionLabel;
   protected readonly difference = (n: number) => differenceText(n, this.money);
 
   /** Los demás cambios posibles, con cancelar al final. */

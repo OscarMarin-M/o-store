@@ -23,6 +23,7 @@ const PATHS = {
   tape: 'M3 8h18v8H3V8Zm4 0v3m4-3v4m4-4v3m4-3v4',
   parcel: 'M4 8l8-4 8 4v8l-8 4-8-4V8Zm0 0 8 4 8-4m-8 4v8',
   // Ticket de pedido: borde inferior dentado y líneas de texto.
+  tag: 'M4 4h7l9 9-7 7-9-9V4Zm4.5 4.5h.01',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h4',
   qr: 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h2v2h-2v-2Zm4 0h2v2h-2v-2Zm-4 4h2v2h-2v-2Zm4 0h2v2h-2v-2Z',
 } as const;

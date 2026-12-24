@@ -1,5 +1,6 @@
 import type {
   ActionOrigin,
+  AppliedPromotionDto,
   DesignFile,
   DeliveryType,
   OrderChannel,
@@ -176,6 +177,8 @@ export interface OrdersTable {
   deliveryCost: Generated<Money>;
   subtotal: Money;
   discount: Generated<Money>;
+  /** AppliedPromotionDto[]; su suma ya está en `discount`. */
+  promotions: Generated<AppliedPromotionDto[] | string>;
   total: Money;
   exchangeRate: Money | null;
   paymentMethod: PaymentMethod | null;
@@ -314,6 +317,34 @@ export interface PurchaseCostsTable {
   position: number;
 }
 
+export interface PromotionsTable {
+  id: Generated<string>;
+  name: string;
+  price: Money;
+  /** Días AAAA-MM-DD (se leen con to_char). */
+  startsOn: string | null;
+  endsOn: string | null;
+  active: Generated<boolean>;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface PromotionGroupsTable {
+  id: Generated<string>;
+  promotionId: string;
+  quantity: number;
+  scope: 'all' | 'selected';
+  position: Generated<number>;
+}
+
+/** Un producto o una categoría de un grupo (uno de los dos). */
+export interface PromotionTargetsTable {
+  id: Generated<string>;
+  groupId: string;
+  productId: string | null;
+  categoryId: string | null;
+}
+
 export interface DeliveryMethodsTable {
   id: Generated<string>;
   name: string;
@@ -350,6 +381,9 @@ export interface TenantDB {
   orderReturns: OrderReturnsTable;
   orderReturnItems: OrderReturnItemsTable;
   deliveryMethods: DeliveryMethodsTable;
+  promotions: PromotionsTable;
+  promotionGroups: PromotionGroupsTable;
+  promotionTargets: PromotionTargetsTable;
   deliveryZones: DeliveryZonesTable;
   stockMovements: StockMovementsTable;
   purchases: PurchasesTable;

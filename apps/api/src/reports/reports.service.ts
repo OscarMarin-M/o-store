@@ -28,6 +28,7 @@ import {
   type StoreHomeDto,
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type RawBuilder } from 'kysely';
+import { todayInLaPaz } from '../common/today';
 import { TenantDbService } from '../catalog/tenant-db.service';
 import { loadCostBook, type CostBook } from '../inventory/cost-book';
 import { expirySql } from '../orders/order-expiry';
@@ -48,11 +49,6 @@ const movementDay = sql<string>`(stock_movements.created_at at time zone 'Americ
 const asText = (day: RawBuilder<string>) => sql<string>`to_char(${day}, 'YYYY-MM-DD')`;
 /** Tope de filas de la bitácora de un día. */
 const ACTIVITY_LIMIT = 500;
-
-/** Hoy en La Paz, AAAA-MM-DD. */
-export function todayInLaPaz(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(now);
-}
 
 /** Suma días a una fecha AAAA-MM-DD. */
 export function addDays(day: string, days: number): string {

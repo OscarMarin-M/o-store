@@ -12,6 +12,8 @@ const SECTIONS = [
   'productos',
   'productos/nuevo',
   'categorias',
+  'promociones',
+  'promociones/nueva',
   'pedidos',
   'pedidos/nuevo',
   'vender',

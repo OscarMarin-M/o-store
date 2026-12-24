@@ -4,6 +4,7 @@ import { missingAddressText } from './delivery';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
 import { paymentReferenceSchema, type PaymentProofDto } from './payments';
+import type { AppliedPromotionDto } from './promotions';
 import type { OrderReturnDto } from './returns';
 
 // ---- Estados ----
@@ -473,6 +474,8 @@ export interface OrderDto {
   deliveryCost: number;
   subtotal: number;
   discount: number;
+  /** Promociones aplicadas; su ahorro ya está en `discount`. */
+  promotions: AppliedPromotionDto[];
   total: number;
   /** BOB por dólar usado si algún producto estaba en USD. */
   exchangeRate: number | null;
@@ -523,6 +526,11 @@ export const checkoutInputSchema = z.strictObject({
    * tras un corte de red devuelve el mismo pedido en vez de crear otro.
    */
   attemptKey: z.string().regex(/^[A-Za-z0-9_-]{32}$/).optional(),
+  /**
+   * Descuento por promociones que vio el cliente. Si una terminó mientras compraba y le
+   * saldría más caro, la API responde 409 en vez de cobrarle otro total.
+   */
+  expectedDiscount: money.optional(),
   items: z
     .array(orderItemInputSchema)
     .min(1, 'Tu carrito está vacío')
@@ -558,6 +566,8 @@ export interface PublicOrderDto {
   }[];
   subtotal: number;
   discount: number;
+  /** Promociones aplicadas; su ahorro ya está en `discount`. */
+  promotions: AppliedPromotionDto[];
   deliveryCost: number;
   total: number;
   paidAt: string | null;

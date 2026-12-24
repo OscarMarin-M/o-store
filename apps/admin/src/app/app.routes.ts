@@ -50,6 +50,9 @@ const customerForm: Loader = () =>
 const deliveryForm: Loader = () =>
   import('./store/delivery/delivery-method-form-page').then((m) => m.DeliveryMethodFormPage);
 
+const promotionForm: Loader = () =>
+  import('./store/promotions/promotion-form-page').then((m) => m.PromotionFormPage);
+
 const sizeGuideForm: Loader = () =>
   import('./store/size-guides/size-guide-form-page').then((m) => m.SizeGuideFormPage);
 
@@ -134,6 +137,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
     },
     { path: 'nueva', title: 'Nueva forma de entrega', loadComponent: deliveryForm },
     { path: ':methodId', title: 'Forma de entrega', loadComponent: deliveryForm },
+  ],
+  promociones: [
+    { path: '', loadComponent: () => import('./store/promotions/promotions-page').then((m) => m.PromotionsPage) },
+    { path: 'nueva', title: 'Nueva promoción', loadComponent: promotionForm },
+    { path: ':promotionId', title: 'Promoción', loadComponent: promotionForm },
   ],
   'guias-de-tallas': [
     {

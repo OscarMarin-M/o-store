@@ -304,7 +304,11 @@
               <dl class="os-totals totals">
                 <dt>Subtotal</dt>
                 <dd>{{ money(o.subtotal) }}</dd>
-                @if (o.discount) {
+                @for (p of o.promotions; track p.id) {
+                  <dt>{{ promotionLabel(p) }}</dt>
+                  <dd>−{{ money(p.saving) }}</dd>
+                }
+                @if (o.discount && !o.promotions.length) {
                   <dt>Descuento</dt>
                   <dd>−{{ money(o.discount) }}</dd>
                 }

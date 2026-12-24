@@ -19,6 +19,13 @@ export function convert(amount: number, from: Currency, to: Currency, rate: numb
   return Math.round(value * 100) / 100;
 }
 
+/** Lo escrito en un campo de dinero: «12,50» o «12.5» → 12.5; vacío o inválido → null. */
+export function parseAmount(text: string): number | null {
+  const clean = text.trim().replace(',', '.');
+  const n = Number(clean);
+  return clean && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+
 export const CURRENCY_LABELS: Record<Currency, string> = {
   BOB: 'Bolivianos (Bs)',
   USD: 'Dólares (US$)',

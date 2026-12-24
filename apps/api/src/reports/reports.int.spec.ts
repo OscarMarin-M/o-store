@@ -15,7 +15,8 @@ import type { AppConfig } from '../config/app-config';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
-import { ReportsService, addDays, periods, todayInLaPaz } from './reports.service';
+import { todayInLaPaz } from '../common/today';
+import { ReportsService, addDays, periods } from './reports.service';
 
 const user: AuthUser = { id: '11111111-1111-4111-8111-111111111111', email: 'dueno@tienda.bo' };
 const config = { publicAssetUrl: (p: string | null) => p } as AppConfig;

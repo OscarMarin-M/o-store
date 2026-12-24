@@ -502,6 +502,8 @@ export * from './customers';
 export * from './order-number';
 export * from './orders';
 export * from './returns';
+export * from './promotions';
+export * from './promotion-text';
 export * from './order-limits';
 export * from './inventory';
 export * from './purchases';
