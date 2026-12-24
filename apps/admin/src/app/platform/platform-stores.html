@@ -195,6 +195,7 @@
           </tbody>
         </table>
       </div>
+      <os-platform-plans [stores]="stores.stores()" />
     } @else if (!creating()) {
       <os-empty icon="storefront" heading="Todavía no hay tiendas">
         Cada tienda tiene su catálogo, su dirección y sus colores.

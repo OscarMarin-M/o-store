@@ -13,7 +13,7 @@ import {
 } from '@o-stores/contracts';
 import { apiFields, apiMessage } from '../../core/api-error';
 import { ConfirmService } from '../../core/confirm.service';
-import { formatDay, todayInLaPaz } from '../../core/dates';
+import { formatDate, todayInLaPaz } from '../../core/dates';
 import { formatMoney, parseAmount } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
@@ -44,7 +44,7 @@ export class ExpensesPage implements HasUnsavedChanges {
 
   protected readonly store = computed(() => this.stores.active());
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
-  protected readonly day = (d: string) => formatDay(`${d}T12:00:00Z`);
+  protected readonly day = formatDate;
   protected readonly categories = EXPENSE_CATEGORIES;
   protected readonly labels = EXPENSE_CATEGORY_LABELS;
   protected readonly thisMonth = todayInLaPaz().slice(0, 7);

@@ -40,6 +40,7 @@ const env = {
   SUPABASE_JWT_SECRET: JWT_SECRET,
   DATABASE_URL: `postgres://local:local@127.0.0.1:${PORT.db}/postgres`,
   PLATFORM_DOMAIN: 'localhost',
+  PLATFORM_WHATSAPP: '70000000',
   STOREFRONT_DEV_PORT: String(PORT.store),
   // Nada escucha ahí: el Ota de desarrollo no se entera de estos pedidos.
   ASSISTANT_URL: 'http://127.0.0.1:9/api',

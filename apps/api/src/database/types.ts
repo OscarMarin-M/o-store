@@ -57,6 +57,28 @@ export interface MembershipsTable {
   createdAt: Generated<Date>;
 }
 
+/** Plan de una tienda (migración platform 0007). Las fechas se leen con to_char. */
+export interface StorePlansTable {
+  storeId: string;
+  name: string;
+  monthlyAmount: string | number;
+  paidUntil: string;
+  updatedAt: Generated<Date>;
+}
+
+export interface StorePaymentsTable {
+  id: Generated<string>;
+  storeId: string;
+  amount: string | number;
+  paidOn: string;
+  previousUntil: string;
+  paidUntil: string;
+  reference: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
 /** Tabla de Supabase Auth; solo lectura desde la API. */
 export interface AuthUsersTable {
   id: string;
@@ -68,6 +90,8 @@ export interface DB {
   'platform.stores': StoresTable;
   'platform.storeDomains': StoreDomainsTable;
   'platform.memberships': MembershipsTable;
+  'platform.storePlans': StorePlansTable;
+  'platform.storePayments': StorePaymentsTable;
   'auth.users': AuthUsersTable;
 }
 

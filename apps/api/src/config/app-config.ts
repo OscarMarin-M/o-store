@@ -28,6 +28,8 @@ export class AppConfig {
   readonly platformDomain = (
     process.env['PLATFORM_DOMAIN']?.trim() || 'localhost'
   ).toLowerCase();
+  /** WhatsApp de la plataforma: el botón «Escríbenos» del aviso de plan vencido. Sin él, el aviso sale sin botón. */
+  readonly platformWhatsapp = process.env['PLATFORM_WHATSAPP']?.trim() || null;
   /** Firma los códigos de verificación de dominios (ver stores/domains.ts). */
   readonly domainVerifySecret =
     process.env['DOMAIN_VERIFY_SECRET']?.trim() || this.supabaseSecretKey;

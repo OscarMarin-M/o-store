@@ -5,11 +5,13 @@ import {
   PublicStoresController,
   StoresController,
 } from './stores.controller';
+import { PlanNoticeController, PlansController } from './plans.controller';
+import { PlansService } from './plans.service';
 import { StoresService } from './stores.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [StoresController, PublicStoresController, PlatformController],
-  providers: [StoresService],
+  controllers: [StoresController, PublicStoresController, PlatformController, PlansController, PlanNoticeController],
+  providers: [StoresService, PlansService],
 })
 export class StoresModule {}

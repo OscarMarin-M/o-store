@@ -4,7 +4,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
 import type { PromotionDto } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
-import { formatDay } from '../../core/dates';
+import { formatDate } from '../../core/dates';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
@@ -72,7 +72,7 @@ export class PromotionsPage {
   }
 
   protected dates(p: PromotionDto): string {
-    const day = (d: string) => formatDay(`${d}T12:00:00Z`);
+    const day = formatDate;
     if (p.startsOn && p.endsOn) return `Del ${day(p.startsOn)} al ${day(p.endsOn)}`;
     if (p.startsOn) return `Desde el ${day(p.startsOn)}`;
     return p.endsOn ? `Hasta el ${day(p.endsOn)}` : 'Sin fecha de fin';

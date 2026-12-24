@@ -1,0 +1,139 @@
+<section aria-labelledby="plans-title">
+  <h2 id="plans-title">Planes y cobros</h2>
+  <p class="os-muted lead">Lo que cada tienda te paga. Cuando un plan vence, el dueño ve un aviso en su Inicio; la tienda sigue abierta.</p>
+
+  @if (loadError(); as e) {
+    <os-notice kind="error">{{ e }} <button mat-button type="button" (click)="load()"><mat-icon>refresh</mat-icon>Reintentar</button></os-notice>
+  }
+  @if (saved(); as text) {
+    <os-notice kind="ok">{{ text }}</os-notice>
+  }
+
+  @if (current(); as row) {
+    <form #form class="edit" (submit)="$event.preventDefault(); open()?.mode === 'pay' ? pay() : savePlan()" novalidate>
+      @if (open()?.mode === 'pay' && row.plan) {
+        <os-form-section [heading]="'Registrar pago de ' + row.store.name" icon="payments" [description]="'Plan ' + row.plan.name + ', ' + money(row.plan.monthlyAmount) + ' al mes. Pagado hasta el ' + date(row.plan.paidUntil) + '.'">
+          <os-field label="Meses que paga" span="third" hint="Al cambiarlo se calculan el monto y la fecha.">
+            <select osControl (change)="setMonths(+$any($event.target).value)">
+              @for (m of monthChoices; track m) {
+                <option [value]="m" [selected]="months() === m">{{ m === 1 ? '1 mes' : m + ' meses' }}</option>
+              }
+            </select>
+          </os-field>
+          <os-field label="Monto" span="third" prefix="Bs" [error]="errors()['amount']">
+            <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); clear('amount')" />
+          </os-field>
+          <os-field
+            label="Queda pagado hasta"
+            span="third"
+            [hint]="row.overdue ? 'Cuenta desde que venció. Si le perdonas lo atrasado, cambia la fecha.' : 'Cuenta desde lo que ya tenía pagado.'"
+            [error]="errors()['paidUntil']"
+          >
+            <input osControl type="date" [value]="paidUntil()" (input)="paidUntil.set($any($event.target).value); clear('paidUntil')" />
+          </os-field>
+          <os-field label="Fecha del pago" span="third" [error]="errors()['paidOn']">
+            <input osControl type="date" [value]="paidOn()" (input)="paidOn.set($any($event.target).value); clear('paidOn')" />
+          </os-field>
+          <os-field label="N.º de transacción" span="third" optional hint="Ej.: 80214455" [error]="errors()['reference']">
+            <input osControl maxlength="80" autocomplete="off" [value]="reference()" (input)="reference.set($any($event.target).value); clear('reference')" />
+          </os-field>
+          @if (payments()?.length) {
+            <div class="history">
+              <h3>Pagos anteriores</h3>
+              <ul>
+                @for (p of payments(); track p.id; let first = $first) {
+                  <li>
+                    <span class="when">{{ date(p.paidOn) }}</span>
+                    <strong>{{ money(p.amount) }}</strong>
+                    <span class="os-muted">hasta el {{ date(p.paidUntil) }}{{ p.reference ? ', n.º ' + p.reference : '' }}</span>
+                    @if (first) {
+                      <button mat-button type="button" [disabled]="busy()" (click)="undo(p)"><mat-icon>undo</mat-icon>Anular</button>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+          <div osFormActions class="os-form-actions">
+            @if (message(); as m) {
+              <p class="os-error form-error" role="alert">{{ m }}</p>
+            }
+            <button mat-button type="button" (click)="close()">Cancelar</button>
+            <button mat-flat-button class="os-primary" type="submit" [disabled]="busy()"><mat-icon>check</mat-icon>{{ busy() ? 'Guardando…' : 'Registrar pago' }}</button>
+          </div>
+        </os-form-section>
+      } @else {
+        <os-form-section [heading]="'Plan de ' + row.store.name" icon="sell" description="Cambiar la fecha aquí no anota ningún pago: para cobrar usa «Registrar pago».">
+          <os-field label="Nombre del plan" span="third" hint="Lo ve el dueño si vence. Ej.: Tienda + Ota" [error]="errors()['name']">
+            <input osControl maxlength="40" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value); clear('name')" />
+          </os-field>
+          <os-field label="Al mes" span="third" prefix="Bs" hint="Ej.: 250" [error]="errors()['monthlyAmount']">
+            <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); clear('monthlyAmount')" />
+          </os-field>
+          <os-field label="Pagado hasta" span="third" hint="El último día cubierto. Si está de prueba, cuando termina." [error]="errors()['paidUntil']">
+            <input osControl type="date" [value]="paidUntil()" (input)="paidUntil.set($any($event.target).value); clear('paidUntil')" />
+          </os-field>
+          <div osFormActions class="os-form-actions">
+            @if (message(); as m) {
+              <p class="os-error form-error" role="alert">{{ m }}</p>
+            }
+            @if (row.plan) {
+              <button mat-button type="button" class="os-danger" [disabled]="busy()" (click)="removePlan()"><mat-icon>delete</mat-icon>Quitar plan</button>
+            }
+            <button mat-button type="button" (click)="close()">Cancelar</button>
+            <button mat-flat-button class="os-primary" type="submit" [disabled]="busy()"><mat-icon>check</mat-icon>{{ busy() ? 'Guardando…' : 'Guardar plan' }}</button>
+          </div>
+        </os-form-section>
+      }
+    </form>
+  }
+
+  @if (plans()) {
+    <div class="os-panel os-table-wrap">
+      <table class="os-table">
+        <thead>
+          <tr>
+            <th scope="col">Tienda</th>
+            <th scope="col">Plan</th>
+            <th scope="col" class="os-num">Al mes</th>
+            <th scope="col">Pagado hasta</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.store.id) {
+            <tr>
+              <td class="os-cell-main">{{ row.store.name }}</td>
+              @if (row.plan; as plan) {
+                <td data-label="Plan">{{ plan.name }}</td>
+                <td class="os-num" data-label="Al mes">{{ money(plan.monthlyAmount) }}</td>
+                <td data-label="Pagado hasta">{{ date(plan.paidUntil) }}</td>
+                <td>
+                  @if (row.state; as s) {
+                    <os-badge [tone]="s.tone">{{ s.text }}</os-badge>
+                  }
+                </td>
+                <td>
+                  <span class="row-actions">
+                    <button mat-button type="button" [attr.aria-label]="'Registrar pago de ' + row.store.name" (click)="openPay(row)"><mat-icon>payments</mat-icon>Registrar pago</button>
+                    <button type="button" class="os-icon-button" [attr.aria-label]="'Cambiar plan de ' + row.store.name" title="Cambiar plan" (click)="openPlan(row)"><mat-icon>edit</mat-icon></button>
+                  </span>
+                </td>
+              } @else {
+                <td colspan="4" class="os-muted">Sin plan</td>
+                <td>
+                  <span class="row-actions">
+                    <button mat-button type="button" [attr.aria-label]="'Poner plan a ' + row.store.name" (click)="openPlan(row)"><mat-icon>add</mat-icon>Poner plan</button>
+                  </span>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!loadError()) {
+    <p class="os-muted">Cargando planes…</p>
+  }
+</section>
