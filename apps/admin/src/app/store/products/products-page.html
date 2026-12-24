@@ -1,10 +1,13 @@
 @if (store(); as store) {
   <header class="os-page-header">
     <h1>Productos</h1>
-    <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'productos', 'nuevo']">
-      <mat-icon>add</mat-icon>
-      Nuevo producto
-    </a>
+    <div class="actions">
+      <a mat-button [routerLink]="['/tienda', store.id, 'productos', 'importar']"><mat-icon>upload_file</mat-icon>Importar</a>
+      <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'productos', 'nuevo']">
+        <mat-icon>add</mat-icon>
+        Nuevo producto
+      </a>
+    </div>
   </header>
 
   <div class="os-list-toolbar">
@@ -140,7 +143,8 @@
           </os-empty>
         } @else {
           <os-empty icon="inventory_2" [heading]="'Aún no hay productos en ' + store.name">
-            Se crean como borrador; publícalos cuando tengan foto y precio.
+            Se crean como borrador; publícalos cuando tengan foto y precio. ¿Ya tienes una lista en Excel?
+            <a [routerLink]="['/tienda', store.id, 'productos', 'importar']">Impórtala</a>.
             <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'productos', 'nuevo']"><mat-icon>add</mat-icon>Crear el primero</a>
           </os-empty>
         }

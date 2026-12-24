@@ -22,6 +22,14 @@ Productos, categorías, precios, fotos y módulos de tienda. Leer antes de tocar
 - Ropa (`apparel`): el tipo de prenda es un campo del módulo y la categoría queda libre para temática o colección. Decisión de Oscar (2026-12-06): el foco es la ropa con diseño de la tienda (emblemas PNG); la subida del diseño del cliente queda aparcada (se descartó el precio extra por zona de estampado).
 - Ocultos por ahora (decisión de Oscar 2026-12-10), se reactivan cambiando una constante: campos de módulo con `hidden: true` (`personalizable` y zonas de estampado de `apparel`: ni formulario ni filtros), «Bajo pedido» en la ficha del admin (solo se ve si el producto ya lo tiene) y en la tienda (`SHOW_MADE_TO_ORDER`, `product.ts`), y en Emblemas el generador con IA (`AI_GENERATOR`) y los SVG (`SVG_UPLOADS`). Al guardar un producto o una guía se vuelve a la lista y el aviso lleva un enlace al guardado (`ToastService.ok(texto, enlace)`).
 
+## Importar productos
+
+- Desde una hoja (Oscar 2026-12-24): Productos › Importar acepta .xlsx, .csv y celdas pegadas. El archivo se lee en el navegador (`store/products/import/sheet-file.ts`), sin librerías: un .xlsx es un zip con XML y el navegador ya sabe leer ambos. La API solo recibe productos ya armados y los valida con las reglas del formulario (`POST products/import`, lotes de 50, `dryRun` para revisar).
+- Una fila por producto o por talla/color; se juntan por código o, sin él, por nombre. Lo que tiene un problema se señala con su número de fila y lo demás se puede importar igual.
+- Repetir no duplica: lo que ya existe (mismo código, o mismo nombre sin mirar tildes ni mayúsculas) se salta, nunca se actualiza. Un candado por tienda ordena dos importaciones simultáneas.
+- Se guardan como borradores salvo que se elija publicar, porque llegan sin foto. Las categorías que faltan se crean. El stock importado queda sin costo, como el del formulario: para ver la ganancia, dejar Stock vacío y registrar la compra.
+- Las filas que empiezan por «Ejemplo:» (las de la plantilla) no se importan.
+
 ## Promociones
 
 - Dos tipos (Oscar 2026-12-24): «2 poleras por Bs 180», mezclando diseños y tallas, y combos «polera + sudadera por Bs 250». Las define el dueño en Catálogo › Promociones; en la tienda se descuentan solas y el carrito avisa cuando falta una sola unidad. En Vender y en el pedido manual solo se ofrecen («Aplicar»), porque ahí el descuento lo decide la persona.

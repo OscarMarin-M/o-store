@@ -96,6 +96,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
         import('./store/products/products-page').then((m) => m.ProductsPage),
     },
     { path: 'nuevo', title: 'Nuevo producto', loadComponent: productForm },
+    {
+      path: 'importar',
+      title: 'Importar productos',
+      loadComponent: () => import('./store/products/import/import-page').then((m) => m.ImportPage),
+    },
     { path: ':productId', title: 'Producto', loadComponent: productForm },
   ],
   pedidos: [

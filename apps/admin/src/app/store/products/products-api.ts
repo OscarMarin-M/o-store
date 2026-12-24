@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   ExchangeRateDto,
+  ImportProductsDto,
+  ImportProductsInput,
   ProductDto,
   ProductImageReadyDto,
   ProductImageUploadDto,
@@ -52,6 +54,11 @@ export class ProductsApi {
 
   create(storeId: string, input: ProductInput): Promise<ProductDto> {
     return firstValueFrom(this.http.post<ProductDto>(this.base(storeId), input));
+  }
+
+  /** Un lote leído de una hoja; con `dryRun` solo se revisa. */
+  import(storeId: string, input: ImportProductsInput): Promise<ImportProductsDto> {
+    return firstValueFrom(this.http.post<ImportProductsDto>(`${this.base(storeId)}/import`, input));
   }
 
   update(storeId: string, id: string, input: ProductInput): Promise<ProductDto> {

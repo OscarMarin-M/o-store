@@ -18,12 +18,14 @@ import {
   type ModuleFilterValues,
   type CategoryInput,
   type ReorderCategoriesInput,
+  importProductsSchema,
   productImageReadySchema,
   productImageUploadSchema,
   productInputSchema,
   productListQuerySchema,
   setProductStatusSchema,
   updateStoreSettingsSchema,
+  type ImportProductsInput,
   type ProductImageReadyInput,
   type ProductImageUploadInput,
   type ProductInput,
@@ -36,6 +38,7 @@ import { CurrentUser, Public, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
 import { CategoriesService } from './categories.service';
 import { ExchangeRateService } from './exchange-rate.service';
+import { ProductImportService } from './product-import.service';
 import { ProductPhotosService } from './product-photos.service';
 import { ProductsService } from './products.service';
 
@@ -44,6 +47,7 @@ export class CatalogController {
   constructor(
     private readonly products: ProductsService,
     private readonly photos: ProductPhotosService,
+    private readonly importer: ProductImportService,
   ) {}
 
   @Get('settings')
@@ -80,6 +84,17 @@ export class CatalogController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.products.create(storeId, body, user);
+  }
+
+  /** Un lote de productos leídos de una hoja; con `dryRun` solo se revisan. */
+  @Post('products/import')
+  @Roles('store_owner', 'store_staff')
+  import(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body(new ZodBody(importProductsSchema)) body: ImportProductsInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.importer.run(storeId, body, user);
   }
 
   @Post('products/image-upload')

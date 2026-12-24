@@ -339,6 +339,52 @@ export const productInputSchema = z
   });
 export type ProductInput = z.infer<typeof productInputSchema>;
 
+// ---- Importar productos ----
+
+/**
+ * Importar productos desde una hoja de cálculo. El admin lee el archivo y arma los
+ * productos; la API los revisa con las mismas reglas que el formulario y los guarda.
+ * Viajan por lotes: el admin puede enseñar el avance y ninguna petición es enorme.
+ */
+
+/** Productos por petición. */
+export const IMPORT_BATCH = 50;
+
+export const importProductSchema = z.strictObject({
+  /** Fila de la hoja donde empieza, para señalarla. */
+  row: z.number().int().min(1),
+  /** Categoría por su nombre: ["Poleras", "Anime"]. Vacío = sin categoría. */
+  category: z.array(z.string().trim().min(1).max(80)).max(2).default([]),
+  product: productInputSchema,
+});
+export type ImportProductInput = z.infer<typeof importProductSchema>;
+
+export const importProductsSchema = z.strictObject({
+  /** true = solo revisar; no guarda nada. */
+  dryRun: z.boolean(),
+  products: z.array(importProductSchema).min(1).max(IMPORT_BATCH),
+});
+export type ImportProductsInput = z.infer<typeof importProductsSchema>;
+
+/** ready = se puede importar; created = guardado; exists = ya estaba (se salta); error = no se puede. */
+export type ImportStatus = 'ready' | 'created' | 'exists' | 'error';
+
+export interface ImportResultDto {
+  row: number;
+  name: string;
+  status: ImportStatus;
+  /** Por qué no se importa (exists, error). */
+  message: string | null;
+  code: string | null;
+  productStatus: ProductStatus | null;
+}
+
+export interface ImportProductsDto {
+  results: ImportResultDto[];
+  /** Categorías que no existían: «Poleras › Anime». Se crean al importar. */
+  newCategories: string[];
+}
+
 /** Campos por los que se puede ordenar la lista de productos. */
 export const PRODUCT_SORTS = ['updatedAt', 'name', 'code', 'stock'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];

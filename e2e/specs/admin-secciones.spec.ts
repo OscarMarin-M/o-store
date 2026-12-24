@@ -12,6 +12,7 @@ const SECTIONS = [
   'gastos',
   'productos',
   'productos/nuevo',
+  'productos/importar',
   'categorias',
   'promociones',
   'promociones/nueva',
