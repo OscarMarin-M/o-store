@@ -102,6 +102,8 @@ Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-polera
 
 Probado por Oscar: flujo de pedido, QR real, merma, Ota para ti, segunda cuenta de Google y Registrar compra con un lote ficticio (115 sudaderas).
 
+Por dónde seguimos: guiar a Oscar paso a paso por las pantallas de Meta (fase 0) y, con el token, conectar Ota al número de prueba.
+
 Pendiente de Oscar:
 
 - Meta, fase 0: portafolio comercial, app con número de prueba y token permanente; recarga del chip 74023540 (ver «Números de WhatsApp» en `docs/ECOSISTEMA.md`).
@@ -110,7 +112,7 @@ Pendiente de Oscar:
 Pendiente de Claude:
 
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
-- Al desplegar: cabeceras de seguridad, `X-Forwarded-Proto`, `TRUST_PROXY`, dominios permitidos en el servidor SSR y URL real del admin en Supabase y en Google.
+- Al desplegar: `TRUST_PROXY` en la API y en la tienda (el código ya está listo para ir detrás de un proxy, ver «Seguridad» en `docs/decisiones/plataforma.md`), cabeceras del admin en quien sirva sus archivos y URL real del admin en Supabase y en Google.
 - Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).
 
 Plan completo: `C:\Users\oscar\.claude\plans\hola-quiero-iniciar-un-refactored-pancake.md`.

@@ -25,6 +25,11 @@ Problemas de este equipo ya resueltos y comandos de uso puntual. Leer cuando alg
 - E2E: Node no resuelve `<slug>.localhost` (Edge sí): sin navegador se pide a `localhost:4300` con cabecera `Host` (`storeFetch`). La tienda llega pintada del servidor y no responde hasta hidratar: reintentar el clic o esperar el efecto (carrito, localStorage). Estado publicado de producto = `active`.
 - Vitest de la API no compila la sintaxis `@decorador`: en los spec se aplican como funciones (`Post('x')(proto, key, desc)`, ver `common/rate-limit.spec.ts`). Un spec suelto se ejecuta desde `apps/api` (`npx vitest run src/...`). Si todos los spec fallan con «Cannot read properties of undefined (reading 'config')», la terminal está en `c:\…` con minúscula: entrar con `cd "C:/…"`.
 
+## Ver algo sin tocar Supabase ni la base de Ota
+
+- **Bandeja de WhatsApp con datos inventados:** las tiendas de prueba no tienen activada la opción `assistant`. Se copia `../whatsapp-assistant/.data/pglite` a una carpeta temporal y se arranca `node dist/main.js` con `PGLITE_DIR` en la copia y un `OSTORES_SHARED_SECRET` inventado. En una prueba temporal de Playwright, `page.route` añade la opción en la respuesta de `/api/stores` y devuelve un pase firmado con esa clave en `/assistant/pass`. Así también se prueba una migración del motor antes de que toque la base local.
+- **Por qué falló el CI, sin sesión de `gh`:** `/actions/runs/<id>/jobs` dice qué paso falló y `/check-runs/<id del trabajo>/annotations` trae el mensaje de la prueba. Los registros completos sí piden sesión. Sin sesión hay 60 consultas por hora.
+
 ## Comandos de uso puntual
 
 - `node tools/ci/arranque.mjs` — tras compilar, arranca la API y la tienda con datos de mentira (puertos 3990 y 3991) y comprueba que responden: detecta errores que la compilación no ve (dependencias de Nest).
