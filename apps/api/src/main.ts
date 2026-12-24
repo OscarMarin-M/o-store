@@ -1,10 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { apiSecurityHeaders, trustProxySetting } from '@o-stores/contracts';
+import type { NextFunction, Request, Response } from 'express';
 import { existsSync } from 'node:fs';
 import { AppModule } from './app/app.module';
 import { ApiExceptionFilter } from './common/api-exception.filter';
-import { trustProxySetting } from './common/rate-limit';
 import { runCli } from './cli';
 import { MigrationStatus } from './database/migration-status';
 
@@ -20,7 +21,12 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // La IP del cliente sale de X-Forwarded-For solo si la añadió un proxy de confianza.
-  app.set('trust proxy', trustProxySetting());
+  app.set('trust proxy', trustProxySetting(process.env['TRUST_PROXY']));
+  app.disable('x-powered-by');
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.set(apiSecurityHeaders(req.secure));
+    next();
+  });
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
   // Todas las respuestas de error salen con el formato ApiError de @o-stores/contracts.

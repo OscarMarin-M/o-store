@@ -519,6 +519,7 @@ export * from './reports';
 export * from './order-messages';
 export * from './assistant';
 export * from './cart-link';
+export * from './http-security';
 
 // ---- Migraciones pendientes (Plataforma, solo super_admin) ----
 

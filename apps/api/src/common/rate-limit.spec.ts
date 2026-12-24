@@ -5,7 +5,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiExceptionFilter } from './api-exception.filter';
-import { NoRateLimit, RATE_LIMIT_OPTIONS, RateLimit, trustProxySetting } from './rate-limit';
+import { apiSecurityHeaders, storeSecurityHeaders, trustProxySetting } from '@o-stores/contracts';
+import { NoRateLimit, RATE_LIMIT_OPTIONS, RateLimit } from './rate-limit';
 
 // Vitest no compila la sintaxis @decorador: se aplican como funciones, igual que hace tsc.
 class DemoController {
@@ -77,5 +78,18 @@ describe('trustProxySetting', () => {
   });
   it('rechaza confiar en cualquiera', () => {
     expect(() => trustProxySetting('true')).toThrow();
+  });
+});
+
+describe('cabeceras de seguridad', () => {
+  it('solo obliga a usar https a quien ya entró por https', () => {
+    for (const headers of [apiSecurityHeaders, storeSecurityHeaders]) {
+      expect(headers(true)).toHaveProperty('Strict-Transport-Security');
+      expect(headers(false)).not.toHaveProperty('Strict-Transport-Security');
+    }
+  });
+  it('nadie puede meter la API ni una tienda en un marco de otra web', () => {
+    expect(apiSecurityHeaders(true)['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+    expect(storeSecurityHeaders(true)['Content-Security-Policy']).toContain("frame-ancestors 'self'");
   });
 });
