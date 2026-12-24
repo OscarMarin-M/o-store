@@ -42,6 +42,8 @@ const SALE_STATUSES: OrderStatus[] = ['paid', 'preparing', 'ready_for_pickup', '
 const paidDay = sql<string>`(orders.paid_at at time zone 'America/La_Paz')::date`;
 const createdDay = sql<string>`(orders.created_at at time zone 'America/La_Paz')::date`;
 const eventDay = sql<string>`(order_events.created_at at time zone 'America/La_Paz')::date`;
+/** Un cambio o devolución cuenta el día en que se hizo, no el de la venta. */
+const returnDay = sql<string>`(order_returns.created_at at time zone 'America/La_Paz')::date`;
 const movementDay = sql<string>`(stock_movements.created_at at time zone 'America/La_Paz')::date`;
 const asText = (day: RawBuilder<string>) => sql<string>`to_char(${day}, 'YYYY-MM-DD')`;
 /** Tope de filas de la bitácora de un día. */
@@ -78,7 +80,8 @@ const money = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 
 /**
  * Inicio y Reportes. Todo sale de los pedidos: una venta es un pedido pagado (no
- * cancelado) y cuenta el día de su pago en La Paz.
+ * cancelado) y cuenta el día de su pago en La Paz. Los cambios y devoluciones suman o
+ * restan su diferencia el día en que se hacen.
  */
 @Injectable()
 export class ReportsService {
@@ -99,10 +102,10 @@ export class ReportsService {
         this.totals(db, previousFrom, previousTo),
         this.series(db, from, to, granularity),
         this.topProducts(db, from, to),
-        this.breakdown(db, from, to, sql<OrderChannel>`orders.channel`),
+        this.breakdown(db, from, to, sql<OrderChannel>`m.channel`),
         this.byDelivery(db, from, to),
         this.byCity(db, from, to),
-        this.breakdown(db, from, to, sql<PaymentMethod | null>`orders.payment_method`),
+        this.breakdown(db, from, to, sql<PaymentMethod | null>`m.payment_method`),
         this.customers(db, from, to),
         loadCostBook(db),
       ]);
@@ -139,9 +142,9 @@ export class ReportsService {
 
   private async dailyIn(db: Db, from: string, to: string): Promise<DailyReportDto> {
     const [sales, created, closed] = await Promise.all([
-      this.saleOrders(db, from, to)
-        .select([asText(paidDay).as('day'), 'orders.channel', sql<string>`count(*)`.as('sales'), sql<string>`sum(orders.total)`.as('revenue')])
-        .groupBy([sql`1`, 'orders.channel'])
+      this.income(db, from, to)
+        .select(['m.day', 'm.channel', sql<string>`sum(m.sale)`.as('sales'), sql<string>`sum(m.amount)`.as('revenue')])
+        .groupBy(['m.day', 'm.channel'])
         .execute(),
       db
         .selectFrom('orders')
@@ -302,7 +305,8 @@ export class ReportsService {
   /** Pedidos pagados del periodo, uno por fila, para descargar en CSV. */
   async salesCsv(storeId: string, from: string, to: string): Promise<string> {
     const { db } = await this.tenants.forStore(storeId);
-    const rows = await this.saleOrders(db, from, to)
+    const [rows, returns] = await Promise.all([
+      this.saleOrders(db, from, to)
       .select([
         'orders.number',
         sql<string>`to_char(orders.paid_at at time zone 'America/La_Paz', 'YYYY-MM-DD HH24:MI')`.as('paidAt'),
@@ -320,7 +324,21 @@ export class ReportsService {
         'orders.total',
       ])
       .orderBy('orders.paidAt')
-      .execute();
+      .execute(),
+      this.returnsIn(db, from, to)
+        .where('orderReturns.difference', '!=', '0')
+        .select([
+          'orders.number',
+          sql<string>`to_char(order_returns.created_at at time zone 'America/La_Paz', 'YYYY-MM-DD HH24:MI')`.as('at'),
+          'orders.channel',
+          'orders.customerName',
+          'orders.customerPhone',
+          'orderReturns.paymentMethod',
+          'orderReturns.difference',
+        ])
+        .orderBy('orderReturns.createdAt')
+        .execute(),
+    ]);
     const header = [
       'Pedido',
       'Pagado',
@@ -355,6 +373,15 @@ export class ReportsService {
         .map(csvCell)
         .join(';'),
     );
+    // Una línea por cambio o devolución con dinero: así la suma del archivo es la del reporte.
+    for (const r of returns) {
+      const amount = money(r.difference).toFixed(2);
+      lines.push(
+        [r.number, r.at, 'Cambio o devolución', ORDER_CHANNEL_LABELS[r.channel], r.customerName, r.customerPhone, '', '', r.paymentMethod ? PAYMENT_METHOD_LABELS[r.paymentMethod] : '', amount, '0.00', '0.00', amount]
+          .map(csvCell)
+          .join(';'),
+      );
+    }
     // BOM para que Excel lea las tildes; «;» porque Excel en español usa la coma decimal.
     return '﻿' + [header.join(';'), ...lines].join('\r\n') + '\r\n';
   }
@@ -368,16 +395,73 @@ export class ReportsService {
       .where(paidDay, '<=', to);
   }
 
+  private returnsIn(db: Db, from: string, to: string) {
+    return db
+      .selectFrom('orderReturns')
+      .innerJoin('orders', 'orders.id', 'orderReturns.orderId')
+      .where(returnDay, '>=', from)
+      .where(returnDay, '<=', to);
+  }
+
+  /**
+   * Dinero del periodo, una fila por venta (`sale` 1) y otra por cambio o devolución (`sale`
+   * 0, con lo que sumó o restó). De aquí salen los totales y todos los desgloses, así cuadran.
+   */
+  private income(db: Db, from: string, to: string) {
+    const sales = this.saleOrders(db, from, to).select([
+      asText(paidDay).as('day'),
+      sql<number>`1`.as('sale'),
+      'orders.total as amount',
+      'orders.channel',
+      'orders.paymentMethod',
+      'orders.deliveryType',
+      'orders.deliveryMethodName',
+      'orders.deliveryCity',
+    ]);
+    const returns = this.returnsIn(db, from, to).select([
+      asText(returnDay).as('day'),
+      sql<number>`0`.as('sale'),
+      'orderReturns.difference as amount',
+      'orders.channel',
+      sql<PaymentMethod | null>`coalesce(order_returns.payment_method, orders.payment_method)`.as('paymentMethod'),
+      'orders.deliveryType',
+      'orders.deliveryMethodName',
+      'orders.deliveryCity',
+    ]);
+    return db.selectFrom(sales.unionAll(returns).as('m'));
+  }
+
+  /** Productos del periodo: lo vendido, menos lo que volvió y más lo que se llevó en los cambios. */
+  private soldLines(db: Db, from: string, to: string) {
+    const sold = this.saleOrders(db, from, to)
+      .innerJoin('orderItems', 'orderItems.orderId', 'orders.id')
+      .select(['orderItems.productId', 'orderItems.code', 'orderItems.name', 'orderItems.quantity as units', sql<string>`order_items.line_total`.as('revenue')]);
+    const sign = sql`case order_return_items.kind when 'taken' then 1 else -1 end`;
+    const moved = this.returnsIn(db, from, to)
+      .innerJoin('orderReturnItems', 'orderReturnItems.returnId', 'orderReturns.id')
+      .select([
+        'orderReturnItems.productId',
+        'orderReturnItems.code',
+        'orderReturnItems.name',
+        sql<number>`order_return_items.quantity * ${sign}`.as('units'),
+        // A precio de lista, como las líneas de los pedidos.
+        sql<string>`order_return_items.unit_price * order_return_items.quantity * ${sign}`.as('revenue'),
+      ]);
+    return db.selectFrom(sold.unionAll(moved).as('l'));
+  }
+
   /** Ganancia de lo vendido en el periodo: cada unidad con el costo de su lote. */
   private async profit(db: Db, book: CostBook, from: string, to: string): Promise<SalesProfitDto> {
-    const orders = await this.saleOrders(db, from, to).select('orders.id').execute();
+    const [orders, returns] = await Promise.all([
+      this.saleOrders(db, from, to).select('orders.id').execute(),
+      this.returnsIn(db, from, to).select('orderReturns.id').execute(),
+    ]);
     let cost = 0;
     let revenue = 0;
     let uncostedRevenue = 0;
     let costedUnits = 0;
     let uncostedUnits = 0;
-    for (const { id } of orders) {
-      const o = book.orders.get(id);
+    for (const o of [...orders.map((r) => book.orders.get(r.id)), ...returns.map((r) => book.returns.get(r.id))]) {
       if (!o) continue;
       cost += o.costCents;
       revenue += o.costedRevenueCents;
@@ -398,29 +482,37 @@ export class ReportsService {
 
   private async totals(db: Db, from: string, to: string): Promise<SalesTotalsDto> {
     const [o, u] = await Promise.all([
-      this.saleOrders(db, from, to)
-        .select([sql<string>`count(*)`.as('orders'), sql<string>`coalesce(sum(orders.total), 0)`.as('revenue')])
+      this.income(db, from, to)
+        .select([
+          sql<string>`coalesce(sum(m.sale), 0)`.as('orders'),
+          sql<string>`coalesce(sum(m.amount) filter (where m.sale = 1), 0)`.as('sold'),
+          sql<string>`count(*) filter (where m.sale = 0)`.as('returns'),
+          sql<string>`coalesce(sum(m.amount) filter (where m.sale = 0), 0)`.as('returned'),
+        ])
         .executeTakeFirstOrThrow(),
-      this.saleOrders(db, from, to)
-        .innerJoin('orderItems', 'orderItems.orderId', 'orders.id')
-        .select(sql<string>`coalesce(sum(order_items.quantity), 0)`.as('units'))
+      this.soldLines(db, from, to)
+        .select(sql<string>`coalesce(sum(l.units), 0)`.as('units'))
         .executeTakeFirstOrThrow(),
     ]);
     const orders = Number(o.orders);
-    const revenue = money(o.revenue);
-    return { orders, revenue, units: Number(u.units), averageOrder: orders ? money(revenue / orders) : 0 };
+    const sold = money(o.sold);
+    const returned = money(o.returned);
+    return {
+      orders,
+      revenue: money(sold + returned),
+      units: Number(u.units),
+      averageOrder: orders ? money(sold / orders) : 0,
+      returns: { count: Number(o.returns), amount: returned },
+    };
   }
 
   private async series(db: Db, from: string, to: string, granularity: 'day' | 'month'): Promise<SalesPointDto[]> {
-    const bucket =
-      granularity === 'day'
-        ? sql<string>`to_char(${paidDay}, 'YYYY-MM-DD')`
-        : sql<string>`to_char(date_trunc('month', ${paidDay}), 'YYYY-MM-DD')`;
-    const rows = await this.saleOrders(db, from, to)
+    const bucket = granularity === 'day' ? sql<string>`m.day` : sql<string>`left(m.day, 7) || '-01'`;
+    const rows = await this.income(db, from, to)
       .select([
         bucket.as('period'),
-        sql<string>`count(*)`.as('orders'),
-        sql<string>`sum(orders.total)`.as('revenue'),
+        sql<string>`sum(m.sale)`.as('orders'),
+        sql<string>`sum(m.amount)`.as('revenue'),
       ])
       .groupBy(sql`1`)
       .execute();
@@ -432,19 +524,19 @@ export class ReportsService {
   }
 
   private async topProducts(db: Db, from: string, to: string) {
-    const rows = await this.saleOrders(db, from, to)
-      .innerJoin('orderItems', 'orderItems.orderId', 'orders.id')
-      .leftJoin('products', 'products.id', 'orderItems.productId')
+    const rows = await this.soldLines(db, from, to)
+      .leftJoin('products', 'products.id', 'l.productId')
       .select([
-        sql<string | null>`(array_agg(order_items.product_id::text))[1]`.as('productId'),
-        sql<string>`coalesce(max(products.name), max(order_items.name))`.as('name'),
-        sql<string>`coalesce(max(products.code), min(order_items.code))`.as('code'),
-        sql<string>`sum(order_items.quantity)`.as('units'),
-        sql<string>`sum(order_items.line_total)`.as('revenue'),
+        sql<string | null>`(array_agg(l.product_id::text))[1]`.as('productId'),
+        sql<string>`coalesce(max(products.name), max(l.name))`.as('name'),
+        sql<string>`coalesce(max(products.code), min(l.code))`.as('code'),
+        sql<string>`sum(l.units)`.as('units'),
+        sql<string>`sum(l.revenue)`.as('revenue'),
       ])
-      .groupBy(sql`coalesce(order_items.product_id::text, order_items.code)`)
-      .orderBy(sql`sum(order_items.line_total)`, 'desc')
-      .orderBy(sql`sum(order_items.quantity)`, 'desc')
+      .groupBy(sql`coalesce(l.product_id::text, l.code)`)
+      .having(sql<boolean>`sum(l.units) > 0`)
+      .orderBy(sql`sum(l.revenue)`, 'desc')
+      .orderBy(sql`sum(l.units)`, 'desc')
       .limit(10)
       .execute();
     return rows.map((r) => ({
@@ -462,24 +554,26 @@ export class ReportsService {
     to: string,
     key: RawBuilder<K>,
   ): Promise<SalesBreakdownDto<K>[]> {
-    const rows = await this.saleOrders(db, from, to)
-      .select([key.as('key'), sql<string>`count(*)`.as('orders'), sql<string>`sum(orders.total)`.as('revenue')])
+    const rows = await this.income(db, from, to)
+      .select([key.as('key'), sql<string>`sum(m.sale)`.as('orders'), sql<string>`sum(m.amount)`.as('revenue')])
       .groupBy(sql`1`)
-      .orderBy(sql`sum(orders.total)`, 'desc')
+      .having(sql<boolean>`sum(m.sale) > 0 or sum(m.amount) <> 0`)
+      .orderBy(sql`sum(m.amount)`, 'desc')
       .execute();
     return rows.map((r) => ({ key: r.key as K, orders: Number(r.orders), revenue: money(r.revenue) }));
   }
 
   /** Por forma de entrega; los pedidos sin forma guardada van como «Recojo» o «Envío». */
   private async byDelivery(db: Db, from: string, to: string): Promise<SalesBreakdownDto<string>[]> {
-    const rows = await this.saleOrders(db, from, to)
+    const rows = await this.income(db, from, to)
       .select([
-        'orders.deliveryMethodName',
-        'orders.deliveryType',
-        sql<string>`count(*)`.as('orders'),
-        sql<string>`sum(orders.total)`.as('revenue'),
+        'm.deliveryMethodName',
+        'm.deliveryType',
+        sql<string>`sum(m.sale)`.as('orders'),
+        sql<string>`sum(m.amount)`.as('revenue'),
       ])
-      .groupBy(['orders.deliveryMethodName', 'orders.deliveryType'])
+      .groupBy(['m.deliveryMethodName', 'm.deliveryType'])
+      .having(sql<boolean>`sum(m.sale) > 0 or sum(m.amount) <> 0`)
       .execute();
     const merged = new Map<string, SalesBreakdownDto<string>>();
     for (const r of rows) {
@@ -494,13 +588,14 @@ export class ReportsService {
 
   /** Ciudades de los envíos, sin distinguir mayúsculas ni espacios de más. */
   private async byCity(db: Db, from: string, to: string): Promise<SalesBreakdownDto<string>[]> {
-    const city = sql<string>`initcap(lower(btrim(orders.delivery_city)))`;
-    const rows = await this.saleOrders(db, from, to)
-      .where('orders.deliveryType', '=', 'delivery')
-      .where(sql`nullif(btrim(orders.delivery_city), '')`, 'is not', null)
-      .select([city.as('key'), sql<string>`count(*)`.as('orders'), sql<string>`sum(orders.total)`.as('revenue')])
+    const city = sql<string>`initcap(lower(btrim(m.delivery_city)))`;
+    const rows = await this.income(db, from, to)
+      .where('m.deliveryType', '=', 'delivery')
+      .where(sql`nullif(btrim(m.delivery_city), '')`, 'is not', null)
+      .select([city.as('key'), sql<string>`sum(m.sale)`.as('orders'), sql<string>`sum(m.amount)`.as('revenue')])
       .groupBy(sql`1`)
-      .orderBy(sql`sum(orders.total)`, 'desc')
+      .having(sql<boolean>`sum(m.sale) > 0 or sum(m.amount) <> 0`)
+      .orderBy(sql`sum(m.amount)`, 'desc')
       .limit(8)
       .execute();
     return rows.map((r) => ({ key: r.key, orders: Number(r.orders), revenue: money(r.revenue) }));

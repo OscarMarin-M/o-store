@@ -2,6 +2,8 @@ import { formatOrderNumber } from './order-number';
 import type { OrderDto, OrderStatus } from './orders';
 
 const bob = new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB' });
+/** «Bs 120,00», para textos que arma la API. */
+export const bobText = (amount: number): string => bob.format(amount);
 
 type MessageOrder = Pick<
   OrderDto,

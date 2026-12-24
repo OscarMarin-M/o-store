@@ -156,7 +156,7 @@ export class ReportsPage {
     const r = this.report();
     if (!r) return [];
     const against = 'el periodo anterior';
-    const fig = (label: string, key: keyof SalesTotalsDto, format: (n: number) => string): Figure => ({
+    const fig = (label: string, key: Exclude<keyof SalesTotalsDto, 'returns'>, format: (n: number) => string): Figure => ({
       label,
       value: format(r.totals[key]),
       change: changeText(r.totals[key], r.previous[key], against),
@@ -177,6 +177,15 @@ export class ReportsPage {
       });
     }
     return list;
+  });
+
+  /** Los ingresos ya llevan los cambios y devoluciones: aquí se dice cuánto pesaron. */
+  protected readonly returnsText = computed(() => {
+    const r = this.report()?.totals.returns;
+    if (!r?.count) return null;
+    const many = r.count === 1 ? '1 cambio o devolución' : `${r.count} cambios o devoluciones`;
+    if (r.amount === 0) return `Hubo ${many} en este periodo, sin diferencia de dinero.`;
+    return `Los ingresos incluyen ${many}: ${r.amount > 0 ? 'sumaron' : 'restaron'} ${this.money(Math.abs(r.amount))}.`;
   });
 
   protected readonly bars = computed<BarPoint[]>(() => {

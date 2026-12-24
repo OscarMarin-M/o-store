@@ -4,6 +4,7 @@ import { missingAddressText } from './delivery';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
 import { paymentReferenceSchema, type PaymentProofDto } from './payments';
+import type { OrderReturnDto } from './returns';
 
 // ---- Estados ----
 
@@ -428,7 +429,7 @@ export interface OrderItemDto {
   coverUrl: string | null;
 }
 
-export const ORDER_EVENT_TYPES = ['created', 'status', 'updated', 'note'] as const;
+export const ORDER_EVENT_TYPES = ['created', 'status', 'updated', 'note', 'return'] as const;
 export type OrderEventType = (typeof ORDER_EVENT_TYPES)[number];
 
 export interface OrderEventDto {
@@ -488,6 +489,8 @@ export interface OrderDto {
   customerNote: string | null;
   notes: string | null;
   items: OrderItemDto[];
+  /** Cambios y devoluciones, del más antiguo al más reciente; no cambian el total del pedido. */
+  returns: OrderReturnDto[];
   /** Historial, del más antiguo al más reciente. */
   events: OrderEventDto[];
   createdAt: string;

@@ -31,11 +31,13 @@ export const salesReportQuerySchema = z
 export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
 
 export interface SalesTotalsDto {
-  /** Suma de los totales (con envío y descuento). */
+  /** Suma de los totales (con envío y descuento), más la diferencia de los cambios y devoluciones hechos esos días. */
   revenue: number;
+  /** Cambios y devoluciones del periodo: cuántos y cuánto sumaron o restaron (ya está en `revenue`). */
+  returns: { count: number; amount: number };
   orders: number;
   units: number;
-  /** revenue / orders; 0 sin pedidos. */
+  /** Lo cobrado por los pedidos (sin cambios ni devoluciones) / orders; 0 sin pedidos. */
   averageOrder: number;
 }
 

@@ -20,7 +20,10 @@ import {
   ORDER_STATUS_LABELS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
+  RETURN_CONDITION_LABELS,
+  canReturn,
   canTransition,
+  differenceText,
   formatOrderNumber,
   normalizePaymentReference,
   paymentConcept,
@@ -217,6 +220,14 @@ export class OrderDetailPage {
         return null;
     }
   });
+
+  /** El cliente ya lo tiene: se puede registrar un cambio o una devolución. */
+  protected readonly returnable = computed(() => {
+    const o = this.order();
+    return !!o && canReturn(o);
+  });
+  protected readonly conditionLabels = RETURN_CONDITION_LABELS;
+  protected readonly difference = (n: number) => differenceText(n, this.money);
 
   /** Los demás cambios posibles, con cancelar al final. */
   protected readonly secondary = computed<OrderStatus[]>(() => {
@@ -529,6 +540,8 @@ export class OrderDetailPage {
         return e.toStatus ? `Pasó a ${ORDER_STATUS_LABELS[e.toStatus].toLowerCase()}` : 'Cambio de estado';
       case 'updated':
         return e.message ?? 'Pedido editado';
+      case 'return':
+        return 'Cambio o devolución';
       default:
         return 'Nota';
     }

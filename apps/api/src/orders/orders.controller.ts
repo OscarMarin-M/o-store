@@ -6,6 +6,7 @@ import {
   orderInputSchema,
   orderListQuerySchema,
   orderNoteInputSchema,
+  orderReturnInputSchema,
   orderShipmentInputSchema,
   orderStatusInputSchema,
   orderUpdateSchema,
@@ -15,6 +16,7 @@ import {
   type OrderInput,
   type OrderListQuery,
   type OrderNoteInput,
+  type OrderReturnInput,
   type OrderShipmentInput,
   type OrderStatusInput,
   type OrderUpdateInput,
@@ -25,10 +27,14 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { ZodBody } from '../common/zod-body.pipe';
 import { OrdersService } from './orders.service';
+import { ReturnsService } from './returns.service';
 
 @Controller('stores/:storeId/orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly returns: ReturnsService,
+  ) {}
 
   @Get()
   @Roles('store_owner', 'store_staff')
@@ -157,6 +163,25 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.orders.extendHold(storeId, orderId, user);
+  }
+
+  /** Qué puede devolver el cliente de un pedido entregado. */
+  @Get(':orderId/returns/options')
+  @Roles('store_owner', 'store_staff')
+  returnOptions(@Param('storeId', ParseUUIDPipe) storeId: string, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.returns.options(storeId, orderId);
+  }
+
+  /** Cambio o devolución. */
+  @Post(':orderId/returns')
+  @Roles('store_owner', 'store_staff')
+  createReturn(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body(new ZodBody(orderReturnInputSchema)) body: OrderReturnInput,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.returns.create(storeId, orderId, body, user);
   }
 
   @Post(':orderId/notes')

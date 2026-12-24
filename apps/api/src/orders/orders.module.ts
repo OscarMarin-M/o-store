@@ -10,6 +10,7 @@ import { DesignFilesService } from './design-files.service';
 import { OrdersExpiryJob } from './orders-expiry.job';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { ReturnsService } from './returns.service';
 import { PublicOrdersController } from './public-orders.controller';
 import { PaymentsController } from '../payments/payments.controller';
 import { PaymentsService } from '../payments/payments.service';
@@ -22,7 +23,7 @@ import { InventoryService } from '../inventory/inventory.service';
 @Module({
   imports: [AuthModule, CatalogModule, AssistantModule],
   controllers: [OrdersController, CustomersController, DeliveryController, PublicOrdersController, PaymentsController, InventoryController, PurchasesController],
-  providers: [OrdersService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService, InventoryService, PurchasesService],
+  providers: [OrdersService, ReturnsService, CustomersService, DeliveryService, DesignFilesService, OrdersExpiryJob, PaymentsService, InventoryService, PurchasesService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

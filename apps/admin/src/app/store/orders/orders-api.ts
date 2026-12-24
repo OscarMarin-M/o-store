@@ -6,11 +6,13 @@ import type {
   OrderInput,
   OrderListDto,
   OrderListQuery,
+  OrderReturnInput,
   OrderShipmentInput,
   OrderStatus,
   OrderStatusInput,
   OrderUpdateInput,
   OrderView,
+  ReturnOptionsDto,
   SellableDto,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -66,6 +68,16 @@ export class OrdersApi {
 
   addNote(storeId: string, id: string, message: string): Promise<OrderDto> {
     return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/notes`, { message }));
+  }
+
+  /** Qué puede devolver el cliente de un pedido entregado. */
+  returnOptions(storeId: string, id: string): Promise<ReturnOptionsDto> {
+    return firstValueFrom(this.http.get<ReturnOptionsDto>(`${this.base(storeId)}/${id}/returns/options`));
+  }
+
+  /** Registra un cambio o una devolución. */
+  createReturn(storeId: string, id: string, input: OrderReturnInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/returns`, input));
   }
 
   /** Venta en mostrador (Vender). */

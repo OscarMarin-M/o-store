@@ -1,7 +1,7 @@
 <header class="os-page-header">
   <div>
     <h1>Reportes</h1>
-    <p class="os-muted lead">Ventas pagadas, contadas el día en que se pagaron. Los pedidos cancelados no cuentan.</p>
+    <p class="os-muted lead">Ventas pagadas, contadas el día en que se pagaron. Los cambios y devoluciones cuentan el día en que se hacen; los pedidos cancelados no cuentan.</p>
   </div>
   <div class="actions">
     <button mat-stroked-button type="button" [disabled]="downloading() || !report()" (click)="download()">
@@ -58,6 +58,10 @@
         </div>
       }
     </div>
+
+    @if (returnsText(); as text) {
+      <p class="os-muted profit-note">{{ text }}</p>
+    }
 
     @if (r.totals.orders > 0) {
       @if (!r.profit.costedUnits) {

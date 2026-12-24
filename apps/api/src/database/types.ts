@@ -6,6 +6,7 @@ import type {
   OrderEventType,
   OrderStatus,
   PaymentMethod,
+  ReturnCondition,
   Role,
   StockReason,
 } from '@o-stores/contracts';
@@ -236,7 +237,43 @@ export interface StockMovementsTable {
   createdByEmail: string | null;
   origin: ActionOrigin;
   purchaseId: Generated<string | null>;
+  /** Cambio o devolución que lo causó (migración 0017). */
+  returnId: Generated<string | null>;
   createdAt: Generated<Date>;
+}
+
+/** Cambios y devoluciones (migración 0017). */
+export interface OrderReturnsTable {
+  id: Generated<string>;
+  orderId: string;
+  returnedTotal: Money;
+  takenTotal: Money;
+  difference: Money;
+  paymentMethod: PaymentMethod | null;
+  exchangeRate: Money | null;
+  note: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
+export interface OrderReturnItemsTable {
+  id: Generated<string>;
+  returnId: string;
+  kind: 'returned' | 'taken';
+  orderItemId: string | null;
+  takenItemId: string | null;
+  condition: ReturnCondition | null;
+  productId: string | null;
+  variantId: string | null;
+  code: string;
+  name: string;
+  variantLabel: string | null;
+  unitPrice: Money;
+  quantity: number;
+  lineTotal: Money;
+  stockTracked: boolean;
+  position: number;
 }
 
 export interface PurchasesTable {
@@ -310,6 +347,8 @@ export interface TenantDB {
   orders: OrdersTable;
   orderItems: OrderItemsTable;
   orderEvents: OrderEventsTable;
+  orderReturns: OrderReturnsTable;
+  orderReturnItems: OrderReturnItemsTable;
   deliveryMethods: DeliveryMethodsTable;
   deliveryZones: DeliveryZonesTable;
   stockMovements: StockMovementsTable;

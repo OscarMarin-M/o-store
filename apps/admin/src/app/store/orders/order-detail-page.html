@@ -23,6 +23,9 @@
             @if (!isFinal()) {
               <a mat-button [routerLink]="['/tienda', store.id, 'pedidos', o.id, 'editar']"><mat-icon>edit</mat-icon>Editar</a>
             }
+            @if (returnable()) {
+              <a mat-button [routerLink]="['/tienda', store.id, 'pedidos', o.id, 'cambio']"><mat-icon>swap_horiz</mat-icon>Cambio o devolución</a>
+            }
             @if (secondary().length) {
               <button mat-button type="button" [matMenuTriggerFor]="more"><mat-icon>more_horiz</mat-icon>Más cambios</button>
               <mat-menu #more="matMenu">
@@ -314,6 +317,31 @@
                 <p class="rate os-muted">Precios en dólares convertidos a {{ o.exchangeRate }} Bs por dólar, el tipo del día del pedido.</p>
               }
             </os-card>
+
+            @if (o.returns.length) {
+              <os-card heading="Cambios y devoluciones" icon="swap_horiz">
+                <ul class="returns">
+                  @for (r of o.returns; track r.id) {
+                    <li>
+                      <p class="event-title">{{ difference(r.difference) }}{{ r.paymentMethod ? ' en ' + paymentLabels[r.paymentMethod] : '' }}</p>
+                      @for (i of r.items; track $index) {
+                        <p>
+                          <span class="os-muted">{{ i.kind === 'returned' ? 'Devolvió' : 'Se llevó' }}</span>
+                          {{ i.quantity }} × {{ i.name }}{{ i.variantLabel ? ' (' + i.variantLabel + ')' : '' }}, {{ money(i.lineTotal) }}
+                          @if (i.condition === 'damaged') {
+                            <os-badge tone="danger">{{ conditionLabels[i.condition] }}</os-badge>
+                          }
+                        </p>
+                      }
+                      @if (r.note) {
+                        <p>{{ r.note }}</p>
+                      }
+                      <p class="event-meta os-muted">{{ when(r.createdAt) }}@if (r.createdByEmail) {, {{ r.createdByEmail }}}</p>
+                    </li>
+                  }
+                </ul>
+              </os-card>
+            }
 
             <os-card heading="Historial" icon="history">
               <ol class="history">

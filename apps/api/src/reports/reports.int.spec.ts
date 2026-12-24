@@ -128,8 +128,8 @@ describe('reportes de ventas (Postgres en memoria)', () => {
 
   it('cuenta solo lo pagado, por el día del pago', async () => {
     const r = await reports.sales(storeId, today, today);
-    expect(r.totals).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195 });
-    expect(r.previous).toEqual({ orders: 0, revenue: 0, units: 0, averageOrder: 0 });
+    expect(r.totals).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195, returns: { count: 0, amount: 0 } });
+    expect(r.previous).toEqual({ orders: 0, revenue: 0, units: 0, averageOrder: 0, returns: { count: 0, amount: 0 } });
     expect(r.previousTo).toBe(addDays(today, -1));
     expect(r.series).toEqual([{ period: today, orders: 2, revenue: 390 }]);
     expect(r.topProducts).toEqual([
@@ -181,7 +181,7 @@ describe('reportes de ventas (Postgres en memoria)', () => {
     expect(home.lowStockTotal).toBe(3);
     expect(home.recentOrders.map((o) => o.customerName)).toEqual(['Leo', 'Eva', 'Luis', 'Ana', 'Ana']);
     expect(home.setup).toEqual({ hasPublishedProducts: true, hasDeliveryMethods: false, hasPaymentQr: false });
-    expect(home.sales?.today).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195 });
+    expect(home.sales?.today).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195, returns: { count: 0, amount: 0 } });
     expect(home.sales?.days).toHaveLength(7);
 
     const staff = await reports.home(storeId, false);

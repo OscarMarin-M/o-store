@@ -107,6 +107,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
         import('./store/orders/order-detail-page').then((m) => m.OrderDetailPage),
     },
     { path: ':orderId/editar', title: 'Editar pedido', loadComponent: orderForm },
+    {
+      path: ':orderId/cambio',
+      title: 'Cambio o devolución',
+      loadComponent: () => import('./store/orders/return-form-page').then((m) => m.ReturnFormPage),
+    },
   ],
   clientes: [
     {

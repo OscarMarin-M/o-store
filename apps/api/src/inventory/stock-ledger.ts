@@ -23,6 +23,8 @@ export interface StockContext {
   origin: ActionOrigin;
   /** Compra que lo causó (motivo 'purchase'). */
   purchaseId?: string | null;
+  /** Cambio o devolución que lo causó (motivos 'return', 'exchange' y la merma de lo que volvió dañado). */
+  returnId?: string | null;
 }
 
 /**
@@ -46,6 +48,7 @@ export async function recordStock(db: Db, changes: StockChange[], ctx: StockCont
       createdByEmail: ctx.actor?.email ?? null,
       origin: ctx.origin,
       purchaseId: ctx.purchaseId ?? null,
+      returnId: ctx.returnId ?? null,
       // Hora real de cada fila (no la del inicio de la transacción): ordena bien
       // una devolución y una nueva toma hechas en la misma edición.
       createdAt: sql<Date>`clock_timestamp()`,

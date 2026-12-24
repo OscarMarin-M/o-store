@@ -27,6 +27,8 @@ import {
   type DesignUploadDto,
   type DeliveryType,
   type OrderDto,
+  type OrderEventType,
+  type OrderReturnDto,
   type OrderInput,
   type OrderItemInput,
   type OrderListDto,
@@ -47,7 +49,7 @@ import {
 import { sql, type QueryCreator, type Selectable } from 'kysely';
 import { AssistantNotifier } from '../assistant/assistant-notifier.service';
 import type { AuthUser } from '../auth/auth.types';
-import { recordStock, type StockChange } from '../inventory/stock-ledger';
+import { recordStock } from '../inventory/stock-ledger';
 import { ExchangeRateService } from '../catalog/exchange-rate.service';
 import { TenantDbService, type Tenant } from '../catalog/tenant-db.service';
 import { paginate } from '../common/paginate';
@@ -59,27 +61,11 @@ import { loadMethods } from '../delivery/delivery.service';
 import type { OrderItemsTable, OrdersTable, TenantDB } from '../database/types';
 import { expiryOf, expirySql } from './order-expiry';
 import { cents, fromCents, orderTotals } from './order-money';
+import { releaseStock, takeStock, type ResolvedItem } from './order-stock';
 
 type Db = QueryCreator<TenantDB>;
 type OrderRow = Selectable<OrdersTable>;
 type ItemRow = Selectable<OrderItemsTable>;
-
-/** Una línea ya comprobada contra el catálogo, con su precio en BOB. */
-interface ResolvedItem {
-  index: number;
-  productId: string;
-  variantId: string | null;
-  code: string;
-  name: string;
-  variantLabel: string | null;
-  originalPrice: number;
-  originalCurrency: 'BOB' | 'USD';
-  unitCents: number;
-  quantity: number;
-  stockTracked: boolean;
-  notes: string | null;
-  designs: DesignFile[];
-}
 
 /**
  * Las novedades se buscan desde un poco antes de lo pedido: un evento lleva la hora en que
@@ -292,7 +278,7 @@ export class OrdersService {
     const orderId = await tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
-      const taken = await this.takeStock(db, items);
+      const taken = await takeStock(db, items);
       const customerId = await this.customerFor(db, input);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'admin');
@@ -337,7 +323,7 @@ export class OrdersService {
       const db = trx.withSchema(tenant.schema);
       const lines = input.items.map((i) => ({ ...i, notes: null, designs: [] }));
       const { items, rate } = await this.resolveItems(db, lines, 'admin', tenant.storeId);
-      const taken = await this.takeStock(db, items);
+      const taken = await takeStock(db, items);
 
       let customer: { id: string | null; name: string; phone: string | null } = {
         id: null,
@@ -420,10 +406,10 @@ export class OrdersService {
         }
         // Devuelve el stock de las líneas anteriores y toma el de las nuevas.
         const edit = { reason: 'order_edit', orderId, actor: user, origin: 'admin' } as const;
-        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), edit);
+        await recordStock(db, await releaseStock(db, await this.itemRows(db, orderId)), edit);
         await db.deleteFrom('orderItems').where('orderId', '=', orderId).execute();
         const resolved = await this.resolveItems(db, input.items, 'admin', tenant.storeId);
-        await recordStock(db, await this.takeStock(db, resolved.items), edit);
+        await recordStock(db, await takeStock(db, resolved.items), edit);
         await this.insertItems(db, orderId, resolved.items);
         rate = resolved.rate;
         subtotalCents = sumCents(resolved.items);
@@ -492,7 +478,7 @@ export class OrdersService {
     return tenant.conn.transaction().execute(async (trx) => {
       const db = trx.withSchema(tenant.schema);
       const { items, rate } = await this.resolveItems(db, input.items, 'online', tenant.storeId);
-      const taken = await this.takeStock(db, items);
+      const taken = await takeStock(db, items);
       const subtotalCents = sumCents(items);
       const delivery = await this.resolveDelivery(db, input, subtotalCents, 'online');
       const totals = orderTotals(subtotalCents, { discount: 0, deliveryCost: delivery.deliveryCostCents / 100 });
@@ -793,7 +779,7 @@ export class OrdersService {
         // Pudo pagarse, cancelarse o recibir más tiempo mientras tanto.
         const expires = current && expiryOf(current, hours);
         if (!expires || expires >= now) return;
-        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id, origin: 'system' });
+        await recordStock(db, await releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id, origin: 'system' });
         await db
           .updateTable('orders')
           .set({ status: 'cancelled', version: current.version + 1, updatedAt: new Date() })
@@ -827,7 +813,7 @@ export class OrdersService {
         );
       }
       if (to === 'cancelled') {
-        await recordStock(db, await this.releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user, origin: 'admin' });
+        await recordStock(db, await releaseStock(db, await this.itemRows(db, orderId)), { reason: 'cancel', orderId, actor: user, origin: 'admin' });
       }
       const confirming = to === 'paid' && current.status === 'pending_payment';
       // El n.º de transacción visto en el banco reemplaza al del cliente; tampoco puede repetirse.
@@ -913,7 +899,7 @@ export class OrdersService {
   // ---- Interno ----
 
   /** Bloquea la fila hasta el final de la transacción y comprueba la versión. */
-  private async lock(db: Db, orderId: string, version: number): Promise<OrderRow> {
+  async lock(db: Db, orderId: string, version: number): Promise<OrderRow> {
     const current = await db
       .selectFrom('orders')
       .selectAll()
@@ -926,11 +912,13 @@ export class OrdersService {
   }
 
   /** Comprueba cada línea contra el catálogo y calcula su precio en BOB. */
-  private async resolveItems(
+  async resolveItems(
     db: Db,
     inputs: OrderItemInput[],
     mode: 'admin' | 'online',
     storeId: string,
+    /** Campo al que van los errores: `items.0`, o `taken.0` en un cambio. */
+    field = 'items',
   ): Promise<{ items: ResolvedItem[]; rate: number | null }> {
     const productIds = [...new Set(inputs.map((i) => i.productId))];
     const variantIds = inputs.flatMap((i) => (i.variantId ? [i.variantId] : []));
@@ -956,7 +944,7 @@ export class OrdersService {
     );
 
     const fail = (index: number, message: string) =>
-      new BadRequestException(fieldError(`items.${index}`, message));
+      new BadRequestException(fieldError(`${field}.${index}`, message));
     // Desde el admin no hay tope: los pedidos grandes se registran ahí.
     const over = mode === 'online' ? lineOverLimit(inputs) : -1;
     if (over >= 0) {
@@ -1009,77 +997,6 @@ export class OrdersService {
       };
     });
     return { items, rate };
-  }
-
-  /**
-   * Descuenta el stock solo si alcanza: "where stock >= cantidad" en la misma
-   * sentencia, así dos ventas a la vez no pueden dejarlo en negativo.
-   */
-  private async takeStock(db: Db, items: ResolvedItem[]): Promise<StockChange[]> {
-    const changes: StockChange[] = [];
-    for (const item of items) {
-      if (!item.stockTracked) continue;
-      const q = item.quantity;
-      const result = item.variantId
-        ? await db
-            .updateTable('productVariants')
-            .set((eb) => ({ stock: eb('stock', '-', q) }))
-            .where('id', '=', item.variantId)
-            .where('stock', '>=', q)
-            .returning('stock')
-            .executeTakeFirst()
-        : await db
-            .updateTable('products')
-            .set((eb) => ({ stock: eb('stock', '-', q) }))
-            .where('id', '=', item.productId)
-            .where('stock', '>=', q)
-            .returning('stock')
-            .executeTakeFirst();
-      if (result) {
-        changes.push({ productId: item.productId, variantId: item.variantId, variantLabel: item.variantLabel, delta: -q, stockAfter: result.stock });
-      } else {
-        const left = item.variantId
-          ? await db.selectFrom('productVariants').select('stock').where('id', '=', item.variantId).executeTakeFirst()
-          : await db.selectFrom('products').select('stock').where('id', '=', item.productId).executeTakeFirst();
-        const label = item.variantLabel ? `${item.name} (${item.variantLabel})` : item.name;
-        const stock = left?.stock ?? 0;
-        throw new ConflictException(
-          fieldError(
-            `items.${item.index}`,
-            stock === 0 ? `${label} está agotado` : `Solo quedan ${stock} de ${label}`,
-          ),
-        );
-      }
-    }
-    return changes;
-  }
-
-  /** Devuelve al stock lo que descontaron estas líneas (al cancelar o al cambiarlas). */
-  private async releaseStock(db: Db, rows: ItemRow[]): Promise<StockChange[]> {
-    const changes: StockChange[] = [];
-    for (const row of rows) {
-      if (!row.stockTracked || !row.productId) continue;
-      const back = row.variantId
-        ? await db
-            .updateTable('productVariants')
-            .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
-            .where('id', '=', row.variantId)
-            .returning('stock')
-            .executeTakeFirst()
-        : row.variantLabel === null
-          ? await db
-              .updateTable('products')
-              .set((eb) => ({ stock: eb('stock', '+', row.quantity) }))
-              .where('id', '=', row.productId)
-              .returning('stock')
-              .executeTakeFirst()
-          : undefined;
-      // Si la variante se borró del producto, no hay a dónde devolverlo.
-      if (back) {
-        changes.push({ productId: row.productId, variantId: row.variantId, variantLabel: row.variantLabel, delta: row.quantity, stockAfter: back.stock });
-      }
-    }
-    return changes;
   }
 
   private itemRows(db: Db, orderId: string): Promise<ItemRow[]> {
@@ -1239,11 +1156,12 @@ export class OrdersService {
     };
   }
 
-  private async event(
+  /** Anota en el historial del pedido. */
+  async event(
     db: Db,
     orderId: string,
     user: Actor,
-    e: { type: 'created' | 'status' | 'updated' | 'note'; fromStatus?: OrderStatus; toStatus?: OrderStatus; message?: string | null },
+    e: { type: OrderEventType; fromStatus?: OrderStatus; toStatus?: OrderStatus; message?: string | null },
     origin: ActionOrigin,
   ): Promise<void> {
     await db
@@ -1267,7 +1185,7 @@ export class OrdersService {
   private async load(db: Db, orderId: string): Promise<OrderDto> {
     const o = await db.selectFrom('orders').selectAll().where('id', '=', orderId).executeTakeFirst();
     if (!o) throw new NotFoundException('Pedido no encontrado');
-    const [items, events] = await Promise.all([
+    const [items, events, returns] = await Promise.all([
       db
         .selectFrom('orderItems as i')
         .leftJoin('products as p', 'p.id', 'i.productId')
@@ -1283,6 +1201,7 @@ export class OrdersService {
         .orderBy('createdAt')
         .orderBy('seq')
         .execute(),
+      loadReturns(db, orderId),
     ]);
     const [designs, paymentProof, shipmentPhotoUrl, hours] = await Promise.all([
       Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
@@ -1342,6 +1261,7 @@ export class OrdersService {
         designs: designs[n],
         coverUrl: photoAt(this.config.publicAssetUrl(i.images?.[0] ?? null), 640),
       })),
+      returns,
       events: events.map((e) => ({
         id: e.id,
         origin: e.origin,
@@ -1449,4 +1369,39 @@ function deliveryValues(d: ResolvedDelivery) {
     deliveryZoneName: d.deliveryZoneName,
     deliveryCarrier: d.deliveryCarrier,
   };
+}
+
+/** Cambios y devoluciones de un pedido (los registra ReturnsService). */
+async function loadReturns(db: Db, orderId: string): Promise<OrderReturnDto[]> {
+  const [returns, items] = await Promise.all([
+    db.selectFrom('orderReturns').selectAll().where('orderId', '=', orderId).orderBy('createdAt').execute(),
+    db
+      .selectFrom('orderReturnItems as i')
+      .innerJoin('orderReturns as r', 'r.id', 'i.returnId')
+      .selectAll('i')
+      .where('r.orderId', '=', orderId)
+      .orderBy('i.position')
+      .execute(),
+  ]);
+  return returns.map((r) => ({
+    id: r.id,
+    returnedTotal: Number(r.returnedTotal),
+    takenTotal: Number(r.takenTotal),
+    difference: Number(r.difference),
+    paymentMethod: r.paymentMethod,
+    note: r.note,
+    createdByEmail: r.createdByEmail,
+    createdAt: r.createdAt.toISOString(),
+    items: items
+      .filter((i) => i.returnId === r.id)
+      .map((i) => ({
+        kind: i.kind,
+        condition: i.condition,
+        name: i.name,
+        variantLabel: i.variantLabel,
+        code: i.code,
+        quantity: i.quantity,
+        lineTotal: Number(i.lineTotal),
+      })),
+  }));
 }

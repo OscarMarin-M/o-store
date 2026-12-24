@@ -121,7 +121,16 @@ export class CustomersService {
           .where('o.status', '!=', 'cancelled');
       return [
         orders().select(eb.fn.countAll().as('n')).as('orderCount'),
-        orders().select(sql<string>`coalesce(sum(o.total), 0)`.as('s')).as('totalSpent'),
+        orders()
+          .select((o) => {
+            // Lo que pagó de más o se le devolvió en cambios posteriores.
+            const returns = o
+              .selectFrom('orderReturns as r')
+              .whereRef('r.orderId', '=', 'o.id')
+              .select(sql<string>`coalesce(sum(r.difference), 0)`.as('d'));
+            return sql<string>`coalesce(sum(o.total + ${returns}), 0)`.as('s');
+          })
+          .as('totalSpent'),
         orders().select((inner) => inner.fn.max('o.createdAt').as('m')).as('lastOrderAt'),
       ];
     });
