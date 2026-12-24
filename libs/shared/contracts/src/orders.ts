@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { documentSchema, emailSchema, optionalText, phoneSchema } from './customers';
+import { missingAddressText } from './delivery';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
 import { paymentReferenceSchema, type PaymentProofDto } from './payments';
@@ -212,11 +213,13 @@ const orderFields = {
 };
 
 function checkOrder(
-  o: { deliveryType: DeliveryType; deliveryAddress: string | null; items?: OrderItemInput[] },
+  o: { deliveryType: DeliveryType; deliveryMethodId: string | null; deliveryAddress: string | null; items?: OrderItemInput[] },
   ctx: z.RefinementCtx,
 ): void {
-  if (o.deliveryType === 'delivery' && !o.deliveryAddress) {
-    ctx.addIssue({ code: 'custom', path: ['deliveryAddress'], message: 'Escribe la dirección de envío' });
+  // Con una forma configurada lo comprueban la API y el formulario: solo ella sabe
+  // si pide una dirección o quién recoge la encomienda.
+  if (o.deliveryType === 'delivery' && !o.deliveryMethodId && !o.deliveryAddress) {
+    ctx.addIssue({ code: 'custom', path: ['deliveryAddress'], message: missingAddressText(false) });
   }
   const seen = new Set<string>();
   o.items?.forEach((item, i) => {

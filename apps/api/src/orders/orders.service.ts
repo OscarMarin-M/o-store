@@ -19,6 +19,7 @@ import {
   ORDER_STATUS_LABELS,
   deliveryCost,
   fieldError,
+  missingAddressText,
   type CheckoutInput,
   type CheckoutResultDto,
   type DesignExtension,
@@ -1163,7 +1164,7 @@ export class OrdersService {
         throw new BadRequestException(fieldError('deliveryCarrier', 'Escribe la empresa de transporte que prefieres'));
       }
       if (!input.deliveryAddress) {
-        throw new BadRequestException(fieldError('deliveryAddress', 'Escribe la dirección de entrega'));
+        throw new BadRequestException(fieldError('deliveryAddress', missingAddressText(method.asksCarrier)));
       }
     }
     const computed = deliveryCost(method, zone?.id ?? null, subtotalCents / 100) ?? 0;

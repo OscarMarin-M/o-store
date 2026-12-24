@@ -86,6 +86,14 @@ export interface DeliveryMethodDto extends OtaDeliveryMethodDto {
 }
 
 /**
+ * Aviso cuando falta `deliveryAddress`. En una encomienda ese dato no es una
+ * dirección, sino quién recoge en la terminal: pedir «la dirección» confunde.
+ */
+export function missingAddressText(asksCarrier: boolean): string {
+  return asksCarrier ? 'Escribe quién recoge la encomienda' : 'Escribe la dirección de entrega';
+}
+
+/**
  * Costo de envío de un pedido, en BOB: el de la zona (o el de la forma si no
  * tiene zonas), y 0 si el subtotal alcanza el envío gratis. null = falta elegir
  * la zona. Lo usan la API (que es quien cobra) y las tiendas (para mostrarlo).
