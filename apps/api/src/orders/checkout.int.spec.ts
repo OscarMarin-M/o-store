@@ -185,6 +185,13 @@ describe('compra en la tienda pública (Postgres en memoria)', () => {
     const base = { deliveryMethodId: encomienda.id, deliveryZoneId: null, deliveryCity: 'Santa Cruz', deliveryAddress: 'Recoge Ana Pérez, CI 1234567' };
     const noCarrier = await rejection(orders.checkout(storeId, guest(base)));
     expect(fieldsOf(noCarrier)).toEqual({ deliveryCarrier: 'Escribe la empresa de transporte que prefieres' });
+    // En una encomienda no se pide una dirección, sino quién recoge: igual en la tienda y en el admin.
+    const nobody = { ...base, deliveryCarrier: 'Trans Copacabana', deliveryAddress: null };
+    const asksWho = { deliveryAddress: 'Escribe quién recoge la encomienda' };
+    expect(fieldsOf(await rejection(orders.checkout(storeId, guest(nobody))))).toEqual(asksWho);
+    const items = [{ productId: polera.id, quantity: 1 }];
+    const byHand = orderInputSchema.parse({ ...nobody, customerName: 'Ana', deliveryType: 'delivery', items });
+    expect(fieldsOf(await rejection(orders.create(storeId, byHand, { id: '11111111-1111-4111-8111-111111111111', email: 'equipo@tienda.bo' })))).toEqual(asksWho);
     const { order } = await orders.checkout(storeId, guest({ ...base, deliveryCarrier: 'Trans Copacabana', items: [{ productId: polera.id, quantity: 1 }] }));
     expect(order).toMatchObject({ deliveryCity: 'Santa Cruz', deliveryCarrier: 'Trans Copacabana', deliveryCost: 10, total: 110 });
   });

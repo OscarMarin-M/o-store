@@ -18,6 +18,7 @@ import {
   deliveryCost,
   formatOrderNumber,
   issuesToFields,
+  missingAddressText,
   orderInputSchema,
   orderUpdateSchema,
   type CustomerDto,
@@ -344,8 +345,13 @@ export class OrderFormPage {
     const parsed = order
       ? orderUpdateSchema.safeParse({ ...base, version: order.version, ...(this.itemsEditable() ? { items } : {}) })
       : orderInputSchema.safeParse({ ...base, items, paymentMethod: this.alreadyPaid() ? this.paymentMethod() : null });
-    if (!parsed.success) {
-      this.showErrors(issuesToFields(parsed.error.issues));
+    const method = this.method();
+    const noAddress = method?.type === 'delivery' && !base.deliveryAddress.trim();
+    if (!parsed.success || noAddress) {
+      this.showErrors({
+        ...(parsed.success ? {} : issuesToFields(parsed.error.issues)),
+        ...(noAddress ? { deliveryAddress: missingAddressText(method.asksCarrier) } : {}),
+      });
       return;
     }
     if (this.methods().length && !this.methodId()) {

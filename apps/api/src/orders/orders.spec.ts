@@ -97,6 +97,9 @@ describe('entrada de pedido', () => {
     const result = orderInputSchema.safeParse({ ...base, deliveryType: 'delivery' });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].path).toEqual(['deliveryAddress']);
+    // Con una forma de entrega decide la API, que sabe si pide dirección o quién recoge.
+    const deliveryMethodId = '00000000-0000-4000-8000-000000000001';
+    expect(orderInputSchema.safeParse({ ...base, deliveryType: 'delivery', deliveryMethodId }).success).toBe(true);
   });
 
   it('no acepta el mismo producto dos veces ni pedidos vacíos', () => {

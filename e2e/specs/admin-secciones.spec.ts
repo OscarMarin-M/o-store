@@ -39,6 +39,33 @@ test.describe('Secciones del admin @movil', () => {
     });
   }
 
+  test('en una encomienda pide quién recoge, no una dirección', async ({ page }) => {
+    // La forma de entrega es simulada y nada llega a guardarse: no depende de los datos de la tienda.
+    const method = {
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'Encomienda simulada',
+      type: 'delivery',
+      price: 10,
+      freeFrom: null,
+      pickupAddress: null,
+      instructions: null,
+      asksCity: true,
+      asksCarrier: true,
+      active: true,
+      zones: [],
+    };
+    await page.route('**/delivery-methods', (route) => route.fulfill({ json: [method] }));
+    await page.route('**/api/stores/*/orders', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+    await signInAdmin(page, 'ownerPrueba');
+    await page.goto(`${env.adminUrl}/tienda/${storeId(STORES.prueba)}/pedidos/nuevo`);
+    await page.getByRole('radio', { name: /Encomienda simulada/ }).check();
+    await page.locator('header').getByRole('button', { name: /Registrar|Guardar/ }).click();
+    // Junto a los demás errores, en el mismo intento.
+    await expect(page.getByText('Escribe el nombre del cliente')).toBeVisible();
+    await expect(page.getByText('Escribe quién recoge la encomienda')).toBeVisible();
+    await expect(page.getByText(/Escribe la dirección/)).toHaveCount(0);
+  });
+
   test('reportes descarga un CSV para Excel', async ({ page }) => {
     await signInAdmin(page, 'ownerPrueba');
     await page.goto(`${env.adminUrl}/tienda/${storeId(STORES.prueba)}/reportes`);

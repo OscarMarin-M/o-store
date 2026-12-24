@@ -19,6 +19,7 @@ import {
   deliveryCost,
   isApiError,
   issuesToFields,
+  missingAddressText,
   type DeliveryMethodDto,
 } from '@o-stores/contracts';
 import { Cart, CatalogApi, MyOrders, SfPhoto, StoreContext, formatBs } from '@o-stores/storefront-core';
@@ -163,9 +164,7 @@ export class CheckoutPage {
     if (m?.zones.length && !this.zoneId()) extra['deliveryZoneId'] = 'Elige tu zona';
     if (delivery && m.asksCity && !c.city.trim()) extra['deliveryCity'] = 'Elige el departamento';
     if (delivery && m.asksCarrier && !c.carrier.trim()) extra['deliveryCarrier'] = 'Escribe la empresa de transporte';
-    if (delivery && !c.address.trim()) {
-      extra['deliveryAddress'] = m.asksCarrier ? 'Escribe quién recoge la encomienda' : 'Escribe la dirección de entrega';
-    }
+    if (delivery && !c.address.trim()) extra['deliveryAddress'] = missingAddressText(m.asksCarrier);
     if (!parsed.success || Object.keys(extra).length) {
       this.show({ ...(parsed.success ? {} : issuesToFields(parsed.error.issues, 2)), ...extra });
       return;
