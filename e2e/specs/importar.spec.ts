@@ -7,14 +7,16 @@ import { archive, openAdmin, owner, shot, type TestProduct } from '../support/sh
 test.describe.serial('Importar productos (tienda prueba)', () => {
   test.skip(!env.canWrite, 'Escribe en la base: npm run e2e:local o E2E_ESCRIBIR=1');
 
+  /** Marca propia: `RUN` lo comparten las pruebas que corren a la vez, y limpiar por él archivaría sus productos. */
+  const TAG = `Imp-${RUN}`;
   type Listed = TestProduct & { name: string; status: string; totalStock: number; categoryId: string | null };
   const find = async (text: string) => (await owner<{ items: Listed[] }>('GET', `products?q=${encodeURIComponent(text)}&pageSize=100`)).items;
-  const kitsune = `Polera Kitsune ${RUN}`;
-  const category = `Importada ${RUN}`;
+  const kitsune = `Polera Kitsune ${TAG}`;
+  const category = `Importada ${TAG}`;
   const csv = (rows: string[]) => ({ name: 'lista.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\r\n')) });
 
   test.afterAll(async () => {
-    await archive(...(await find(RUN)));
+    await archive(...(await find(TAG)));
     for (const c of (await owner<{ id: string; name: string }[]>('GET', 'categories')).filter((x) => x.name === category)) {
       await owner('DELETE', `categories/${c.id}`);
     }
@@ -38,13 +40,13 @@ test.describe.serial('Importar productos (tienda prueba)', () => {
     await expect(page.getByText('Ese archivo no es una hoja de cálculo.')).toBeVisible();
 
     // 58 productos bien (más de un lote), uno con dos tallas, y dos filas con problemas.
-    const stickers = Array.from({ length: 57 }, (_, i) => `Sticker ${i} ${RUN};5;;;`);
+    const stickers = Array.from({ length: 57 }, (_, i) => `Sticker ${i} ${TAG};5;;;`);
     const file = csv([
       'Nombre;Precio;Stock;Talla;Categoría;Proveedor',
       `${kitsune};120,50;4;M;${category}`,
       `${kitsune};130;6;L;${category}`,
-      `Sin precio ${RUN};;1;;`,
-      `Raro ${RUN};diez;1;;`,
+      `Sin precio ${TAG};;1;;`,
+      `Raro ${TAG};diez;1;;`,
       ...stickers,
     ]);
     await input.setInputFiles(file);
@@ -55,7 +57,7 @@ test.describe.serial('Importar productos (tienda prueba)', () => {
     await expect(page.getByText('No usamos la columna Proveedor.')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(kitsune) })).toContainText(/120,50 a .*130,00/);
     await shot(page, 'importar-revision');
-    expect(await find(RUN)).toHaveLength(0);
+    expect(await find(TAG)).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Importar 58 productos' }).last().click();
     await expect(page.getByRole('heading', { name: 'Se importaron 58 productos' })).toBeVisible();
@@ -75,11 +77,11 @@ test.describe.serial('Importar productos (tienda prueba)', () => {
   });
 
   test('dos importaciones a la vez guardan cada producto una sola vez', async () => {
-    const products = Array.from({ length: 10 }, (_, i) => ({ row: i + 2, product: { name: `Doble ${i} ${RUN}`, price: 5 } }));
+    const products = Array.from({ length: 10 }, (_, i) => ({ row: i + 2, product: { name: `Doble ${i} ${TAG}`, price: 5 } }));
     const send = () => owner<{ results: { status: string }[] }>('POST', 'products/import', { dryRun: false, products });
     const [a, b] = await Promise.all([send(), send()]);
     expect([a.results[0].status, b.results[0].status].sort()).toEqual(['created', 'exists']);
-    expect(await find(`Doble 3 ${RUN}`)).toHaveLength(1);
+    expect(await find(`Doble 3 ${TAG}`)).toHaveLength(1);
   });
 
   test('en el celular se pega desde Excel y cabe en 360 px', async ({ page }) => {
@@ -90,7 +92,7 @@ test.describe.serial('Importar productos (tienda prueba)', () => {
       const data = new DataTransfer();
       data.setData('text/plain', text);
       window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
-    }, `Nombre\tPrecio\tStock\nTaza pegada ${RUN}\t45\t3\nTaza mala ${RUN}\t\t3\n`);
+    }, `Nombre\tPrecio\tStock\nTaza pegada ${TAG}\t45\t3\nTaza mala ${TAG}\t\t3\n`);
     await expect(page.getByRole('button', { name: 'Importar 1 producto' })).toBeEnabled();
     await expectNoHorizontalOverflow(page);
     await shot(page, 'importar-movil');
