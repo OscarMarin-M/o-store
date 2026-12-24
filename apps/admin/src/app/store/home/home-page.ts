@@ -95,8 +95,8 @@ export class HomePage {
       tasks.push({
         icon: 'schedule',
         text: `${plural(a.expiringSoon, 'pedido sin pagar se cancela', 'pedidos sin pagar se cancelan')} solo en menos de 6 horas`,
-        action: 'Ver',
-        view: 'to_collect',
+        action: 'Escribirles',
+        view: 'expiring',
       });
     return tasks;
   });

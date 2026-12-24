@@ -135,6 +135,30 @@ export class OrdersController {
     return this.orders.updateShipment(storeId, orderId, body, user);
   }
 
+  /** Se abrió WhatsApp para recordarle el pago al cliente. */
+  @Post(':orderId/payment-reminder')
+  @HttpCode(200)
+  @Roles('store_owner', 'store_staff')
+  markReminded(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.markReminded(storeId, orderId, user);
+  }
+
+  /** «Dar 24 h más» a un pedido sin pagar. */
+  @Post(':orderId/hold')
+  @HttpCode(200)
+  @Roles('store_owner', 'store_staff')
+  extendHold(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.extendHold(storeId, orderId, user);
+  }
+
   @Post(':orderId/notes')
   @Roles('store_owner', 'store_staff')
   addNote(

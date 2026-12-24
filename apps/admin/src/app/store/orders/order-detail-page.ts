@@ -39,6 +39,7 @@ import { onOrderNews } from '../../core/order-alerts.service';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
+import { ExpiryActions } from './expiry-actions';
 import { OrdersApi, STATUS_TONES } from './orders-api';
 import { ListMemory } from '../../core/list-memory';
 import { AttentionService } from '../../core/attention.service';
@@ -89,7 +90,7 @@ const BANK_METHODS: readonly PaymentMethod[] = ['qr', 'transfer'];
 
 @Component({
   selector: 'os-order-detail-page',
-  imports: [MatButtonModule, MatMenuModule, RouterLink, OS_UI],
+  imports: [ExpiryActions, MatButtonModule, MatMenuModule, RouterLink, OS_UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrl: './order-detail-page.scss',

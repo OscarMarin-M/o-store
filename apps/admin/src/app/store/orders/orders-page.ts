@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -13,11 +13,12 @@ import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { onOrderNews } from '../../core/order-alerts.service';
 import { OS_UI, injectListState, listData } from '../../ui/ui';
+import { ExpiryActions, timeLeft } from './expiry-actions';
 import { OrdersApi, STATUS_TONES, VIEW_FILTERS } from './orders-api';
 
 @Component({
   selector: 'os-orders-page',
-  imports: [MatButtonModule, RouterLink, OS_UI],
+  imports: [ExpiryActions, MatButtonModule, RouterLink, OS_UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-page.html',
   styleUrl: './orders-page.scss',
@@ -69,8 +70,17 @@ export class OrdersPage {
     () => this.views.find((v) => v.value === this.list.filters().vista)?.label.toLowerCase() ?? '',
   );
 
+  /** «Por vencer» se ordena por lo que falta y cambia dos columnas por el plazo y sus botones. */
+  protected readonly expiring = computed(() => this.list.filters().vista === 'expiring');
+  private readonly now = signal(Date.now());
+  protected readonly left = (iso: string) => timeLeft(iso, this.now());
+  /** Menos de 6 horas, como el aviso de Inicio. */
+  protected readonly soon = (iso: string) => Date.parse(iso) - this.now() < 6 * 3_600_000;
+
   constructor() {
     onOrderNews(() => this.orders.reload());
+    const clock = setInterval(() => this.now.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
   }
 
   protected open(id: string): void {

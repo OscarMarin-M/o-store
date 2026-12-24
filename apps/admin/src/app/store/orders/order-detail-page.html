@@ -64,6 +64,12 @@
         @if (o.status === 'cancelled') {
           <os-notice class="message" kind="warning">Pedido cancelado. El stock de sus productos volvió al catálogo.</os-notice>
         }
+        @if (!panel() && o.expiresAt; as at) {
+          <os-notice class="message" kind="info">
+            Si no se paga, se cancela solo el {{ when(at) }} y su stock vuelve al catálogo.
+            <os-expiry-actions [order]="o" (changed)="order.set($event)" />
+          </os-notice>
+        }
         @if (panel() !== 'paid' && o.status === 'pending_payment' && o.paymentProof; as proof) {
           <os-notice class="message" kind="warning">
             El cliente subió su comprobante ({{ when(proof.at) }}){{ o.paymentReference ? ' con el n.º de transacción ' + o.paymentReference : '' }}.

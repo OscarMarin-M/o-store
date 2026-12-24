@@ -122,6 +122,8 @@ export function isCarrierDispatch(order: { status: OrderStatus; deliveryCarrier:
 /** Vistas de la lista de pedidos: qué estados entran en cada una (más la regla de encomiendas, ver isCarrierDispatch). */
 export const ORDER_VIEWS = {
   open: ['pending_payment', 'paid', 'preparing', 'ready_for_pickup', 'shipped'],
+  /** De los sin pagar, los que se cancelan solos (ver `expiresAt`); el que vence antes, primero. */
+  expiring: ['pending_payment'],
   to_collect: ['pending_payment'],
   to_prepare: ['paid', 'preparing'],
   to_deliver: ['ready_for_pickup', 'shipped'],
@@ -327,6 +329,9 @@ export const orderNoteInputSchema = z.strictObject({
 });
 export type OrderNoteInput = z.infer<typeof orderNoteInputSchema>;
 
+/** Horas que se le suman a un pedido sin pagar con «Dar 24 h más». */
+export const HOLD_HOURS = 24;
+
 export const ORDER_SORTS = ['createdAt', 'number', 'total'] as const;
 export type OrderSort = (typeof ORDER_SORTS)[number];
 
@@ -361,6 +366,10 @@ export interface OrderListItemDto {
   itemCount: number;
   /** Espera el pago y el cliente ya subió el comprobante: hay que revisarlo. */
   proofToReview: boolean;
+  /** Cuándo se cancela solo si no se paga; null si no vence. */
+  expiresAt: string | null;
+  /** Última vez que se le recordó el pago por WhatsApp. */
+  remindedAt: string | null;
   createdAt: string;
 }
 
@@ -468,6 +477,10 @@ export interface OrderDto {
   exchangeRate: number | null;
   paymentMethod: PaymentMethod | null;
   paidAt: string | null;
+  /** Cuándo se cancela solo si no se paga; null si no vence. */
+  expiresAt: string | null;
+  /** Última vez que se le recordó el pago por WhatsApp. */
+  remindedAt: string | null;
   /** Comprobante de pago que subió el cliente (pago con QR). */
   paymentProof: PaymentProofDto | null;
   /** N.º de transacción del banco (normalizado), del cliente o del equipo al confirmar. */

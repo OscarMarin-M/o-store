@@ -30,6 +30,7 @@ import {
 import { sql, type QueryCreator, type RawBuilder } from 'kysely';
 import { TenantDbService } from '../catalog/tenant-db.service';
 import { loadCostBook, type CostBook } from '../inventory/cost-book';
+import { expirySql } from '../orders/order-expiry';
 import type { TenantDB } from '../database/types';
 
 type Db = QueryCreator<TenantDB>;
@@ -572,16 +573,15 @@ export class ReportsService {
   }
 
   private async attention(db: Db, unpaidHours: number | null, now: Date): Promise<StoreHomeDto['attention']> {
-    // Vence en menos de 6 h: creado antes de ahora + 6 h − plazo.
-    const cutoff = unpaidHours === null ? null : new Date(now.getTime() + (6 - unpaidHours) * 3_600_000);
+    const soon = new Date(now.getTime() + 6 * 3_600_000);
     const row = await db
       .selectFrom('orders')
       .select([
         sql<string>`count(*) filter (where status = 'pending_payment' and payment_proof_at is not null)`.as('toReview'),
         sql<string>`count(*) filter (where status in ('paid', 'preparing'))`.as('toPrepare'),
         sql<string>`count(*) filter (where status in ('ready_for_pickup', 'shipped') and not (status = 'shipped' and delivery_carrier is not null))`.as('toDeliver'),
-        (cutoff
-          ? sql<string>`count(*) filter (where status = 'pending_payment' and channel in (${sql.join([...STORE_CHANNELS])}) and payment_proof_at is null and created_at < ${cutoff})`
+        (unpaidHours
+          ? sql<string>`count(*) filter (where status = 'pending_payment' and channel in (${sql.join([...STORE_CHANNELS])}) and payment_proof_at is null and ${expirySql('orders', unpaidHours)} < ${soon})`
           : sql<string>`0`
         ).as('expiringSoon'),
       ])

@@ -163,6 +163,9 @@ export interface OrdersTable {
   /** N.º de transacción del banco, normalizado (migración 0015). */
   paymentReference: string | null;
   paymentProofSha256: string | null;
+  /** Rescate de pedidos sin pagar (migración 0016). */
+  paymentRemindedAt: Date | null;
+  holdUntil: Date | null;
   shipmentReference: string | null;
   shipmentPhotoPath: string | null;
   shipmentNote: string | null;

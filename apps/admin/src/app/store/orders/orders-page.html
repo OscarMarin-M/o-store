@@ -46,12 +46,20 @@
             <table class="os-table">
               <thead>
                 <tr>
-                  <th osSort="number" [list]="list">Pedido</th>
-                  <th scope="col">Cliente</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Entrega</th>
-                  <th osSort="total" [list]="list" class="os-num">Total</th>
-                  <th osSort="createdAt" [list]="list" class="os-num">Registrado</th>
+                  @if (expiring()) {
+                    <th scope="col">Pedido</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col" class="os-num">Total</th>
+                    <th scope="col">Se cancela en</th>
+                    <th scope="col">Antes de que venza</th>
+                  } @else {
+                    <th osSort="number" [list]="list">Pedido</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Entrega</th>
+                    <th osSort="total" [list]="list" class="os-num">Total</th>
+                    <th osSort="createdAt" [list]="list" class="os-num">Registrado</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -67,6 +75,17 @@
                         <span class="os-muted os-mono">{{ o.customerPhone }}</span>
                       }
                     </td>
+                    @if (expiring()) {
+                      <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
+                      <td data-label="Se cancela en">
+                        @if (o.expiresAt; as at) {
+                          <os-badge [tone]="soon(at) ? 'warning' : 'neutral'">{{ left(at) }}</os-badge>
+                          <span class="os-muted due">{{ when(at) }}</span>
+                        }
+                      </td>
+                      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                      <td (click)="$event.stopPropagation()"><os-expiry-actions [order]="o" (changed)="orders.reload()" /></td>
+                    } @else {
                     <td>
                       <os-badge [tone]="statusTones[o.status]">{{ statusLabels[o.status] }}</os-badge>
                       @if (o.proofToReview) {
@@ -78,6 +97,7 @@
                     </td>
                     <td class="os-num" data-label="Total">{{ money(o.total) }}</td>
                     <td class="os-num os-muted" data-label="Registrado">{{ when(o.createdAt) }}</td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -88,6 +108,11 @@
           <os-empty icon="search_off" [heading]="'Ningún pedido coincide con «' + list.q() + '»'">
             Busca por número (#0012), nombre, teléfono o correo del cliente.
             <button mat-button osEmptyAction type="button" (click)="list.clearFilters()"><mat-icon>filter_alt_off</mat-icon>Quitar filtros</button>
+          </os-empty>
+        } @else if (expiring()) {
+          <os-empty icon="task_alt" heading="Ningún pedido está por vencer">
+            Aquí salen los de la tienda online que esperan el pago, para que puedas escribirle al cliente antes de que se cancelen solos. El plazo se cambia en Ajustes.
+            <button mat-button osEmptyAction type="button" (click)="list.setFilter('vista', 'open')"><mat-icon>list</mat-icon>Ver los que están en curso</button>
           </os-empty>
         } @else if (list.filters().vista !== 'all') {
           <os-empty icon="task_alt" [heading]="'No hay pedidos ' + viewLabel()">

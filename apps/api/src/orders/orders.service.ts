@@ -9,12 +9,12 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import {
   COUNTER_CUSTOMER_NAME,
+  HOLD_HOURS,
   type CounterSaleInput,
   MAX_UNITS_PER_PRODUCT,
   ORDER_VIEWS,
   STORE_CHANNELS,
   canTransition,
-  isStoreChannel,
   lineOverLimit,
   ORDER_STATUS_LABELS,
   deliveryCost,
@@ -57,6 +57,7 @@ import { searchTerm } from '../customers/customers.service';
 import { DesignFilesService } from './design-files.service';
 import { loadMethods } from '../delivery/delivery.service';
 import type { OrderItemsTable, OrdersTable, TenantDB } from '../database/types';
+import { expiryOf, expirySql } from './order-expiry';
 import { cents, fromCents, orderTotals } from './order-money';
 
 type Db = QueryCreator<TenantDB>;
@@ -128,6 +129,7 @@ export class OrdersService {
 
   async list(storeId: string, query: OrderListQuery): Promise<OrderListDto> {
     const { db, schema } = await this.tenants.forStore(storeId);
+    const hours = await this.unpaidHours(db);
     let base = db
       .selectFrom('orders as o')
       .where((eb) => {
@@ -136,6 +138,10 @@ export class OrdersService {
         // Encomienda despachada (isCarrierDispatch): terminada para la tienda.
         if (query.view === 'open' || query.view === 'to_deliver') return eb.and([inView, eb.not(dispatched)]);
         if (query.view === 'delivered') return eb.or([inView, dispatched]);
+        // Los que se cancelan solos (expiryOf); ninguno si la tienda no pone plazo.
+        if (query.view === 'expiring') {
+          return hours ? eb.and([inView, eb('o.channel', 'in', [...STORE_CHANNELS]), eb('o.paymentProofAt', 'is', null)]) : eb.lit(false);
+        }
         return inView;
       });
     if (query.customerId) base = base.where('o.customerId', '=', query.customerId);
@@ -160,7 +166,10 @@ export class OrdersService {
             'o.deliveryType',
             'o.deliveryCity',
             'o.total',
+            'o.channel',
             'o.paymentProofAt',
+            'o.paymentRemindedAt',
+            'o.holdUntil',
             'o.createdAt',
           ])
           .select((eb) =>
@@ -171,6 +180,8 @@ export class OrdersService {
               .as('itemCount'),
           )
           .$call((q) => {
+            // Aquí solo importa a quién escribirle primero.
+            if (query.view === 'expiring' && hours) return q.orderBy(expirySql('o', hours));
             switch (query.sort) {
               case 'number':
                 return q.orderBy('o.number', query.dir);
@@ -193,9 +204,16 @@ export class OrdersService {
         total: Number(r.total),
         itemCount: Number(r.itemCount ?? 0),
         proofToReview: r.status === 'pending_payment' && r.paymentProofAt !== null,
+        expiresAt: expiryOf(r, hours)?.toISOString() ?? null,
+        remindedAt: r.paymentRemindedAt?.toISOString() ?? null,
         createdAt: r.createdAt.toISOString(),
       }),
     );
+  }
+
+  /** Plazo de Ajustes para pagar un pedido de la tienda; null = no vencen. */
+  private async unpaidHours(db: Db): Promise<number | null> {
+    return (await db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow()).unpaidOrderHours;
   }
 
   async get(storeId: string, orderId: string): Promise<OrderDto> {
@@ -575,12 +593,12 @@ export class OrdersService {
     const byHash = new Map(tokens.map((t) => [tokenHash(t), t]));
     const orders = await db
       .selectFrom('orders')
-      .select(['id', 'number', 'status', 'total', 'channel', 'accessTokenHash', 'paymentProofAt', 'createdAt'])
+      .select(['id', 'number', 'status', 'total', 'channel', 'accessTokenHash', 'paymentProofAt', 'holdUntil', 'createdAt'])
       .where('accessTokenHash', 'in', [...byHash.keys()])
       .orderBy('createdAt', 'desc')
       .execute();
     if (!orders.length) return [];
-    const [items, settings] = await Promise.all([
+    const [items, hours] = await Promise.all([
       db
         .selectFrom('orderItems as i')
         .leftJoin('products as p', 'p.id', 'i.productId')
@@ -588,12 +606,10 @@ export class OrdersService {
         .where('i.orderId', 'in', orders.map((o) => o.id))
         .orderBy('i.position')
         .execute(),
-      db.selectFrom('settings').select('unpaidOrderHours').executeTakeFirstOrThrow(),
+      this.unpaidHours(db),
     ]);
-    const hours = settings.unpaidOrderHours;
     return orders.map((o) => {
       const lines = items.filter((i) => i.orderId === o.id);
-      const waiting = o.status === 'pending_payment' && isStoreChannel(o.channel) && hours && !o.paymentProofAt;
       return {
         token: byHash.get(o.accessTokenHash ?? '') ?? '',
         number: o.number,
@@ -602,7 +618,7 @@ export class OrdersService {
         itemCount: lines.reduce((n, i) => n + i.quantity, 0),
         coverUrl: photoAt(this.config.publicAssetUrl(lines[0]?.images?.[0] ?? null), 640),
         proofSent: o.status === 'pending_payment' && o.paymentProofAt !== null,
-        expiresAt: waiting ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString() : null,
+        expiresAt: expiryOf(o, hours)?.toISOString() ?? null,
         createdAt: o.createdAt.toISOString(),
       };
     });
@@ -758,18 +774,14 @@ export class OrdersService {
    */
   async expireUnpaid(storeId: string, now = new Date()): Promise<number> {
     const tenant = await this.tenants.forStore(storeId);
-    const { unpaidOrderHours: hours } = await tenant.db
-      .selectFrom('settings')
-      .select('unpaidOrderHours')
-      .executeTakeFirstOrThrow();
+    const hours = await this.unpaidHours(tenant.db);
     if (!hours) return 0;
-    const limit = new Date(now.getTime() - hours * 3_600_000);
     const due = await tenant.db
       .selectFrom('orders')
       .select('id')
       .where('status', '=', 'pending_payment')
       .where('channel', 'in', [...STORE_CHANNELS])
-      .where('createdAt', '<', limit)
+      .where(expirySql('orders', hours), '<', now)
       // Un pedido con comprobante espera a que la tienda lo revise.
       .where('paymentProofAt', 'is', null)
       .execute();
@@ -778,8 +790,9 @@ export class OrdersService {
       await tenant.conn.transaction().execute(async (trx) => {
         const db = trx.withSchema(tenant.schema);
         const current = await db.selectFrom('orders').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
-        // Pudo pagarse o cancelarse mientras tanto.
-        if (!current || current.status !== 'pending_payment' || current.paymentProofAt) return;
+        // Pudo pagarse, cancelarse o recibir más tiempo mientras tanto.
+        const expires = current && expiryOf(current, hours);
+        if (!expires || expires >= now) return;
         await recordStock(db, await this.releaseStock(db, await this.itemRows(db, id)), { reason: 'cancel', orderId: id, origin: 'system' });
         await db
           .updateTable('orders')
@@ -790,7 +803,9 @@ export class OrdersService {
           type: 'status',
           fromStatus: 'pending_payment',
           toStatus: 'cancelled',
-          message: `Cancelado solo: no se pagó en ${hours} ${hours === 1 ? 'hora' : 'horas'}`,
+          message: current.holdUntil
+            ? 'Cancelado solo: no se pagó en el tiempo extra que se le dio'
+            : `Cancelado solo: no se pagó en ${hours} ${hours === 1 ? 'hora' : 'horas'}`,
         }, 'system');
         cancelled++;
       });
@@ -853,6 +868,37 @@ export class OrdersService {
     // Con Ota activo, el cliente recibe el aviso por WhatsApp sin que nadie lo envíe a mano.
     this.assistant?.orderStatusChanged(storeId, order);
     return order;
+  }
+
+  /** Se le recordó el pago por WhatsApp (se abrió el chat con el mensaje escrito). No sube la versión. */
+  async markReminded(storeId: string, orderId: string, user: AuthUser): Promise<OrderDto> {
+    return this.beforeExpiry(storeId, orderId, async (db) => {
+      await db.updateTable('orders').set({ paymentRemindedAt: new Date() }).where('id', '=', orderId).execute();
+      await this.event(db, orderId, user, { type: 'note', message: 'Se le recordó el pago por WhatsApp' }, 'admin');
+    });
+  }
+
+  /** Le da más tiempo a un pedido sin pagar, contado desde que vencía. */
+  async extendHold(storeId: string, orderId: string, user: AuthUser): Promise<OrderDto> {
+    return this.beforeExpiry(storeId, orderId, async (db, expires) => {
+      // Ya vencido pero aún sin cancelar (la tarea pasa cada 10 min): cuenta desde ahora.
+      const from = Math.max(expires.getTime(), Date.now());
+      await db.updateTable('orders').set({ holdUntil: new Date(from + HOLD_HOURS * 3_600_000) }).where('id', '=', orderId).execute();
+      await this.event(db, orderId, user, { type: 'note', message: `Se le dieron ${HOLD_HOURS} horas más para pagar` }, 'admin');
+    });
+  }
+
+  private async beforeExpiry(storeId: string, orderId: string, act: (db: Db, expires: Date) => Promise<void>): Promise<OrderDto> {
+    const tenant = await this.tenants.forStore(storeId);
+    await tenant.conn.transaction().execute(async (trx) => {
+      const db = trx.withSchema(tenant.schema);
+      const o = await db.selectFrom('orders').selectAll().where('id', '=', orderId).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido no encontrado');
+      const expires = expiryOf(o, await this.unpaidHours(db));
+      if (!expires) throw new ConflictException('Este pedido ya no está por vencer: se pagó, se canceló o el cliente envió su comprobante');
+      await act(db, expires);
+    });
+    return this.load(tenant.db, orderId);
   }
 
   /** Una nota en el historial no cambia el pedido: no sube la versión. */
@@ -1238,10 +1284,11 @@ export class OrdersService {
         .orderBy('seq')
         .execute(),
     ]);
-    const [designs, paymentProof, shipmentPhotoUrl] = await Promise.all([
+    const [designs, paymentProof, shipmentPhotoUrl, hours] = await Promise.all([
       Promise.all(items.map((i) => this.designs.withUrls(designList(i.designs)))),
       this.proofDto(o),
       o.shipmentPhotoPath ? this.designs.readUrl(o.shipmentPhotoPath) : Promise.resolve(null),
+      this.unpaidHours(db),
     ]);
     return {
       id: o.id,
@@ -1272,6 +1319,8 @@ export class OrdersService {
       exchangeRate: o.exchangeRate === null ? null : Number(o.exchangeRate),
       paymentMethod: o.paymentMethod,
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
+      expiresAt: expiryOf(o, hours)?.toISOString() ?? null,
+      remindedAt: o.paymentRemindedAt?.toISOString() ?? null,
       paymentProof,
       paymentReference: o.paymentReference,
       customerNote: o.customerNote,
@@ -1343,11 +1392,6 @@ export class OrdersService {
       o.shipmentPhotoPath ? this.designs.readUrl(o.shipmentPhotoPath) : Promise.resolve(null),
     ]);
     const waiting = o.status === 'pending_payment';
-    // Con comprobante enviado ya no vence: la tienda tiene que revisarlo.
-    const expires =
-      waiting && isStoreChannel(o.channel) && hours && !o.paymentProofAt
-        ? new Date(o.createdAt.getTime() + hours * 3_600_000).toISOString()
-        : null;
     const qrUrl = this.config.publicAssetUrl(settings.paymentQrPath);
     return {
       number: o.number,
@@ -1380,7 +1424,7 @@ export class OrdersService {
       payment: waiting && qrUrl ? { qrUrl, instructions: settings.paymentInstructions } : null,
       proof,
       paymentReference: o.paymentReference,
-      expiresAt: expires,
+      expiresAt: expiryOf(o, hours)?.toISOString() ?? null,
       history: events.map((e) => ({ status: e.toStatus as OrderStatus, at: e.createdAt.toISOString() })),
       createdAt: o.createdAt.toISOString(),
     };
