@@ -30,17 +30,3 @@ export const RateLimit = (perMinute: number, perHour: number) =>
 
 /** Ruta sin límite en un controlador protegido (SkipThrottle() a secas solo salta el limitador «default»). */
 export const NoRateLimit = () => SkipThrottle({ minute: true, hour: true });
-
-/**
- * Qué proxies se creen al leer la IP real de `X-Forwarded-For` (`trust proxy` de
- * Express). Por defecto solo los locales: el servidor de la tienda reenvía /api
- * desde la misma máquina. Al desplegar, `TRUST_PROXY` con las direcciones o redes
- * de los proxies propios (p. ej. `loopback, 10.0.0.0/8`) o el número de saltos.
- * Nunca `true`: cualquiera podría inventarse su IP con esa cabecera.
- */
-export function trustProxySetting(value = process.env['TRUST_PROXY']): string | number {
-  const setting = value?.trim() || 'loopback';
-  if (/^\d+$/.test(setting)) return Number(setting);
-  if (setting === 'true') throw new Error('TRUST_PROXY=true permite falsear la IP; indica los proxies o el número de saltos');
-  return setting;
-}

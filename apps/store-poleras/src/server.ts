@@ -8,6 +8,8 @@ import express from 'express';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CursorPage, ProductCardDto, PublicCategoryDto, PublicStoreDto } from '@o-stores/contracts';
+import { storeSecurityHeaders, trustProxySetting } from '@o-stores/contracts/http-security';
+import { storeLookup } from '@o-stores/storefront-core/store-lookup';
 import {
   SITEMAP_LIMIT,
   cleanHost,
@@ -23,7 +25,24 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+app.disable('x-powered-by');
+app.set('trust proxy', trustProxySetting(process.env['TRUST_PROXY']));
+// «*»: qué dominios valen no es una lista fija, lo dice la API (checkDomain). Angular
+// avisa de ello una vez al arrancar; es lo esperado.
+const angularApp = new AngularNodeAppEngine({ allowedHosts: ['*'], trustProxyHeaders: ['x-forwarded-proto'] });
+
+type Req = express.Request;
+
+app.use((req, res, next) => {
+  res.set(storeSecurityHeaders(req.secure));
+  next();
+});
+
+/** Dominio (y puerto) que escribió el visitante. El que diga un proxy solo cuenta si es de confianza. */
+function publicHost(req: Req): string {
+  const trusted = (app.get('trust proxy fn') as (ip: string, hop: number) => boolean)(req.socket.remoteAddress ?? '', 0);
+  return (trusted && req.get('x-forwarded-host')) || (req.headers.host ?? '');
+}
 
 /**
  * /api va a la API (en producción la tienda y la API pueden vivir en máquinas
@@ -36,7 +55,8 @@ app.use('/api', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => 
     for (const [key, value] of Object.entries(req.headers)) {
       if (typeof value === 'string' && !['host', 'connection', 'content-length'].includes(key)) headers.set(key, value);
     }
-    headers.set('x-forwarded-host', req.headers.host ?? '');
+    headers.set('x-forwarded-host', publicHost(req));
+    headers.set('x-forwarded-proto', req.protocol);
     // La API limita peticiones por IP: le pasamos la del cliente sumada a la cadena.
     const forwarded = req.headers['x-forwarded-for'];
     const client = req.socket.remoteAddress ?? '';
@@ -58,24 +78,17 @@ app.use('/api', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => 
 
 // ---- Buscadores: robots.txt, sitemap.xml y dominio principal ----
 
-type Req = express.Request;
-
-/** La tienda de un host, guardada un minuto (cada visita a una página la necesita). */
-const resolved = new Map<string, { at: number; store: PublicStoreDto | null }>();
-async function resolveStore(host: string): Promise<PublicStoreDto | null> {
-  const hit = resolved.get(host);
-  if (hit && Date.now() - hit.at < 60_000) return hit.store;
-  const response = await fetch(`${apiUrl}/api/public/stores/resolve?host=${encodeURIComponent(host)}`);
+const resolveStore = storeLookup(async (host): Promise<PublicStoreDto | null> => {
+  const url = `${apiUrl}/api/public/stores/resolve?host=${encodeURIComponent(host)}`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
   if (!response.ok && response.status !== 404) throw new Error(`resolve ${response.status}`);
-  const store = response.ok ? ((await response.json()) as PublicStoreDto) : null;
-  resolved.set(host, { at: Date.now(), store });
-  return store;
-}
+  return response.ok ? ((await response.json()) as PublicStoreDto) : null;
+});
 
-const requestHost = (req: Req) => cleanHost((req.headers['x-forwarded-host'] as string | undefined) ?? req.headers.host);
+const requestHost = (req: Req) => cleanHost(publicHost(req));
 const storeFor = (req: Req) => resolveStore(isLocalHost(requestHost(req)) ? FALLBACK_HOST : requestHost(req));
 const originFor = (req: Req, store: PublicStoreDto) =>
-  storeOrigin(store.primaryDomain, (req.headers['x-forwarded-proto'] as string | undefined) ?? req.protocol, hostPort(req.headers.host));
+  storeOrigin(store.primaryDomain, req.protocol, hostPort(publicHost(req)));
 
 async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`);
@@ -121,20 +134,6 @@ app.get('/sitemap.xml', async (req, res) => {
 });
 
 /**
- * Una tienda vive en un solo dominio: quien entra por otro (el subdominio
- * cuando hay dominio propio) va al principal. 302 y no 301: el principal puede
- * cambiar y el navegador guarda los 301 para siempre. En localhost no se aplica.
- */
-async function toPrimaryDomain(req: Req, res: express.Response): Promise<boolean> {
-  const host = requestHost(req);
-  if (isLocalHost(host) || !['GET', 'HEAD'].includes(req.method)) return false;
-  const store = await resolveStore(host).catch(() => null);
-  if (!store || store.primaryDomain === host) return false;
-  res.redirect(302, originFor(req, store) + req.originalUrl);
-  return true;
-}
-
-/**
  * Serve static files from /browser
  */
 app.use(
@@ -145,17 +144,47 @@ app.use(
   }),
 );
 
+/** Dominio que no es de nadie (reservado, RFC 2606): con él, Angular pinta la página de tienda no encontrada. */
+const NO_STORE = 'sin-tienda.invalid';
+
 /**
- * Handle all other requests by rendering the Angular application.
+ * Comprueba el dominio antes de pintar nada: Angular nunca ve uno que no sea de
+ * una tienda. Además, una tienda vive en un solo dominio: quien entra por otro (el
+ * subdominio cuando hay dominio propio) va al principal. 302 y no 301: el principal
+ * puede cambiar y el navegador guarda los 301 para siempre. En localhost no se aplica.
  */
+async function checkDomain(req: Req): Promise<{ host: string; status?: 404 | 503; redirect?: string }> {
+  const host = requestHost(req);
+  const port = hostPort(publicHost(req));
+  const known = { host: port ? `${host}:${port}` : host };
+  if (isLocalHost(host)) return { host: known.host || 'localhost' };
+  try {
+    const store = await resolveStore(host);
+    if (!store) return { host: NO_STORE, status: 404 };
+    const moved = store.primaryDomain !== host && ['GET', 'HEAD'].includes(req.method);
+    return moved ? { ...known, redirect: originFor(req, store) + req.originalUrl } : known;
+  } catch {
+    // La API no responde y no conocemos el dominio: página de error, y que los buscadores vuelvan luego.
+    return { host: NO_STORE, status: 503 };
+  }
+}
+
+/** Lo demás lo pinta Angular, con el dominio y el protocolo ya comprobados como únicos datos de dirección. */
 app.use('/**', async (req, res, next) => {
-  if (await toPrimaryDomain(req, res)) return;
-  angularApp
-    .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
-    )
-    .catch(next);
+  try {
+    const { host, status, redirect } = await checkDomain(req);
+    if (redirect) return res.redirect(302, redirect);
+    const protocol = req.protocol;
+    // Con una cabecera de proxy que no espera (X-Forwarded-For), Angular deja de pintar en el servidor.
+    for (const name of Object.keys(req.headers)) if (name.startsWith('x-forwarded-')) delete req.headers[name];
+    req.headers.host = host;
+    req.headers['x-forwarded-proto'] = protocol;
+    const response = await angularApp.handle(req);
+    if (!response) return next();
+    await writeResponseToNodeResponse(status ? new Response(response.body, { status, headers: response.headers }) : response, res);
+  } catch (error) {
+    next(error);
+  }
 });
 
 /**
