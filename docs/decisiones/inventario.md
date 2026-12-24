@@ -17,6 +17,12 @@ Leer antes de tocar `inventory`, `reports`, Vender, Compras o Inicio.
 
 - Cambios y devoluciones (2026-12-24): lo que vuelve al stock regresa a la compra de la que salió, así que su costo deja de contar como vendido; lo dañado no vuelve y su costo pasa a perdido. En Reportes, `income` junta ventas y cambios: es la única fuente de totales, gráfico y desgloses, y un cambio cuenta el día en que se hace. El pedido promedio solo mira pedidos.
 
+## Gastos
+
+- Gastos del negocio (Oscar 2026-12-24): Resumen › Gastos, solo el dueño, mes a mes y en una sola pantalla (migración `tenant/base/0019_expenses.sql`). Solo lo que no es mercadería: el costo de los productos va en Compras y ya se descuenta en la ganancia; anotarlo en los dos sitios lo contaría dos veces.
+- Los que se repiten («Lo pago todos los meses») se copian al mes siguiente con un clic. Cada copia recuerda de cuál salió (`copied_from`, único): pulsar dos veces no los duplica.
+- Reportes añade «Gastos» y, si hay ganancia calculada, «Te queda» (ganancia menos gastos). Sin costos registrados no se muestra «Te queda», porque sería engañoso.
+
 ## Inicio y Reportes
 
 - Inicio y Reportes (decisión de Oscar 2026-12-08): Inicio es la primera sección (se abre al entrar a una tienda) y la ve todo el equipo: pedidos por atender (enlazan a la vista de Pedidos), últimos pedidos y stock bajo (≤3, publicados y no bajo pedido). Solo el dueño (y el super_admin) ve dinero: las ventas de Inicio (`sales` es null para el personal) y la sección Reportes. Venta = pedido pagado no cancelado, contado el día del pago en La Paz (`orders.paid_at`). Reportes: periodo en la URL (`periodo`, `desde`, `hasta`), comparado con el mismo número de días anterior; por mes desde 93 días; CSV con «;» y BOM para Excel. API en `apps/api/src/reports/`, contrato `contracts/reports.ts`; gráfico SVG propio `os-bar-chart` (sin librería).

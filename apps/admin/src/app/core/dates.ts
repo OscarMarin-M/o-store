@@ -4,6 +4,11 @@
  */
 export const TIME_ZONE = 'America/La_Paz';
 
+/** Hoy en La Paz, AAAA-MM-DD. */
+export function todayInLaPaz(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(now);
+}
+
 const day = new Intl.DateTimeFormat('es-BO', {
   day: 'numeric',
   month: 'short',

@@ -11,11 +11,11 @@ import {
   type DayActivityDto,
 } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
-import { TIME_ZONE } from '../../core/dates';
+import { TIME_ZONE, todayInLaPaz } from '../../core/dates';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
-import { addDays, isIsoDay, periodName, todayInLaPaz } from './report-dates';
+import { addDays, isIsoDay, periodName } from './report-dates';
 import { CHANNEL_LABELS, ReportsApi } from './reports-api';
 
 const ORIGIN_ICONS: Record<ActionOrigin, string> = {

@@ -26,11 +26,6 @@ export function isIsoDay(value: string | null): value is string {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 }
 
-/** Hoy en La Paz. */
-export function todayInLaPaz(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(now);
-}
-
 function noon(day: string): Date {
   return new Date(`${day}T12:00:00Z`);
 }

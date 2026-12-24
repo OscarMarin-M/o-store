@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExpenseSummaryDto } from './expenses';
 import type { ActionOrigin, OrderChannel, OrderStatus, PaymentMethod } from './orders';
 
 /*
@@ -91,6 +92,9 @@ export interface SalesReportDto {
   previous: SalesTotalsDto;
   profit: SalesProfitDto;
   previousProfit: SalesProfitDto;
+  /** Gastos del negocio en el periodo (no incluyen la mercadería, que ya está en la ganancia). */
+  expenses: ExpenseSummaryDto;
+  previousExpenses: number;
   granularity: 'day' | 'month';
   /** Todos los tramos del periodo, también los que no tienen ventas. */
   series: SalesPointDto[];

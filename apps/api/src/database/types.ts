@@ -3,6 +3,7 @@ import type {
   AppliedPromotionDto,
   DesignFile,
   DeliveryType,
+  ExpenseCategory,
   OrderChannel,
   OrderEventType,
   OrderStatus,
@@ -317,6 +318,21 @@ export interface PurchaseCostsTable {
   position: number;
 }
 
+export interface ExpensesTable {
+  id: Generated<string>;
+  /** AAAA-MM-DD (se lee con to_char). */
+  spentOn: string;
+  category: ExpenseCategory;
+  detail: string | null;
+  amount: Money;
+  monthly: Generated<boolean>;
+  copiedFrom: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
 export interface PromotionsTable {
   id: Generated<string>;
   name: string;
@@ -381,6 +397,7 @@ export interface TenantDB {
   orderReturns: OrderReturnsTable;
   orderReturnItems: OrderReturnItemsTable;
   deliveryMethods: DeliveryMethodsTable;
+  expenses: ExpensesTable;
   promotions: PromotionsTable;
   promotionGroups: PromotionGroupsTable;
   promotionTargets: PromotionTargetsTable;

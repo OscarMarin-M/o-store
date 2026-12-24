@@ -28,6 +28,7 @@ const SECTION_PAGES: Record<string, Loader> = {
     import('./store/emblems/emblems-page').then((m) => m.EmblemsPage),
   equipo: () =>
     import('./store/team/team-page').then((m) => m.TeamPage),
+  gastos: () => import('./store/expenses/expenses-page').then((m) => m.ExpensesPage),
   pagos: () =>
     import('./store/payments/payments-page').then((m) => m.PaymentsPage),
   ajustes: () =>

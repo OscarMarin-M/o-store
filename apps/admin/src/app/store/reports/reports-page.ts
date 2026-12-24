@@ -16,6 +16,7 @@ import {
 } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
 import { formatMoney } from '../../core/money';
+import { todayInLaPaz } from '../../core/dates';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { OS_UI } from '../../ui/ui';
@@ -31,7 +32,6 @@ import {
   isPeriodKey,
   periodName,
   periodRange,
-  todayInLaPaz,
   type PeriodKey,
 } from './report-dates';
 import { axisMoney, changeText, share, type ChangeText } from './report-format';
@@ -175,6 +175,14 @@ export class ReportsPage {
         change: r.previousProfit.costedUnits ? changeText(p.profit, r.previousProfit.profit, against) : null,
         note: p.revenue ? `Margen ${Math.round((p.profit / p.revenue) * 100)} % de lo cobrado` : undefined,
       });
+    }
+    const spent = r.expenses.total;
+    if (spent || r.previousExpenses) {
+      list.push({ label: 'Gastos', value: this.money(spent), change: r.previousExpenses ? changeText(spent, r.previousExpenses, against) : null });
+      // Sin costos registrados no hay ganancia que restar: decir «te queda» sería mentira.
+      if (p.costedUnits) {
+        list.push({ label: 'Te queda', value: this.money(Math.round((p.profit - spent) * 100) / 100), change: null, note: 'Ganancia menos gastos' });
+      }
     }
     return list;
   });

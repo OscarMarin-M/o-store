@@ -29,6 +29,7 @@ import {
 } from '@o-stores/contracts';
 import { sql, type QueryCreator, type RawBuilder } from 'kysely';
 import { todayInLaPaz } from '../common/today';
+import { expensesIn } from '../expenses/expenses.service';
 import { TenantDbService } from '../catalog/tenant-db.service';
 import { loadCostBook, type CostBook } from '../inventory/cost-book';
 import { expirySql } from '../orders/order-expiry';
@@ -105,7 +106,9 @@ export class ReportsService {
         this.customers(db, from, to),
         loadCostBook(db),
       ]);
-    const [profit, previousProfit] = await Promise.all([
+    const [expenses, previousExpenses, profit, previousProfit] = await Promise.all([
+      expensesIn(db, from, to),
+      expensesIn(db, previousFrom, previousTo),
       this.profit(db, book, from, to),
       this.profit(db, book, previousFrom, previousTo),
     ]);
@@ -118,6 +121,8 @@ export class ReportsService {
       previous,
       profit,
       previousProfit,
+      expenses,
+      previousExpenses: previousExpenses.total,
       granularity,
       series,
       topProducts,
