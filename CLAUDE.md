@@ -96,7 +96,7 @@ Roles: `super_admin`, `store_owner`, `store_staff` (en `platform.memberships`) y
 - `curl` debe llevar `--limit-rate` (un hook lo exige: conexión compartida).
 - Lo demás (OneDrive, Node, servidores que se quedan colgados, Playwright, Vitest) está en `docs/entorno.md`.
 
-## Estado (2026-12-23)
+## Estado (2026-12-24)
 
 Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-poleras`), pago con QR manual, encomiendas, compras por lote con ganancia, emblemas, integración con Ota (solo lectura para el dueño), CI y pruebas e2e. En la base de desarrollo están las tiendas `poleras` (O-store), `tcg` y `prueba`, sin migraciones pendientes. Nada desplegado todavía.
 
@@ -108,6 +108,7 @@ Pendiente de Oscar:
 
 - Meta, fase 0: portafolio comercial, app con número de prueba y token permanente; recarga del chip 74023540 (ver «Números de WhatsApp» en `docs/ECOSISTEMA.md`).
 - Decidir hosting (Railway o VPS), dominio (`.com` o `.com.bo`), si el repositorio pasa a privado y si se añade el «monto único» con centavos por pedido.
+- Elegir la siguiente función. Propuestas por orden de utilidad (2026-12-24, ninguna aprobada): avisos de pedidos en el celular (app instalable, se termina de probar con `https`), cambios y devoluciones, rescate de pedidos por vencer, importar productos desde Excel, planes y cobro a las tiendas, gastos del negocio, «avísame cuando haya», cupones, combos, medir visitas, catálogo para Meta, etiquetas y nota de venta, relacionados, preventas y compra de cartas (TCG), reseñas, favoritos. Claude recomendó empezar por el rescate de pedidos, con vista previa antes.
 
 Pendiente de Claude:
 
