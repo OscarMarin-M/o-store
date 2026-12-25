@@ -1,0 +1,186 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'pedidos', orderId()]"><mat-icon aria-hidden="true">arrow_back</mat-icon>Volver al pedido</a>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando pedido…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos este pedido</h1>
+      <p class="os-muted">Puede que el enlace esté incompleto o que sea de otra tienda.</p>
+    }
+    @case ('closed') {
+      <h1>Cambio o devolución</h1>
+      <os-empty icon="hourglass_empty" heading="Este pedido todavía no se entregó">
+        Los cambios se registran cuando el cliente ya lo tiene. Antes de eso puedes editarlo o cancelarlo desde el pedido.
+        <a mat-button osEmptyAction [routerLink]="['/tienda', store.id, 'pedidos', orderId()]"><mat-icon>receipt_long</mat-icon>Ver el pedido</a>
+      </os-empty>
+    }
+    @default {
+      @if (order(); as o) {
+        <header class="os-page-header">
+          <div>
+            <h1>Cambio o devolución</h1>
+            <p class="os-muted lead">Pedido {{ orderNumber(o.number) }} de {{ o.customerName }}. La venta original no se toca: el cambio cuenta hoy.</p>
+          </div>
+          <div class="actions">
+            <a mat-button [routerLink]="['/tienda', store.id, 'pedidos', o.id]">Cancelar</a>
+            <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+              <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : 'Registrar cambio' }}
+            </button>
+          </div>
+        </header>
+
+        <form class="os-guided" (submit)="$event.preventDefault(); save()" novalidate>
+          <div class="os-guided-steps">
+            <os-form-section heading="¿Qué te devuelve?" icon="assignment_return" description="Marca lo que trae. Vale lo que pagó por ello, con su parte del descuento; el envío no se devuelve.">
+              @if (back().length) {
+                <ul class="lines span">
+                  @for (b of back(); track b.line.lineId; let i = $index) {
+                    <li [class.on]="b.checked">
+                      <label class="pick">
+                        <input type="checkbox" [checked]="b.checked" (change)="toggle(i, $any($event.target).checked)" />
+                        @if (b.line.coverUrl) {
+                          <img [src]="b.line.coverUrl" alt="" loading="lazy" />
+                        } @else {
+                          <span class="no-photo" aria-hidden="true"></span>
+                        }
+                        <span class="what">
+                          <strong>{{ label(b.line) }}</strong>
+                          <span class="os-muted">
+                            {{ b.line.quantity === 1 ? 'Se llevó 1' : 'Se llevó ' + b.line.quantity }}{{ b.line.returned ? ', ya devolvió ' + b.line.returned : '' }}{{ b.line.stockTracked ? '' : '. Bajo pedido: no lleva stock' }}
+                          </span>
+                        </span>
+                        <span class="worth">{{ worth(b) }}</span>
+                      </label>
+                      @if (b.checked) {
+                        <div class="detail">
+                          @if (b.left > 1) {
+                            <os-stepper [of]="label(b.line)" [value]="b.quantity" [max]="b.left" (changed)="patch(i, { quantity: $event })" />
+                          }
+                          @if (b.line.stockTracked) {
+                            <div class="os-segmented" role="group" [attr.aria-label]="'Cómo vuelve ' + label(b.line)">
+                              @for (c of conditions; track c) {
+                                <button type="button" [attr.aria-pressed]="b.condition === c" (click)="patch(i, { condition: c })">{{ conditionLabels[c] }}</button>
+                              }
+                            </div>
+                            @if (b.condition === 'damaged') {
+                              <span class="os-muted small">Queda anotada como merma: no se puede volver a vender.</span>
+                            }
+                          }
+                        </div>
+                      }
+                      @if (errors()['returned.' + i]; as e) {
+                        <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (errors()['returned']; as e) {
+                  <p class="os-field-message os-field-error span" role="alert">{{ e }}</p>
+                }
+              } @else {
+                <os-empty class="span" icon="task_alt" heading="Ya devolvió todo">No queda nada de este pedido por devolver.</os-empty>
+              }
+            </os-form-section>
+
+            <os-form-section heading="¿Se lleva algo a cambio?" icon="swap_horiz" description="Otra talla, otro diseño o lo que quiera, al precio de hoy. Si solo devuelve, déjalo vacío.">
+              <os-sellable-picker class="span" label="Buscar lo que se lleva" hint="Nombre o código. Ej.: Kitsune" [added]="takenKeys()" (picked)="add($event)" />
+              @if (taken().length) {
+                <ul class="lines span">
+                  @for (t of taken(); track t.item.productId + (t.item.variantId ?? ''); let i = $index) {
+                    <li class="on">
+                      <div class="pick">
+                        @if (t.item.coverUrl) {
+                          <img [src]="t.item.coverUrl" alt="" loading="lazy" />
+                        } @else {
+                          <span class="no-photo" aria-hidden="true"></span>
+                        }
+                        <span class="what">
+                          <strong>{{ label(t.item) }}</strong>
+                          <span class="os-muted">{{ money(t.item.priceBob) }} c/u</span>
+                        </span>
+                        <os-stepper [of]="label(t.item)" [value]="t.quantity" [max]="max(t)" (changed)="setTaken(i, $event)" />
+                        <span class="worth">{{ money(t.item.priceBob * t.quantity) }}</span>
+                        <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + label(t.item)" title="Quitar" (click)="remove(i)"><mat-icon>close</mat-icon></button>
+                      </div>
+                      @if (errors()['taken.' + i]; as e) {
+                        <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </os-form-section>
+
+            <os-form-section
+              [heading]="difference() < 0 ? '¿Cómo le devuelves la diferencia?' : '¿Cómo paga la diferencia?'"
+              icon="payments"
+              [description]="(difference() < 0 ? 'Sale de' : 'Entra en') + ' los ingresos de hoy con esa forma de pago.'"
+            >
+              @if (difference() === 0) {
+                <p class="os-muted span none">{{ chosen().length ? 'Vale lo mismo: no hay nada que pagar.' : 'Marca primero qué te devuelve.' }}</p>
+              } @else {
+                <div class="os-segmented span" role="group" aria-label="Forma de pago de la diferencia">
+                  @for (m of methods; track m) {
+                    <button type="button" [attr.aria-pressed]="method() === m" (click)="setMethod(m)">{{ methodLabels[m] }}</button>
+                  }
+                </div>
+                @if (errors()['paymentMethod']; as e) {
+                  <p class="os-field-message os-field-error span" role="alert">{{ e }}</p>
+                }
+              }
+              <os-field label="Nota" optional hint="Solo la ve tu equipo. Ej.: Le quedaba chica." [error]="errors()['note']">
+                <input osControl maxlength="500" autocomplete="off" [value]="note()" (input)="note.set($any($event.target).value)" />
+              </os-field>
+            </os-form-section>
+          </div>
+
+          <aside class="os-receipt os-panel" aria-labelledby="receipt-title">
+            <h2 id="receipt-title">Resumen</h2>
+            <dl>
+              <div>
+                <dt>Devuelve</dt>
+                <dd>{{ money(returnedTotal()) }}</dd>
+              </div>
+              <div>
+                <dt>Se lleva</dt>
+                <dd>{{ money(takenTotal()) }}</dd>
+              </div>
+              <div class="grand" aria-live="polite">
+                @if (difference() < 0) {
+                  <dt>Le devuelves</dt>
+                  <dd>{{ money(-difference()) }}</dd>
+                } @else {
+                  <dt>Te paga</dt>
+                  <dd>{{ money(difference()) }}</dd>
+                }
+              </div>
+            </dl>
+            <div>
+              <h3>Tu stock</h3>
+              @if (stockMoves().length) {
+                <ul class="moves">
+                  @for (m of stockMoves(); track m.name) {
+                    <li><span>{{ m.name }}</span><strong>{{ m.text }}</strong></li>
+                  }
+                </ul>
+              } @else {
+                <p class="os-muted">No cambia.</p>
+              }
+              @if (damaged(); as n) {
+                <p class="os-muted">{{ n }} {{ n === 1 ? 'dañada, no vuelve' : 'dañadas, no vuelven' }} al stock.</p>
+              }
+            </div>
+            @if (errors()['form']; as e) {
+              <os-notice kind="error">{{ e }}</os-notice>
+            }
+            <button mat-flat-button class="os-primary" type="submit" [disabled]="saving()">
+              <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : 'Registrar cambio' }}
+            </button>
+          </aside>
+        </form>
+      }
+    }
+  }
+}

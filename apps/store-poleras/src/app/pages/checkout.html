@@ -161,6 +161,10 @@
         <dl>
           <dt>Productos</dt>
           <dd class="sp-price">{{ money(cart.subtotal()) }}</dd>
+          @for (a of cart.promotions().applied; track a.id) {
+            <dt class="promo">{{ promotionLabel(a) }}</dt>
+            <dd class="sp-price promo">−{{ money(a.saving) }}</dd>
+          }
           <dt>Envío</dt>
           <dd class="sp-price">{{ shipping() === null ? 'Elige la entrega' : shipping() === 0 ? 'Gratis' : money(shipping()!) }}</dd>
           @if (method()?.asksCarrier) {

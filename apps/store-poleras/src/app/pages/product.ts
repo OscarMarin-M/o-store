@@ -21,6 +21,7 @@ import { NavigationMemory } from '../navigation-memory';
 import { photoAt } from '@o-stores/contracts/photos';
 import type { DesignFile, PublicProductDto, PublicVariantDto } from '@o-stores/contracts';
 import { APPAREL_MODULE } from '@o-stores/contracts/modules/apparel';
+import { promotionDay } from '@o-stores/contracts/promotion-text';
 import { Cart, CatalogApi, Seo, SfPhoto, isNotFound, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpDesignSlots, type PrintArea } from '../ui/design-slots';
 import { whatsappLink } from '@o-stores/contracts/contact';
@@ -95,6 +96,7 @@ export class ProductPage {
   readonly slug = input.required<string>();
 
   protected readonly money = formatBs;
+  protected readonly promotionDay = promotionDay;
   protected readonly max = MAX_UNITS_PER_PRODUCT;
   protected readonly isSize = isSize;
 

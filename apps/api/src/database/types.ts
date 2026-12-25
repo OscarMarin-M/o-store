@@ -1,11 +1,14 @@
 import type {
   ActionOrigin,
+  AppliedPromotionDto,
   DesignFile,
   DeliveryType,
+  ExpenseCategory,
   OrderChannel,
   OrderEventType,
   OrderStatus,
   PaymentMethod,
+  ReturnCondition,
   Role,
   StockReason,
 } from '@o-stores/contracts';
@@ -54,6 +57,28 @@ export interface MembershipsTable {
   createdAt: Generated<Date>;
 }
 
+/** Plan de una tienda (migración platform 0007). Las fechas se leen con to_char. */
+export interface StorePlansTable {
+  storeId: string;
+  name: string;
+  monthlyAmount: string | number;
+  paidUntil: string;
+  updatedAt: Generated<Date>;
+}
+
+export interface StorePaymentsTable {
+  id: Generated<string>;
+  storeId: string;
+  amount: string | number;
+  paidOn: string;
+  previousUntil: string;
+  paidUntil: string;
+  reference: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
 /** Tabla de Supabase Auth; solo lectura desde la API. */
 export interface AuthUsersTable {
   id: string;
@@ -65,6 +90,8 @@ export interface DB {
   'platform.stores': StoresTable;
   'platform.storeDomains': StoreDomainsTable;
   'platform.memberships': MembershipsTable;
+  'platform.storePlans': StorePlansTable;
+  'platform.storePayments': StorePaymentsTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -163,6 +190,9 @@ export interface OrdersTable {
   /** N.º de transacción del banco, normalizado (migración 0015). */
   paymentReference: string | null;
   paymentProofSha256: string | null;
+  /** Rescate de pedidos sin pagar (migración 0016). */
+  paymentRemindedAt: Date | null;
+  holdUntil: Date | null;
   shipmentReference: string | null;
   shipmentPhotoPath: string | null;
   shipmentNote: string | null;
@@ -172,6 +202,8 @@ export interface OrdersTable {
   deliveryCost: Generated<Money>;
   subtotal: Money;
   discount: Generated<Money>;
+  /** AppliedPromotionDto[]; su suma ya está en `discount`. */
+  promotions: Generated<AppliedPromotionDto[] | string>;
   total: Money;
   exchangeRate: Money | null;
   paymentMethod: PaymentMethod | null;
@@ -233,7 +265,43 @@ export interface StockMovementsTable {
   createdByEmail: string | null;
   origin: ActionOrigin;
   purchaseId: Generated<string | null>;
+  /** Cambio o devolución que lo causó (migración 0017). */
+  returnId: Generated<string | null>;
   createdAt: Generated<Date>;
+}
+
+/** Cambios y devoluciones (migración 0017). */
+export interface OrderReturnsTable {
+  id: Generated<string>;
+  orderId: string;
+  returnedTotal: Money;
+  takenTotal: Money;
+  difference: Money;
+  paymentMethod: PaymentMethod | null;
+  exchangeRate: Money | null;
+  note: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+}
+
+export interface OrderReturnItemsTable {
+  id: Generated<string>;
+  returnId: string;
+  kind: 'returned' | 'taken';
+  orderItemId: string | null;
+  takenItemId: string | null;
+  condition: ReturnCondition | null;
+  productId: string | null;
+  variantId: string | null;
+  code: string;
+  name: string;
+  variantLabel: string | null;
+  unitPrice: Money;
+  quantity: number;
+  lineTotal: Money;
+  stockTracked: boolean;
+  position: number;
 }
 
 export interface PurchasesTable {
@@ -274,6 +342,49 @@ export interface PurchaseCostsTable {
   position: number;
 }
 
+export interface ExpensesTable {
+  id: Generated<string>;
+  /** AAAA-MM-DD (se lee con to_char). */
+  spentOn: string;
+  category: ExpenseCategory;
+  detail: string | null;
+  amount: Money;
+  monthly: Generated<boolean>;
+  copiedFrom: string | null;
+  createdBy: string | null;
+  createdByEmail: string | null;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface PromotionsTable {
+  id: Generated<string>;
+  name: string;
+  price: Money;
+  /** Días AAAA-MM-DD (se leen con to_char). */
+  startsOn: string | null;
+  endsOn: string | null;
+  active: Generated<boolean>;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface PromotionGroupsTable {
+  id: Generated<string>;
+  promotionId: string;
+  quantity: number;
+  scope: 'all' | 'selected';
+  position: Generated<number>;
+}
+
+/** Un producto o una categoría de un grupo (uno de los dos). */
+export interface PromotionTargetsTable {
+  id: Generated<string>;
+  groupId: string;
+  productId: string | null;
+  categoryId: string | null;
+}
+
 export interface DeliveryMethodsTable {
   id: Generated<string>;
   name: string;
@@ -307,7 +418,13 @@ export interface TenantDB {
   orders: OrdersTable;
   orderItems: OrderItemsTable;
   orderEvents: OrderEventsTable;
+  orderReturns: OrderReturnsTable;
+  orderReturnItems: OrderReturnItemsTable;
   deliveryMethods: DeliveryMethodsTable;
+  expenses: ExpensesTable;
+  promotions: PromotionsTable;
+  promotionGroups: PromotionGroupsTable;
+  promotionTargets: PromotionTargetsTable;
   deliveryZones: DeliveryZonesTable;
   stockMovements: StockMovementsTable;
   purchases: PurchasesTable;

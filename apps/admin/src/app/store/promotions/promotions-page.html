@@ -1,0 +1,68 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <h1>Promociones</h1>
+    @if (promotions().length) {
+      <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'promociones', 'nueva']"><mat-icon>add</mat-icon>Nueva promoción</a>
+    }
+  </header>
+  <p class="os-muted intro">
+    Se descuentan solas en el carrito de tu tienda. En Vender y al registrar un pedido se te ofrecen para aplicarlas con un clic.
+  </p>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando promociones…</p>
+    }
+    @case ('error') {
+      <os-notice kind="error">No se pudieron cargar las promociones. <button mat-button type="button" (click)="load(store.id)"><mat-icon>refresh</mat-icon>Reintentar</button></os-notice>
+    }
+    @default {
+      @if (promotions().length) {
+        <div class="os-panel os-table-wrap">
+          <table class="os-table">
+            <thead>
+              <tr>
+                <th scope="col">Promoción</th>
+                <th scope="col" class="os-num">Precio</th>
+                <th scope="col">Vigencia</th>
+                <th scope="col">Usos</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Activa</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of promotions(); track p.id) {
+                <tr>
+                  <td class="os-cell-main">
+                    <a class="name" [routerLink]="['/tienda', store.id, 'promociones', p.id]">{{ p.name }}</a>
+                    <span class="os-muted">{{ contents(p) }}</span>
+                  </td>
+                  <td class="os-num" data-label="Precio">
+                    <strong class="nowrap">{{ money(p.price) }}</strong><br />
+                    <span class="os-muted">{{ regular(p) }}</span>
+                  </td>
+                  <td data-label="Vigencia">{{ dates(p) }}</td>
+                  <td data-label="Usos">{{ uses(p) }}</td>
+                  <td data-label="Estado"><os-badge [tone]="tones[p.status]">{{ labels[p.status] }}</os-badge></td>
+                  <td data-label="Activa">
+                    <mat-slide-toggle
+                      [checked]="p.active"
+                      [disabled]="busy() || p.status === 'ended'"
+                      (change)="setActive(p, $event.checked)"
+                      [aria-label]="'Activar ' + p.name"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <os-empty icon="sell" heading="Todavía no tienes promociones">
+          Vende más por pedido con «2 poleras por Bs 180» o un combo de «polera + sudadera». El descuento se aplica solo.
+          <a mat-flat-button class="os-primary" osEmptyAction [routerLink]="['/tienda', store.id, 'promociones', 'nueva']"><mat-icon>add</mat-icon>Crear la primera</a>
+        </os-empty>
+      }
+    }
+  }
+}

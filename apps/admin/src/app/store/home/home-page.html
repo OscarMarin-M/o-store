@@ -21,6 +21,15 @@
   </header>
   <p class="os-muted lead">Lo que espera tu atención hoy.</p>
 
+  @if (planNotice(); as p) {
+    <os-notice kind="warning" class="plan">
+      <strong>Tu plan {{ p.name }} venció el {{ longDay(p.paidUntil) }}.</strong> Escríbenos para renovarlo.
+      @if (planLink(); as link) {
+        <a mat-button [href]="link" target="_blank" rel="noopener"><mat-icon>chat</mat-icon>Escribir por WhatsApp</a>
+      }
+    </os-notice>
+  }
+
   @switch (state()) {
     @case ('loading') {
       @if (!home()) {

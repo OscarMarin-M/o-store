@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { env, type Account } from './env';
 import { session, state } from './state';
 
@@ -55,6 +55,11 @@ export async function signInAdmin(page: Page, account: Account): Promise<void> {
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'La página se desborda a lo ancho').toBeLessThanOrEqual(1);
+}
+
+/** Baja hasta el elemento. Reintenta: la página llega pintada del servidor y Angular lo cambia al hidratar. */
+export async function scrollTo(target: Locator): Promise<void> {
+  await expect(() => target.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 15_000 });
 }
 
 /** Los recursos que fallan los vigilan las pruebas; aquí solo cuentan los errores de código. */

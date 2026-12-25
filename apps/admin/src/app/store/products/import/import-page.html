@@ -1,0 +1,195 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'productos']"><mat-icon>arrow_back</mat-icon>Volver a Productos</a>
+  <header class="os-page-header">
+    <h1>Importar productos</h1>
+    @if (parsed() && !done()) {
+      <div class="actions">
+        <button mat-flat-button class="os-primary" type="button" [disabled]="!!busy() || !ready().length" (click)="save()">
+          <mat-icon>check</mat-icon>{{ saveLabel() }}
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (done(); as d) {
+    <div class="os-panel result" role="status">
+      <h2>{{ d.created === 1 ? 'Se importó 1 producto' : 'Se importaron ' + d.created + ' productos' }}</h2>
+      <p>
+        @if (d.published) {
+          Ya se ven en tu tienda. Ponles foto cuanto antes: sin foto se venden poco.
+        } @else {
+          Están guardados como borradores. Ponles foto y publícalos cuando estén listos.
+        }
+      </p>
+      @if (d.existing) {
+        <p class="os-muted">{{ d.existing === 1 ? 'Se saltó 1 que ya estaba' : 'Se saltaron ' + d.existing + ' que ya estaban' }} en tu tienda.</p>
+      }
+      @if (d.issues) {
+        <os-notice kind="warning">
+          {{ d.issues === 1 ? 'Queda 1 problema' : 'Quedan ' + d.issues + ' problemas' }} por corregir en tu archivo. Corrígelo y vuelve a subirlo entero: lo ya importado no se repite.
+        </os-notice>
+      }
+      <div class="os-form-actions">
+        <button mat-button type="button" (click)="again()"><mat-icon>upload_file</mat-icon>Importar otro archivo</button>
+        <a mat-flat-button class="os-primary" [routerLink]="['/tienda', store.id, 'productos']" [queryParams]="d.published ? {} : { estado: 'draft' }">
+          <mat-icon>inventory_2</mat-icon>{{ d.published ? 'Ver productos' : 'Ver borradores' }}
+        </a>
+      </div>
+    </div>
+  } @else {
+    <form class="os-guided" (submit)="$event.preventDefault(); save()" novalidate>
+      <div class="os-guided-steps">
+        <os-form-section heading="¿Dónde está tu lista?" icon="upload_file" description="Una fila por producto. Si tiene tallas o colores, una fila por cada uno.">
+          <div class="span file">
+            <label class="os-drop" [class.dragging]="dragging()" (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+              <input type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" [disabled]="busy() === 'importing'" (change)="onPick($event)" />
+              <mat-icon class="os-drop-icon" aria-hidden="true">table_view</mat-icon>
+              @if (busy() === 'reading') {
+                <span>Revisando {{ source() }}…</span>
+              } @else if (parsed()) {
+                <span><strong>{{ source() }}</strong>. Arrastra otro o <u>cámbialo</u></span>
+              } @else {
+                <span>Arrastra tu Excel aquí, pega las celdas o <u>elige un archivo</u></span>
+              }
+              <span class="os-muted">.xlsx o .csv, hasta 5 MB y 2000 filas. Desde Google Sheets: Archivo › Descargar › Excel.</span>
+            </label>
+            @if (error() && !parsed()) {
+              <os-notice kind="error">{{ error() }}</os-notice>
+            }
+            <div class="template">
+              <button mat-button type="button" (click)="downloadTemplate()"><mat-icon>download</mat-icon>Descargar plantilla</button>
+              <details>
+                <summary>Qué columnas puedes usar</summary>
+                <dl>
+                  <div><dt>Nombre y Precio</dt><dd>Las únicas obligatorias. El precio, solo el número: 120 o 120,50.</dd></div>
+                  <div><dt>Talla y Color</dt><dd>Repite el nombre en cada fila. Para otra opción: «Opción Edición».</dd></div>
+                  <div><dt>Stock</dt><dd>Cuántas tienes, o «Bajo pedido». Si vas a registrar lo que te costaron, déjalo vacío y anótalo en Compras: así sale tu ganancia.</dd></div>
+                  <div><dt>Categoría</dt><dd>«Poleras» o «Poleras > Anime». Si no existe, se crea.</dd></div>
+                  <div><dt>Código, Precio antes, Moneda, Descripción</dt><dd>Si no pones código, se genera. Moneda: Bs o USD.</dd></div>
+                </dl>
+              </details>
+            </div>
+          </div>
+        </os-form-section>
+
+        @if (parsed(); as p) {
+          @if (issues().length) {
+            <os-form-section heading="Filas con problemas" icon="error" description="Estas no se importan. Corrígelas en tu archivo y vuelve a subirlo: lo ya importado no se repite.">
+              <ul class="span issues">
+                @for (i of shownIssues(); track $index) {
+                  <li>
+                    <span class="row-number">Fila {{ i.row }}</span>
+                    <span>@if (i.name) {<strong>{{ i.name }}</strong>: }{{ i.message }}</span>
+                  </li>
+                }
+              </ul>
+              @if (issues().length > shownIssues().length) {
+                <button mat-button type="button" class="span more" (click)="allIssues.set(true)">Ver los {{ issues().length }}</button>
+              }
+            </os-form-section>
+          }
+
+          @if (preview().length) {
+            <section class="os-panel preview" aria-labelledby="preview-title">
+              <h2 id="preview-title">Lo que entendimos</h2>
+              @if (newCategories().length) {
+                <p class="os-muted">Se {{ newCategories().length === 1 ? 'creará la categoría' : 'crearán las categorías' }} {{ newCategories().join(', ') }}.</p>
+              }
+              @if (p.ignoredColumns.length) {
+                <p class="os-muted">No usamos {{ p.ignoredColumns.length === 1 ? 'la columna' : 'las columnas' }} {{ p.ignoredColumns.join(', ') }}.</p>
+              }
+              <div class="os-table-wrap">
+                <table class="os-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="os-num">Fila</th>
+                      <th scope="col" class="product">Producto</th>
+                      <th scope="col">Categoría</th>
+                      <th scope="col" class="os-num">Precio</th>
+                      <th scope="col" class="os-num">Variantes</th>
+                      <th scope="col" class="os-num">Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of shownRows(); track r.row) {
+                      <tr [class.exists]="r.exists">
+                        <td class="os-num" data-label="Fila">{{ r.row }}</td>
+                        <td class="os-cell-main">
+                          {{ r.name }}
+                          @if (r.note) {
+                            <small class="os-muted">{{ r.note }}</small>
+                          }
+                        </td>
+                        <td data-label="Categoría">{{ r.category || '—' }}</td>
+                        <td class="os-num" data-label="Precio">{{ r.price }}</td>
+                        <td class="os-num" data-label="Variantes">{{ r.variants || '—' }}</td>
+                        <td class="os-num" data-label="Stock">{{ r.stock ?? 'Bajo pedido' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (preview().length > shownRows().length) {
+                <button mat-button type="button" class="more" (click)="allRows.set(true)">Ver los {{ preview().length }}</button>
+              }
+            </section>
+          }
+        }
+      </div>
+
+      @if (parsed(); as p) {
+        <aside class="os-receipt os-panel" aria-labelledby="summary-title">
+          <h2 id="summary-title">Se van a importar</h2>
+          <dl>
+            <div class="grand"><dt>Productos nuevos</dt><dd>{{ ready().length }}</dd></div>
+            @if (variants()) {
+              <div><dt>Tallas y colores</dt><dd>{{ variants() }}</dd></div>
+            }
+            <div><dt>Unidades en stock</dt><dd>{{ units() }}</dd></div>
+            @if (existing()) {
+              <div><dt>Ya estaban (se saltan)</dt><dd>{{ existing() }}</dd></div>
+            }
+            @if (issues().length) {
+              <div><dt>Problemas por corregir</dt><dd>{{ issues().length }}</dd></div>
+            }
+          </dl>
+          @if (ready().length) {
+            <fieldset class="publish">
+              <legend>¿Cómo los guardamos?</legend>
+              <label class="os-choice">
+                <input type="radio" name="publish" [checked]="!publish()" (change)="publish.set(false)" />
+                <strong>Como borradores</strong>
+                <small>Les pones foto antes de publicarlos.</small>
+              </label>
+              <label class="os-choice">
+                <input type="radio" name="publish" [checked]="publish()" (change)="publish.set(true)" />
+                <strong>Publicados</strong>
+                <small>Se ven ya en tu tienda, sin foto.</small>
+              </label>
+            </fieldset>
+          } @else {
+            <p class="os-muted">
+              @if (existing()) {
+                Todo lo de este archivo ya está en tu tienda.
+              } @else if (p.examples && !issues().length) {
+                Solo están los ejemplos de la plantilla. Escribe tus productos debajo y vuelve a subirla.
+              } @else {
+                No hay ningún producto que se pueda importar todavía.
+              }
+            </p>
+          }
+          @if (error(); as e) {
+            <os-notice kind="error">{{ e }}</os-notice>
+          }
+          @if (busy() === 'importing') {
+            <progress [value]="progress()" [max]="ready().length" aria-label="Productos guardados"></progress>
+            <p class="os-muted" role="status">{{ progress() }} de {{ ready().length }}. No cierres esta página.</p>
+          }
+          <button mat-flat-button class="os-primary" type="submit" [disabled]="!!busy() || !ready().length">
+            <mat-icon>check</mat-icon>{{ saveLabel() }}
+          </button>
+        </aside>
+      }
+    </form>
+  }
+}

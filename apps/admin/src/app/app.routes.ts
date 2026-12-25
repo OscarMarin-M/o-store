@@ -28,6 +28,7 @@ const SECTION_PAGES: Record<string, Loader> = {
     import('./store/emblems/emblems-page').then((m) => m.EmblemsPage),
   equipo: () =>
     import('./store/team/team-page').then((m) => m.TeamPage),
+  gastos: () => import('./store/expenses/expenses-page').then((m) => m.ExpensesPage),
   pagos: () =>
     import('./store/payments/payments-page').then((m) => m.PaymentsPage),
   ajustes: () =>
@@ -49,6 +50,9 @@ const customerForm: Loader = () =>
 
 const deliveryForm: Loader = () =>
   import('./store/delivery/delivery-method-form-page').then((m) => m.DeliveryMethodFormPage);
+
+const promotionForm: Loader = () =>
+  import('./store/promotions/promotion-form-page').then((m) => m.PromotionFormPage);
 
 const sizeGuideForm: Loader = () =>
   import('./store/size-guides/size-guide-form-page').then((m) => m.SizeGuideFormPage);
@@ -92,6 +96,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
         import('./store/products/products-page').then((m) => m.ProductsPage),
     },
     { path: 'nuevo', title: 'Nuevo producto', loadComponent: productForm },
+    {
+      path: 'importar',
+      title: 'Importar productos',
+      loadComponent: () => import('./store/products/import/import-page').then((m) => m.ImportPage),
+    },
     { path: ':productId', title: 'Producto', loadComponent: productForm },
   ],
   pedidos: [
@@ -107,6 +116,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
         import('./store/orders/order-detail-page').then((m) => m.OrderDetailPage),
     },
     { path: ':orderId/editar', title: 'Editar pedido', loadComponent: orderForm },
+    {
+      path: ':orderId/cambio',
+      title: 'Cambio o devolución',
+      loadComponent: () => import('./store/orders/return-form-page').then((m) => m.ReturnFormPage),
+    },
   ],
   clientes: [
     {
@@ -129,6 +143,11 @@ const SECTION_CHILDREN: Record<string, Route[]> = {
     },
     { path: 'nueva', title: 'Nueva forma de entrega', loadComponent: deliveryForm },
     { path: ':methodId', title: 'Forma de entrega', loadComponent: deliveryForm },
+  ],
+  promociones: [
+    { path: '', loadComponent: () => import('./store/promotions/promotions-page').then((m) => m.PromotionsPage) },
+    { path: 'nueva', title: 'Nueva promoción', loadComponent: promotionForm },
+    { path: ':promotionId', title: 'Promoción', loadComponent: promotionForm },
   ],
   'guias-de-tallas': [
     {

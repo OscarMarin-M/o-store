@@ -31,6 +31,8 @@ export interface LedgerMovement {
   reason: StockReason;
   orderId: string | null;
   purchaseId: string | null;
+  /** Cambio o devolución de ese pedido. */
+  returnId?: string | null;
 }
 
 export interface Taken {
@@ -40,8 +42,12 @@ export interface Taken {
 
 export interface LedgerResult {
   layers: CostLayer[];
-  /** Lo que se lleva cada pedido de cada producto (`orderId|key`), ya sin lo devuelto. */
+  /** Lo que se lleva cada pedido de cada producto (`orderId|key`), tal como salió: un cambio posterior no lo toca. */
   orders: Map<string, Taken[]>;
+  /** Lo que volvió en cada devolución (`returnId|key`), también lo dañado. */
+  returned: Map<string, Taken[]>;
+  /** Lo que se llevó a cambio en cada devolución (`returnId|key`). */
+  exchanged: Map<string, Taken[]>;
   /** Merma, conteos y ajustes a la baja. */
   lost: Taken[];
 }
@@ -67,6 +73,15 @@ export function runCostLedger(
   const layers: CostLayer[] = [];
   const orders = new Map<string, Taken[]>();
   const lost: Taken[] = [];
+  const returned = new Map<string, Taken[]>();
+  const exchanged = new Map<string, Taken[]>();
+  /** Lo que el cliente conserva de un pedido tras cambios y devoluciones: de ahí sale lo que devuelve. */
+  const held = new Map<string, Taken[]>();
+  const heldBy = (k: string) => {
+    let list = held.get(k);
+    if (!list) held.set(k, (list = (orders.get(k) ?? []).map((t) => ({ ...t }))));
+    return list;
+  };
   const layer = (purchaseItemId: string | null, unitCost: number | null, remaining: number, phantom = false): CostLayer => {
     const l: CostLayer = { purchaseItemId, unitCost, remaining, ...(phantom ? { phantom } : {}) };
     layers.push(l);
@@ -105,6 +120,15 @@ export function runCostLedger(
         // Vuelve a las capas de las que salió (lo último que se llevó, primero).
         const rest = giveBack(orders.get(`${m.orderId}|${m.key}`), m.delta);
         if (rest > 0) queue.unshift(layer(null, null, rest));
+      } else if (m.reason === 'return' && m.returnId && m.orderId) {
+        const back: Taken[] = [];
+        const rest = giveBack(heldBy(`${m.orderId}|${m.key}`), m.delta, back);
+        if (rest > 0) {
+          const unknown = layer(null, null, rest);
+          queue.unshift(unknown);
+          back.push({ layer: unknown, quantity: rest });
+        }
+        returned.set(`${m.returnId}|${m.key}`, back);
       } else {
         queue.push(layer(null, null, m.delta));
       }
@@ -128,15 +152,30 @@ export function runCostLedger(
       const taken = orders.get(k) ?? [];
       orders.set(k, taken);
       takeFifo(queue, need, taken);
+    } else if (m.orderId && m.returnId && m.reason === 'exchange') {
+      const taken: Taken[] = [];
+      takeFifo(queue, need, taken);
+      exchanged.set(`${m.returnId}|${m.key}`, taken);
+      heldBy(`${m.orderId}|${m.key}`).push(...taken.map((t) => ({ ...t })));
+    } else if (m.returnId && m.reason === 'loss') {
+      // Volvió dañado: se pierden esas mismas unidades, no las más antiguas.
+      for (const t of returned.get(`${m.returnId}|${m.key}`) ?? []) {
+        const q = Math.min(t.quantity, t.layer.remaining, need);
+        if (q === 0) continue;
+        t.layer.remaining -= q;
+        lost.push({ layer: t.layer, quantity: q });
+        need -= q;
+      }
+      if (need > 0) takeFifo(queue, need, lost);
     } else {
       takeFifo(queue, need, lost);
     }
   }
-  return { layers, orders, lost };
+  return { layers, orders, returned, exchanged, lost };
 }
 
-/** Devuelve unidades a sus capas, de la última tomada a la primera; da lo que no cupo. */
-function giveBack(taken: Taken[] | undefined, quantity: number): number {
+/** Devuelve unidades a sus capas, de la última tomada a la primera; da lo que no cupo. `into` recoge a cuáles volvieron. */
+function giveBack(taken: Taken[] | undefined, quantity: number, into?: Taken[]): number {
   let rest = quantity;
   while (rest > 0 && taken?.length) {
     const last = taken[taken.length - 1];
@@ -146,6 +185,7 @@ function giveBack(taken: Taken[] | undefined, quantity: number): number {
     }
     const q = Math.min(last.quantity, rest);
     last.layer.remaining += q;
+    into?.push({ layer: last.layer, quantity: q });
     last.quantity -= q;
     if (last.quantity === 0) taken.pop();
     rest -= q;
@@ -172,8 +212,10 @@ export interface CostBook {
   lines: Map<string, LotResultsDto>;
   /** Por compra (suma de sus líneas). */
   purchases: Map<string, LotResultsDto>;
-  /** Por pedido vendido (pagado y no cancelado). */
+  /** Por pedido vendido (pagado y no cancelado), sin contar sus cambios posteriores. */
   orders: Map<string, OrderCost>;
+  /** Por cambio o devolución: lo que se llevó menos lo que devolvió (puede ser negativo). */
+  returns: Map<string, OrderCost>;
 }
 
 interface Tally {
@@ -187,6 +229,7 @@ interface Tally {
   remainingCost: number;
 }
 const emptyTally = (): Tally => ({ sold: 0, reserved: 0, lost: 0, remaining: 0, revenue: 0, soldCost: 0, lostCost: 0, remainingCost: 0 });
+const emptyCost = (): OrderCost => ({ costCents: 0, costedUnits: 0, costedRevenueCents: 0, uncostedUnits: 0, uncostedRevenueCents: 0 });
 const bs = (cents: number) => Math.round(cents) / 100;
 
 /** Pasa una cuenta en centavos a Bs. */
@@ -226,10 +269,10 @@ export function addLotResults(list: readonly LotResultsDto[]): LotResultsDto {
  * movimientos: se calcula entero en cada consulta.
  */
 export async function loadCostBook(db: Db): Promise<CostBook> {
-  const [movements, purchaseItems, orderItems] = await Promise.all([
+  const [movements, purchaseItems, orderItems, returnItems] = await Promise.all([
     db
       .selectFrom('stockMovements')
-      .select(['productId', 'variantId', 'variantLabel', 'delta', 'stockAfter', 'reason', 'orderId', 'purchaseId'])
+      .select(['productId', 'variantId', 'variantLabel', 'delta', 'stockAfter', 'reason', 'orderId', 'purchaseId', 'returnId'])
       .orderBy('seq')
       .execute(),
     db
@@ -262,6 +305,10 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
       ])
       .where('orders.status', '!=', 'cancelled')
       .execute(),
+    db
+      .selectFrom('orderReturnItems')
+      .select(['returnId', 'kind', 'productId', 'variantId', 'variantLabel', 'quantity', 'lineTotal'])
+      .execute(),
   ]);
 
   // El costo guardado por unidad va redondeado al centavo. Se ajusta para que las unidades
@@ -286,6 +333,7 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
       reason: m.reason as StockReason,
       orderId: m.orderId,
       purchaseId: m.purchaseId,
+      returnId: m.returnId,
     })),
     purchaseLines,
   );
@@ -310,6 +358,32 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
     return t;
   };
   const orders = new Map<string, OrderCost>();
+  /** Suma (o resta, con sign −1) unidades vendidas a su pedido y a los lotes de los que salieron. */
+  const addSold = (into: OrderCost, taken: readonly Taken[], quantity: number, perUnit: number, sign: 1 | -1) => {
+    let covered = 0;
+    for (const t of taken) {
+      const units = sign * t.quantity;
+      covered += t.quantity;
+      if (t.layer.purchaseItemId) {
+        const line = tally(t.layer.purchaseItemId);
+        line.sold += units;
+        line.revenue += perUnit * units;
+        line.soldCost += (t.layer.unitCost ?? 0) * 100 * units;
+      }
+      if (t.layer.unitCost !== null) {
+        into.costCents += t.layer.unitCost * 100 * units;
+        into.costedUnits += units;
+        into.costedRevenueCents += perUnit * units;
+      } else {
+        into.uncostedUnits += units;
+        into.uncostedRevenueCents += perUnit * units;
+      }
+    }
+    // Bajo pedido o vendido antes de anotar movimientos: sin costo.
+    const rest = sign * Math.max(0, quantity - covered);
+    into.uncostedUnits += rest;
+    into.uncostedRevenueCents += perUnit * rest;
+  };
 
   for (const [k, s] of sales) {
     const sold = SOLD.includes(s.status);
@@ -320,30 +394,28 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
       for (const t of taken) if (t.layer.purchaseItemId) tally(t.layer.purchaseItemId).reserved += t.quantity;
       continue;
     }
-    const order = orders.get(s.orderId) ?? { costCents: 0, costedUnits: 0, costedRevenueCents: 0, uncostedUnits: 0, uncostedRevenueCents: 0 };
+    const order = orders.get(s.orderId) ?? emptyCost();
     orders.set(s.orderId, order);
-    let covered = 0;
-    for (const t of taken) {
-      covered += t.quantity;
-      if (t.layer.purchaseItemId) {
-        const line = tally(t.layer.purchaseItemId);
-        line.sold += t.quantity;
-        line.revenue += perUnit * t.quantity;
-        line.soldCost += (t.layer.unitCost ?? 0) * 100 * t.quantity;
-      }
-      if (t.layer.unitCost !== null) {
-        order.costCents += t.layer.unitCost * 100 * t.quantity;
-        order.costedUnits += t.quantity;
-        order.costedRevenueCents += perUnit * t.quantity;
-      } else {
-        order.uncostedUnits += t.quantity;
-        order.uncostedRevenueCents += perUnit * t.quantity;
-      }
-    }
-    // Bajo pedido o vendido antes de anotar movimientos: sin costo.
-    const rest = Math.max(0, s.quantity - covered);
-    order.uncostedUnits += rest;
-    order.uncostedRevenueCents += perUnit * rest;
+    addSold(order, taken, s.quantity, perUnit, 1);
+  }
+  // Un cambio suma lo que se llevó y resta lo que devolvió, también en su lote. Lo que volvió
+  // dañado deja de estar vendido y aparece como perdido (la merma no entra en la ganancia).
+  const moved = new Map<string, { returnId: string; kind: 'returned' | 'taken'; key: string; quantity: number; cents: number }>();
+  for (const i of returnItems) {
+    if (!i.productId) continue;
+    const key = stockKey(i.productId, i.variantId, i.variantLabel);
+    const k = `${i.kind}|${i.returnId}|${key}`;
+    const m = moved.get(k) ?? { returnId: i.returnId, kind: i.kind, key, quantity: 0, cents: 0 };
+    m.quantity += i.quantity;
+    m.cents += Number(i.lineTotal) * 100;
+    moved.set(k, m);
+  }
+  const returns = new Map<string, OrderCost>();
+  for (const m of moved.values()) {
+    const cost = returns.get(m.returnId) ?? emptyCost();
+    returns.set(m.returnId, cost);
+    const source = m.kind === 'taken' ? ledger.exchanged : ledger.returned;
+    addSold(cost, source.get(`${m.returnId}|${m.key}`) ?? [], m.quantity, m.cents / m.quantity, m.kind === 'taken' ? 1 : -1);
   }
   for (const t of ledger.lost) {
     if (!t.layer.purchaseItemId) continue;
@@ -369,5 +441,5 @@ export async function loadCostBook(db: Db): Promise<CostBook> {
     for (const k of Object.keys(total) as (keyof Tally)[]) total[k] += line[k];
   }
   const purchases = new Map([...byPurchase].map(([id, t]) => [id, toLotResults(t)]));
-  return { lines, purchases, orders };
+  return { lines, purchases, orders, returns };
 }

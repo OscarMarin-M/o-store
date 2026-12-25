@@ -35,6 +35,7 @@ import { debounced } from '../../core/debounced';
 import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from '../customers/customers-api';
 import { DeliveryApi, priceSummary } from '../delivery/delivery-api';
+import { PromotionOffer } from '../promotions/promotion-offer';
 import { OrdersApi } from './orders-api';
 import { ListMemory } from '../../core/list-memory';
 import { ToastService } from '../../core/toast.service';
@@ -81,7 +82,7 @@ const SHOWN = [
 
 @Component({
   selector: 'os-order-form-page',
-  imports: [MatButtonModule, RouterLink, OS_UI],
+  imports: [MatButtonModule, RouterLink, OS_UI, PromotionOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-form-page.html',
   styleUrl: './order-form-page.scss',
@@ -154,6 +155,10 @@ export class OrderFormPage {
 
   protected readonly subtotal = computed(() =>
     this.lines().reduce((sum, l) => sum + Math.round(l.unitPrice * 100) * (this.quantity(l) || 0), 0) / 100,
+  );
+  /** Lo pedido, para preguntar qué promociones le tocan. */
+  protected readonly promoItems = computed(() =>
+    this.lines().flatMap((l) => (this.quantity(l) > 0 ? [{ productId: l.productId, variantId: l.variantId, quantity: this.quantity(l) }] : [])),
   );
   protected readonly discountAmount = computed(() => this.amount(this.discount()) || 0);
   /** Costo según la forma y la zona (y el envío gratis); null si falta la zona. */

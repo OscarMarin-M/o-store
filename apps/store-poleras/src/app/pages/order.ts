@@ -7,6 +7,7 @@ import { isApiError } from '@o-stores/contracts/errors';
 import { formatOrderNumber } from '@o-stores/contracts/order-number';
 import { normalizePaymentReference, paymentConcept } from '@o-stores/contracts/payment-reference';
 import { whatsappLink } from '@o-stores/contracts/contact';
+import { promotionLabel } from '@o-stores/contracts/promotion-text';
 import { CatalogApi, DesignUploader, MyOrders, StoreContext, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from '../ui/icon';
 import { CUSTOMER_STATUS, formatWhen } from '../ui/order-status';
@@ -29,6 +30,7 @@ export class OrderPage {
   readonly token = input.required<string>();
 
   protected readonly money = formatBs;
+  protected readonly promotionLabel = promotionLabel;
   protected readonly number = formatOrderNumber;
   protected readonly when = formatWhen;
   protected readonly statusLabel = CUSTOMER_STATUS;

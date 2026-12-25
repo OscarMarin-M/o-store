@@ -209,23 +209,6 @@
   margin: 0;
 }
 
-.qty {
-  display: inline-flex;
-  align-items: center;
-
-  input {
-    width: 40px;
-    padding: 4px;
-    border: 1px solid var(--os-color-line);
-    border-radius: var(--os-radius-field);
-    background: var(--os-color-bg);
-    color: var(--os-color-text);
-    font: inherit;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 .line-total {
   min-width: 72px;
   font-variant-numeric: tabular-nums;

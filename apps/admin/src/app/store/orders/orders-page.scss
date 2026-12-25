@@ -15,6 +15,12 @@ td > .os-mono {
   display: block;
 }
 
+.due {
+  display: block;
+  margin-top: var(--os-space-1);
+  font-size: var(--os-text-sm);
+}
+
 .filter-note {
   margin-bottom: var(--os-space-4);
 }

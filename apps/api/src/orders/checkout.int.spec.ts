@@ -5,6 +5,7 @@ import {
   deliveryMethodInputSchema,
   orderAttentionQuerySchema,
   orderInputSchema,
+  orderListQuerySchema,
   productInputSchema,
   type ApiErrorBody,
   type DeliveryMethodDto,
@@ -19,7 +20,8 @@ import type { AppConfig } from '../config/app-config';
 import type { SupabaseAdmin } from '../database/database.module';
 import { DeliveryService } from '../delivery/delivery.service';
 import { PaymentsService } from '../payments/payments.service';
-import { ReportsService, todayInLaPaz } from '../reports/reports.service';
+import { todayInLaPaz } from '../common/today';
+import { ReportsService } from '../reports/reports.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { DesignFilesService } from './design-files.service';
 import { OrdersService } from './orders.service';
@@ -402,6 +404,48 @@ describe('compra: reintentos, tope y vencimiento (Postgres en memoria)', () => {
     expect(home.attention.expiringSoon).toBe(1);
     expect(await orders.expireUnpaid(storeId, later)).toBe(1);
     expect(await stock()).toBe(before);
+  });
+
+  it('por vencer: sale en la lista, se le recuerda el pago y con más tiempo no se cancela', async () => {
+    const { order, accessToken } = await orders.checkout(storeId, guest());
+    const { id } = await store.tenant.db.selectFrom('orders').select('id').where('number', '=', order.number).executeTakeFirstOrThrow();
+    const expiring = async () => (await orders.list(storeId, orderListQuerySchema.parse({ view: 'expiring' }))).items;
+    const row = (await expiring()).find((o) => o.id === id);
+    expect(row).toMatchObject({ expiresAt: order.expiresAt, remindedAt: null });
+
+    const reminded = await orders.markReminded(storeId, id, owner);
+    expect(reminded.remindedAt).not.toBeNull();
+    // Escribirle no cambia el pedido: quien lo esté editando no recibe un choque.
+    expect(reminded.version).toBe(1);
+
+    const held = await orders.extendHold(storeId, id, owner);
+    expect(Date.parse(held.expiresAt ?? '') - Date.parse(order.expiresAt ?? '')).toBe(24 * 3_600_000);
+    expect(held.events.map((e) => e.message)).toEqual(expect.arrayContaining(['Se le recordó el pago por WhatsApp', 'Se le dieron 24 horas más para pagar']));
+    // El cliente ve el plazo nuevo, en su pedido y en «Mis pedidos».
+    expect((await orders.publicOrder(storeId, accessToken)).expiresAt).toBe(held.expiresAt);
+    expect((await orders.lookup(storeId, [accessToken]))[0].expiresAt).toBe(held.expiresAt);
+
+    // A las 25 h ya no se cancela; a las 49, sí.
+    expect(await orders.expireUnpaid(storeId, later)).toBe(0);
+    expect(await orders.expireUnpaid(storeId, new Date(Date.now() + 49 * 3_600_000))).toBe(1);
+    expect((await orders.get(storeId, id)).events.at(-1)?.message).toContain('tiempo extra');
+    expect((await expiring()).some((o) => o.id === id)).toBe(false);
+    expect(await rejection(orders.extendHold(storeId, id, owner))).toMatchObject({ status: 409 });
+  });
+
+  it('un pedido del admin o con comprobante no sale en «Por vencer»', async () => {
+    const byHand = await orders.create(
+      storeId,
+      orderInputSchema.parse({ customerName: 'Rosa', deliveryType: 'pickup', items: [{ productId: polera.id, quantity: 1 }] }),
+      owner,
+    );
+    const { order, accessToken } = await orders.checkout(storeId, guest());
+    const upload = await orders.proofUpload(storeId, accessToken, 'png');
+    await orders.submitProof(storeId, accessToken, upload.path.replace('comprobante', 'por-vencer'), 'PORVENCER1');
+    const { items } = await orders.list(storeId, orderListQuerySchema.parse({ view: 'expiring', pageSize: 100 }));
+    expect(items.map((o) => o.number)).not.toContain(byHand.number);
+    expect(items.map((o) => o.number)).not.toContain(order.number);
+    expect(byHand.expiresAt).toBeNull();
   });
 
   it('decir que se subió un comprobante sin subirlo no evita que el pedido venza', async () => {

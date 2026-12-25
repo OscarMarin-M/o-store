@@ -14,13 +14,14 @@ import {
 } from '@o-stores/contracts';
 import { apiFields, apiMessage } from '../../core/api-error';
 import { debounced } from '../../core/debounced';
-import { formatMoney } from '../../core/money';
+import { formatMoney, parseAmount } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { warnBeforeUnload, type HasUnsavedChanges } from '../../core/unsaved';
 import { OS_UI } from '../../ui/ui';
 import { CustomersApi } from '../customers/customers-api';
 import { OrdersApi } from '../orders/orders-api';
+import { PromotionOffer } from '../promotions/promotion-offer';
 
 interface Line {
   item: SellableDto;
@@ -39,7 +40,7 @@ const key = (s: SellableDto) => `${s.productId}/${s.variantId ?? ''}`;
  */
 @Component({
   selector: 'os-counter-page',
-  imports: [MatButtonModule, MatIconModule, RouterLink, OS_UI],
+  imports: [MatButtonModule, MatIconModule, RouterLink, OS_UI, PromotionOffer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './counter-page.html',
   styleUrl: './counter-page.scss',
@@ -91,6 +92,10 @@ export class CounterPage implements HasUnsavedChanges {
 
   protected readonly units = computed(() => this.lines().reduce((n, l) => n + l.quantity, 0));
   protected readonly subtotal = computed(() => round(this.lines().reduce((sum, l) => sum + l.item.priceBob * l.quantity, 0)));
+  /** Lo vendido, para preguntar qué promociones le tocan. */
+  protected readonly promoItems = computed(() =>
+    this.lines().map((l) => ({ productId: l.item.productId, variantId: l.item.variantId, quantity: l.quantity })),
+  );
   protected readonly discountValue = computed(() => parseAmount(this.discount()) ?? 0);
   protected readonly total = computed(() => Math.max(0, round(this.subtotal() - this.discountValue())));
   /** Vuelto del efectivo, si se escribió cuánto entregó el cliente. */
@@ -280,12 +285,4 @@ function label(s: SellableDto): string {
 
 function round(n: number): number {
   return Math.round(n * 100) / 100;
-}
-
-/** «12,50» o «12.5» → 12.5; vacío o inválido → null. */
-function parseAmount(text: string): number | null {
-  const t = text.trim().replace(',', '.');
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? round(n) : null;
 }

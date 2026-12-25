@@ -16,6 +16,7 @@ import {
 } from '@o-stores/contracts';
 import { apiMessage } from '../../core/api-error';
 import { formatMoney } from '../../core/money';
+import { todayInLaPaz } from '../../core/dates';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
 import { OS_UI } from '../../ui/ui';
@@ -31,7 +32,6 @@ import {
   isPeriodKey,
   periodName,
   periodRange,
-  todayInLaPaz,
   type PeriodKey,
 } from './report-dates';
 import { axisMoney, changeText, share, type ChangeText } from './report-format';
@@ -156,7 +156,7 @@ export class ReportsPage {
     const r = this.report();
     if (!r) return [];
     const against = 'el periodo anterior';
-    const fig = (label: string, key: keyof SalesTotalsDto, format: (n: number) => string): Figure => ({
+    const fig = (label: string, key: Exclude<keyof SalesTotalsDto, 'returns'>, format: (n: number) => string): Figure => ({
       label,
       value: format(r.totals[key]),
       change: changeText(r.totals[key], r.previous[key], against),
@@ -176,7 +176,24 @@ export class ReportsPage {
         note: p.revenue ? `Margen ${Math.round((p.profit / p.revenue) * 100)} % de lo cobrado` : undefined,
       });
     }
+    const spent = r.expenses.total;
+    if (spent || r.previousExpenses) {
+      list.push({ label: 'Gastos', value: this.money(spent), change: r.previousExpenses ? changeText(spent, r.previousExpenses, against) : null });
+      // Sin costos registrados no hay ganancia que restar: decir «te queda» sería mentira.
+      if (p.costedUnits) {
+        list.push({ label: 'Te queda', value: this.money(Math.round((p.profit - spent) * 100) / 100), change: null, note: 'Ganancia menos gastos' });
+      }
+    }
     return list;
+  });
+
+  /** Los ingresos ya llevan los cambios y devoluciones: aquí se dice cuánto pesaron. */
+  protected readonly returnsText = computed(() => {
+    const r = this.report()?.totals.returns;
+    if (!r?.count) return null;
+    const many = r.count === 1 ? '1 cambio o devolución' : `${r.count} cambios o devoluciones`;
+    if (r.amount === 0) return `Hubo ${many} en este periodo, sin diferencia de dinero.`;
+    return `Los ingresos incluyen ${many}: ${r.amount > 0 ? 'sumaron' : 'restaron'} ${this.money(Math.abs(r.amount))}.`;
   });
 
   protected readonly bars = computed<BarPoint[]>(() => {

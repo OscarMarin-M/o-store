@@ -19,6 +19,7 @@ import {
 } from '@o-stores/contracts';
 import { apiFields, apiMessage } from '../../core/api-error';
 import { debounced } from '../../core/debounced';
+import { todayInLaPaz } from '../../core/dates';
 import { formatMoney } from '../../core/money';
 import { StoresService } from '../../core/stores.service';
 import { ToastService } from '../../core/toast.service';
@@ -187,7 +188,6 @@ export function costPlaceholder(concept: string): string {
   return 'Ej.: 10';
 }
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
 
 /**
  * Inventario › Compras › Registrar compra: un lote de productos terminados con su costo.
@@ -215,7 +215,7 @@ export class PurchaseFormPage {
   protected readonly hasApparel = computed(() => this.store()?.modules.includes('apparel') ?? false);
   protected readonly money = (n: number) => formatMoney(n, 'BOB');
 
-  protected readonly purchasedOn = signal(today());
+  protected readonly purchasedOn = signal(todayInLaPaz());
   protected readonly supplier = signal('');
   protected readonly note = signal('');
   protected readonly rows = signal<GridRow[]>([]);

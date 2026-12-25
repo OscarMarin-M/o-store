@@ -20,7 +20,11 @@ import {
   ORDER_STATUS_LABELS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
+  RETURN_CONDITION_LABELS,
+  canReturn,
   canTransition,
+  differenceText,
+  promotionLabel,
   formatOrderNumber,
   normalizePaymentReference,
   paymentConcept,
@@ -39,6 +43,7 @@ import { onOrderNews } from '../../core/order-alerts.service';
 import { uploadWithProgress, type UploadHandle } from '../../core/upload';
 import { StoresService } from '../../core/stores.service';
 import { OS_UI } from '../../ui/ui';
+import { ExpiryActions } from './expiry-actions';
 import { OrdersApi, STATUS_TONES } from './orders-api';
 import { ListMemory } from '../../core/list-memory';
 import { AttentionService } from '../../core/attention.service';
@@ -89,7 +94,7 @@ const BANK_METHODS: readonly PaymentMethod[] = ['qr', 'transfer'];
 
 @Component({
   selector: 'os-order-detail-page',
-  imports: [MatButtonModule, MatMenuModule, RouterLink, OS_UI],
+  imports: [ExpiryActions, MatButtonModule, MatMenuModule, RouterLink, OS_UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail-page.html',
   styleUrl: './order-detail-page.scss',
@@ -216,6 +221,15 @@ export class OrderDetailPage {
         return null;
     }
   });
+
+  /** El cliente ya lo tiene: se puede registrar un cambio o una devolución. */
+  protected readonly returnable = computed(() => {
+    const o = this.order();
+    return !!o && canReturn(o);
+  });
+  protected readonly conditionLabels = RETURN_CONDITION_LABELS;
+  protected readonly promotionLabel = promotionLabel;
+  protected readonly difference = (n: number) => differenceText(n, this.money);
 
   /** Los demás cambios posibles, con cancelar al final. */
   protected readonly secondary = computed<OrderStatus[]>(() => {
@@ -528,6 +542,8 @@ export class OrderDetailPage {
         return e.toStatus ? `Pasó a ${ORDER_STATUS_LABELS[e.toStatus].toLowerCase()}` : 'Cambio de estado';
       case 'updated':
         return e.message ?? 'Pedido editado';
+      case 'return':
+        return 'Cambio o devolución';
       default:
         return 'Nota';
     }

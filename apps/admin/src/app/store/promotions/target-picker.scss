@@ -1,0 +1,32 @@
+.no-photo {
+  display: grid;
+  place-items: center;
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--os-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--os-space-1);
+    padding-left: var(--os-space-2);
+    border: 1px solid var(--os-store-color);
+    border-radius: var(--os-radius-field);
+    background: var(--os-color-surface-raised);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  > li > mat-icon {
+    width: 18px;
+    height: 18px;
+    color: var(--os-color-text-muted);
+    font-size: 18px;
+  }
+}

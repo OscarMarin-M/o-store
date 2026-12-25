@@ -22,7 +22,8 @@ import {
 } from '@o-stores/contracts';
 import { TenantDbService } from '../../catalog/tenant-db.service';
 import { OrdersService } from '../../orders/orders.service';
-import { addDays, ReportsService, todayInLaPaz } from '../../reports/reports.service';
+import { todayInLaPaz } from '../../common/today';
+import { addDays, ReportsService } from '../../reports/reports.service';
 
 
 const VIEW_TEXT: Record<string, string> = {

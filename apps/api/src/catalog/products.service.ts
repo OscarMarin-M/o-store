@@ -38,6 +38,25 @@ type TenantQuery = QueryCreator<TenantDB>;
 type ProductRow = Selectable<ProductsTable>;
 type VariantRow = Selectable<ProductVariantsTable>;
 
+/** Columnas de `products` que salen del formulario (o de una hoja importada). */
+export function productValues(input: ProductInput) {
+  return {
+    name: input.name,
+    description: input.description,
+    price: input.price,
+    compareAtPrice: input.compareAtPrice,
+    priceCurrency: input.priceCurrency,
+    // Con variantes, el stock vive en cada variante; bajo pedido no hay stock.
+    stock: input.optionNames.length || input.madeToOrder ? 0 : input.stock,
+    madeToOrder: input.madeToOrder,
+    status: input.status,
+    categoryId: input.categoryId,
+    images: input.images,
+    imageValues: JSON.stringify(cleanImageValues(input.imageValues, input.images, input.optionNames, input.variants)),
+    optionNames: input.optionNames,
+  };
+}
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -185,7 +204,7 @@ export class ProductsService {
         .withSchema(tenant.schema)
         .insertInto('products')
         .values({
-          ...this.productValues(input),
+          ...productValues(input),
           code,
           slug: productSlug(input.name, code),
         })
@@ -219,7 +238,7 @@ export class ProductsService {
       await trx
         .withSchema(tenant.schema)
         .updateTable('products')
-        .set({ ...this.productValues(input), code, slug: productSlug(input.name, code), updatedAt: new Date() })
+        .set({ ...productValues(input), code, slug: productSlug(input.name, code), updatedAt: new Date() })
         .where('id', '=', productId)
         .execute();
       await this.syncVariants(trx, tenant.schema, productId, code, input);
@@ -296,43 +315,30 @@ export class ProductsService {
     await recordStock(db, changes, { reason: 'edit', actor, note, origin: 'admin' });
   }
 
-  private productValues(input: ProductInput) {
-    return {
-      name: input.name,
-      description: input.description,
-      price: input.price,
-      compareAtPrice: input.compareAtPrice,
-      priceCurrency: input.priceCurrency,
-      // Con variantes, el stock vive en cada variante; bajo pedido no hay stock.
-      stock: input.optionNames.length || input.madeToOrder ? 0 : input.stock,
-      madeToOrder: input.madeToOrder,
-      status: input.status,
-      categoryId: input.categoryId,
-      images: input.images,
-      imageValues: JSON.stringify(cleanImageValues(input.imageValues, input.images, input.optionNames, input.variants)),
-      optionNames: input.optionNames,
-    };
+  private async nextCode(trx: Transaction<TenantDB>, schema: string): Promise<string> {
+    return (await this.nextCodes(trx, schema, 1))[0];
   }
 
-  private async nextCode(trx: Transaction<TenantDB>, schema: string): Promise<string> {
+  /** `count` códigos libres seguidos. Si alguien ya puso a mano uno como TCG-0005, el contador lo salta. */
+  async nextCodes(trx: Transaction<TenantDB>, schema: string, count: number): Promise<string[]> {
+    if (!count) return [];
     const { productCodePrefix } = await trx
       .withSchema(schema)
       .selectFrom('settings')
       .select('productCodePrefix')
       .executeTakeFirstOrThrow();
-    // Si alguien ya puso a mano un código como TCG-0005, el contador lo salta.
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const { rows } = await sql<{ n: string }>`select nextval(${`${schema}.product_code_seq`}::regclass) as n`.execute(trx);
-      const code = productCode(productCodePrefix, rows[0].n);
-      const taken = await trx
-        .withSchema(schema)
-        .selectFrom('products')
-        .select('id')
-        .where('code', '=', code)
-        .executeTakeFirst();
-      if (!taken) return code;
+    const free: string[] = [];
+    for (let attempt = 0; attempt < 20 && free.length < count; attempt++) {
+      const { rows } = await sql<{ n: string }>`
+        select nextval(${`${schema}.product_code_seq`}::regclass) as n from generate_series(1, ${count - free.length}::int)
+      `.execute(trx);
+      const codes = rows.map((r) => productCode(productCodePrefix, r.n));
+      const taken = await trx.withSchema(schema).selectFrom('products').select('code').where('code', 'in', codes).execute();
+      const used = new Set(taken.map((t) => t.code));
+      free.push(...codes.filter((code) => !used.has(code)));
     }
-    throw new ConflictException(fieldError('code', 'No se encontró un código libre; escribe uno a mano'));
+    if (free.length < count) throw new ConflictException(fieldError('code', 'No se encontró un código libre; escribe uno a mano'));
+    return free;
   }
 
   /**
@@ -414,7 +420,7 @@ export class ProductsService {
     }
   }
 
-  private checkImages(storeId: string, images: string[]): void {
+  checkImages(storeId: string, images: string[]): void {
     const prefix = `${storeId}/products/`;
     if (images.some((path) => !path.startsWith(prefix))) {
       throw new BadRequestException(fieldError('images', 'Alguna foto no pertenece a esta tienda'));

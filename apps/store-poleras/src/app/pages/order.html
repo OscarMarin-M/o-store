@@ -129,7 +129,11 @@
           <dl class="totals">
             <dt>Productos</dt>
             <dd class="sp-price">{{ money(o.subtotal) }}</dd>
-            @if (o.discount) {
+            @for (a of o.promotions; track a.id) {
+              <dt>{{ promotionLabel(a) }}</dt>
+              <dd class="sp-price">−{{ money(a.saving) }}</dd>
+            }
+            @if (o.discount && !o.promotions.length) {
               <dt>Descuento</dt>
               <dd class="sp-price">−{{ money(o.discount) }}</dd>
             }

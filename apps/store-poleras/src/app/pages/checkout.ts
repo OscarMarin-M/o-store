@@ -23,6 +23,7 @@ import {
   type DeliveryMethodDto,
 } from '@o-stores/contracts';
 import { Cart, CatalogApi, MyOrders, SfPhoto, StoreContext, formatBs } from '@o-stores/storefront-core';
+import { promotionLabel } from '@o-stores/contracts/promotion-text';
 import { INVOICING_ENABLED } from '@o-stores/contracts/invoicing';
 
 interface Contact {
@@ -52,6 +53,7 @@ export class CheckoutPage {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly money = formatBs;
+  protected readonly promotionLabel = promotionLabel;
   protected readonly departments = BOLIVIA_DEPARTMENTS;
   protected readonly methods = resource({ loader: () => this.catalog.deliveryMethods() });
 
@@ -77,9 +79,10 @@ export class CheckoutPage {
     const m = this.method();
     return m ? deliveryCost(m, this.zoneId(), this.cart.subtotal()) : null;
   });
-  protected readonly total = computed(() => Math.round((this.cart.subtotal() + (this.shipping() ?? 0)) * 100) / 100);
+  protected readonly total = computed(() => Math.round((this.cart.total() + (this.shipping() ?? 0)) * 100) / 100);
 
   constructor() {
+    this.cart.refreshPromotions();
     // Datos recordados de la compra anterior en esta tienda.
     effect(() => {
       const id = this.context.id();
@@ -159,6 +162,7 @@ export class CheckoutPage {
       customerNote: this.note(),
       origin: this.cart.origin(),
       items: this.cart.items(),
+      expectedDiscount: this.cart.discount(),
     });
     const extra: Record<string, string> = {};
     if (m?.zones.length && !this.zoneId()) extra['deliveryZoneId'] = 'Elige tu zona';
@@ -181,6 +185,8 @@ export class CheckoutPage {
       await this.router.navigate(['/pedido', result.accessToken], { replaceUrl: true });
     } catch (error) {
       const body = error instanceof HttpErrorResponse && isApiError(error.error) ? error.error : null;
+      // Una promoción terminó mientras compraba: se vuelve a pedir para que vea el total nuevo.
+      if (body?.statusCode === 409) this.cart.refreshPromotions();
       if (body?.fields) this.show(trim(body.fields));
       // Sin respuesta clara (sin red o un 502 a medio camino) el pedido pudo llegar: reintentar no lo duplica.
       else this.message.set(body && body.statusCode < 502 ? `${body.message}.` : 'No pudimos confirmar tu pedido. Revisa tu conexión y vuelve a intentarlo: si ya llegó, no se repite.');

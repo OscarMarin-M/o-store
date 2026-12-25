@@ -11,6 +11,13 @@ Tiendas, dominios, roles, sesión, equipo y servicios externos. Leer antes de to
 - Colores de tienda: dos parecidos, principal y secundario (`colorPrimary`, `colorAccent`), elegidos al crear la tienda; en el admin solo dan identidad. Ámbar, rojo y verde quedan reservados para componentes: `reservedColorIssue` (`libs/shared/contracts/src/colors.ts`) bloquea lo que se confunde, en el admin y en la API.
 - Dominios: el subdominio `<slug>.<PLATFORM_DOMAIN>` no se guarda en la base; `resolve` lo calcula desde el slug (en desarrollo `PLATFORM_DOMAIN=localhost`). Dominio propio: el dueño crea un TXT `_ostores.<dominio>` con un código HMAC del id del dominio (sin columna nueva) y la API lo comprueba en el DNS (`POST .../domains/:id/check`); `super_admin` puede forzar la verificación. Solo un dominio verificado puede ser principal; no se aceptan subdominios de la plataforma como dominio propio. `resolve` devuelve `primaryDomain` (dominio propio principal o subdominio) para que la tienda pública redirija; usar redirección temporal (302), no 301: el principal puede cambiar y el navegador guarda los 301 sin volver a preguntar (bucles entre dominios). `PATCH .../domains/:id` con `isPrimary: false` devuelve el principal al subdominio; quitar la verificación también le quita el principal. HTTPS de dominios propios se decide en la fase de despliegue.
 
+## Planes y cobros de las tiendas
+
+- Vencer solo avisa (decisión de Oscar 2026-12-24): Plataforma › Tiendas › Planes y cobros muestra plan, importe al mes, pagado hasta y estado; el dueño ve en su Inicio «Tu plan venció el…» con botón de WhatsApp (`PLATFORM_WHATSAPP`; sin él, sin botón). Ninguna tienda se cierra sola.
+- Datos en `platform.store_plans` y `platform.store_payments` (migración platform 0007), aparte de `stores`: si falta la migración, la lista de tiendas sigue funcionando. Nombre e importe son libres por tienda porque Oscar aún no fijó precios. «Pagado hasta» es el último día cubierto, incluido.
+- Registrar un pago manda la fecha que se veía (`previousUntil`): si ya cambió, 409, y así pulsar dos veces no regala meses. Cuenta desde lo que ya estaba pagado, no desde hoy; la fecha se puede corregir si se perdona lo atrasado. Solo se anula el último pago.
+- Todo es del super_admin; el dueño solo recibe el aviso (`GET stores/:id/plan-notice`) y el personal nada.
+
 ## Sesión y seguridad
 
 - El JWT se valida con las claves públicas del proyecto (JWKS, librería `jose`). Si el proyecto firmara con secreto compartido, definir `SUPABASE_JWT_SECRET`.

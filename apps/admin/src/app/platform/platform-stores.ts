@@ -26,13 +26,14 @@ import { apiFields, apiMessage, formErrors } from '../core/api-error';
 import { ConfirmService } from '../core/confirm.service';
 import { StoresService } from '../core/stores.service';
 import { OS_UI } from '../ui/ui';
+import { PlatformPlans } from './platform-plans';
 
 /** Campos del formulario de creación que muestran su propio error. */
 const CREATE_FIELDS = ['name', 'slug', 'colorPrimary', 'colorAccent'] as const;
 
 @Component({
   selector: 'os-platform-stores',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatSlideToggleModule, OS_UI],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatSlideToggleModule, OS_UI, PlatformPlans],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-stores.html',
   styleUrl: './platform-stores.scss',

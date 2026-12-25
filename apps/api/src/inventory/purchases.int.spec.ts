@@ -8,7 +8,8 @@ import type { AppConfig } from '../config/app-config';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { EmblemLibraryService } from '../store-modules/apparel/emblem-library.service';
-import { ReportsService, todayInLaPaz } from '../reports/reports.service';
+import { todayInLaPaz } from '../common/today';
+import { ReportsService } from '../reports/reports.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
 import { PurchasesService } from './purchases.service';
 

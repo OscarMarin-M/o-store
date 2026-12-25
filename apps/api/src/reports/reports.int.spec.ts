@@ -15,7 +15,8 @@ import type { AppConfig } from '../config/app-config';
 import type { DesignFilesService } from '../orders/design-files.service';
 import { OrdersService } from '../orders/orders.service';
 import { createTestStore, type TestStore } from '../testing/pglite';
-import { ReportsService, addDays, periods, todayInLaPaz } from './reports.service';
+import { todayInLaPaz } from '../common/today';
+import { ReportsService, addDays, periods } from './reports.service';
 
 const user: AuthUser = { id: '11111111-1111-4111-8111-111111111111', email: 'dueno@tienda.bo' };
 const config = { publicAssetUrl: (p: string | null) => p } as AppConfig;
@@ -128,8 +129,8 @@ describe('reportes de ventas (Postgres en memoria)', () => {
 
   it('cuenta solo lo pagado, por el día del pago', async () => {
     const r = await reports.sales(storeId, today, today);
-    expect(r.totals).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195 });
-    expect(r.previous).toEqual({ orders: 0, revenue: 0, units: 0, averageOrder: 0 });
+    expect(r.totals).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195, returns: { count: 0, amount: 0 } });
+    expect(r.previous).toEqual({ orders: 0, revenue: 0, units: 0, averageOrder: 0, returns: { count: 0, amount: 0 } });
     expect(r.previousTo).toBe(addDays(today, -1));
     expect(r.series).toEqual([{ period: today, orders: 2, revenue: 390 }]);
     expect(r.topProducts).toEqual([
@@ -181,7 +182,7 @@ describe('reportes de ventas (Postgres en memoria)', () => {
     expect(home.lowStockTotal).toBe(3);
     expect(home.recentOrders.map((o) => o.customerName)).toEqual(['Leo', 'Eva', 'Luis', 'Ana', 'Ana']);
     expect(home.setup).toEqual({ hasPublishedProducts: true, hasDeliveryMethods: false, hasPaymentQr: false });
-    expect(home.sales?.today).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195 });
+    expect(home.sales?.today).toEqual({ orders: 2, revenue: 390, units: 3, averageOrder: 195, returns: { count: 0, amount: 0 } });
     expect(home.sales?.days).toHaveLength(7);
 
     const staff = await reports.home(storeId, false);

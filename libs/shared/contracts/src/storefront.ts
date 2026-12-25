@@ -100,6 +100,8 @@ export interface PublicProductDto {
   modules: Partial<Record<string, ModuleData>>;
   /** Guía de tallas del producto, si el módulo de ropa la tiene. */
   sizeGuide: Omit<SizeGuideDto, 'id' | 'productCount' | 'updatedAt'> | null;
+  /** Promociones vigentes en las que entra este producto. */
+  promotions: { name: string; endsOn: string | null }[];
 }
 
 /** Ota lee el catálogo: si una respuesta deja de tener lo que necesita, no compila aquí. */

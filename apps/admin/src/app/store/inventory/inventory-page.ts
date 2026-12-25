@@ -33,6 +33,8 @@ const REASON_FILTERS: { value: '' | StockReason; label: string }[] = [
   { value: 'restock', label: 'Entradas' },
   { value: 'count', label: 'Conteos' },
   { value: 'loss', label: 'Mermas' },
+  { value: 'return', label: 'Devoluciones' },
+  { value: 'exchange', label: 'Cambios' },
   { value: 'cancel', label: 'Cancelados' },
   { value: 'edit', label: 'Ediciones' },
 ];

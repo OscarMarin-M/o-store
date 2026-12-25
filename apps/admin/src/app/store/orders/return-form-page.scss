@@ -1,0 +1,112 @@
+.lead {
+  max-width: 70ch;
+  margin-top: var(--os-space-1);
+}
+
+.span {
+  grid-column: 1 / -1;
+}
+
+.none {
+  margin: 0;
+}
+
+.small {
+  font-size: var(--os-text-sm);
+}
+
+// Cada prenda es una fila que se marca entera; al marcarla se abre cuántas y cómo vuelve.
+.lines {
+  display: grid;
+  gap: var(--os-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--os-space-2) var(--os-space-3);
+    border: 1px solid var(--os-color-line);
+    border-radius: var(--os-radius-field);
+    background: var(--os-color-bg);
+
+    &.on {
+      border-color: var(--os-store-color);
+      background: var(--os-color-surface-raised);
+    }
+  }
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+
+  img,
+  .no-photo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--os-radius-field);
+    object-fit: cover;
+    background: var(--os-color-surface-raised);
+  }
+}
+
+label.pick {
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--os-color-focus);
+  }
+}
+
+.what {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .os-muted {
+    font-size: var(--os-text-sm);
+  }
+}
+
+.worth {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--os-space-3);
+  padding: var(--os-space-2) 0 var(--os-space-1) 32px;
+
+  @media (max-width: 480px) {
+    padding-left: 0;
+  }
+}
+
+.moves {
+  display: grid;
+  gap: var(--os-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--os-space-3);
+  }
+
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+}

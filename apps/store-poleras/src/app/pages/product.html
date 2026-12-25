@@ -70,6 +70,9 @@
           @if (offer(); as o) {
             <p class="saving">Ahorras {{ o.save }} ({{ o.percent }} %)</p>
           }
+          @for (promo of p.promotions; track promo.name) {
+            <p class="promo"><sp-icon name="tag" /><span>{{ promo.name }}<span class="sp-muted">, se descuenta sola en tu carrito{{ promo.endsOn ? '. Hasta el ' + promotionDay(promo.endsOn) : '' }}</span></span></p>
+          }
           @if (p.currency === 'USD') {
             <p class="sp-muted small">Precio en bolivianos al tipo de cambio del día.</p>
           }

@@ -94,21 +94,7 @@
                 @if (l.item.variantLabel) { <span class="os-muted">{{ l.item.variantLabel }}</span> }
                 <span class="os-muted unit">{{ money(l.item.priceBob) }} c/u</span>
               </span>
-              <span class="qty" role="group" [attr.aria-label]="'Cantidad de ' + label(l.item)">
-                <button type="button" class="os-icon-button" aria-label="Una menos" title="Una menos" [disabled]="l.quantity <= 1" (click)="setQuantity(i, l.quantity - 1)">
-                  <mat-icon>remove</mat-icon>
-                </button>
-                <input
-                  class="num"
-                  inputmode="numeric"
-                  [attr.aria-label]="'Cantidad de ' + label(l.item)"
-                  [value]="l.quantity"
-                  (change)="setQuantity(i, +$any($event.target).value)"
-                />
-                <button type="button" class="os-icon-button" aria-label="Una más" title="Una más" [disabled]="l.quantity >= maxFor(l)" (click)="setQuantity(i, l.quantity + 1)">
-                  <mat-icon>add</mat-icon>
-                </button>
-              </span>
+              <os-stepper [of]="label(l.item)" [value]="l.quantity" [max]="maxFor(l)" (changed)="setQuantity(i, $event)" />
               <span class="line-total">{{ money(l.item.priceBob * l.quantity) }}</span>
               <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar ' + label(l.item)" title="Quitar" (click)="remove(i)">
                 <mat-icon>close</mat-icon>
@@ -131,6 +117,7 @@
           <dd>{{ money(subtotal()) }}</dd>
         </div>
       </dl>
+      <os-promotion-offer [items]="promoItems()" [discount]="discountValue()" (applied)="discount.set($event); clearError('discount')" />
       <os-field label="Descuento" prefix="Bs" optional hint="Una rebaja en el momento. Ej.: 10" [error]="errors()['discount']">
         <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="discount()" (input)="discount.set($any($event.target).value); clearError('discount')" />
       </os-field>

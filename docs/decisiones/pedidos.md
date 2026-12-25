@@ -11,6 +11,14 @@ Leer antes de tocar `orders`, `payments`, `delivery`, `customers`, el pago de la
 - Dinero: los pedidos se cobran en BOB (el precio en USD de un producto se convierte y se congela en el pedido).
 - Importes de pedido en centavos enteros (`orders/order-money.ts`); precio unitario en BOB congelado en `order_items` junto al precio y moneda originales y el tipo de cambio del pedido. Contacto y factura se copian al pedido.
 - Pedidos online sin pagar: se cancelan solos pasado `settings.unpaid_order_hours` (24 por defecto, null = nunca) y devuelven su stock (`OrdersExpiryJob`, cada 10 min). Vencen los que hace el cliente en la tienda (`STORE_CHANNELS`: online y whatsapp, el enlace de Ota); los del admin, no. Un comprobante solo cuenta si el archivo existe de verdad en Storage (si no, un pedido podría no vencer nunca).
+- Rescate de pedidos por vencer (Oscar 2026-12-24): vista «Por vencer» en Pedidos, del que antes se cancela al que más tarda, con «Recordar por WhatsApp» (abre el chat con el mensaje escrito y anota `payment_reminded_at`) y «Dar 24 h más» (`hold_until`, 24 h desde ahora; el vencimiento es `coalesce(hold_until, creado + horas)`, en un solo sitio: `orders/order-expiry.ts`). Lo puede hacer todo el equipo. El mensaje no lleva el enlace privado del pedido: la API solo guarda su huella, así que se le pide al cliente que lo abra desde su celular. Un pedido con comprobante subido no vence ni aparece aquí.
+
+## Cambios y devoluciones
+
+- Una pantalla con preguntas (Oscar 2026-12-24): Pedido › «Cambio o devolución» (`pedidos/:id/cambio`, todo el equipo): qué devuelve (vuelve al stock o está dañada), qué se lleva y cómo se paga la diferencia, con el resumen al lado. Solo en pedidos que el cliente ya tiene (`canReturn`, `contracts/returns.ts`); una encomienda despachada pasa a «Entregado».
+- La venta original no se toca: ni sus productos ni su total. El cambio es un registro aparte (`order_returns`, `order_return_items`, migración `tenant/base/0017_returns.sql`) que cuenta el día en que se hace, para no reescribir los reportes de días ya cerrados.
+- Lo devuelto vale lo que se pagó, con su parte del descuento (`returnValueCents`); el envío no se devuelve. Lo que se lleva va al precio de hoy. Lo que se llevó en un cambio también se puede devolver después.
+- Doble clic o dos personas a la vez: la versión del pedido sube con cada cambio y el segundo recibe 409.
 
 ## Compra en la tienda
 

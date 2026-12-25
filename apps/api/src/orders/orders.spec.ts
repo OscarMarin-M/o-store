@@ -5,9 +5,11 @@ import {
   ORDER_VIEWS,
   canTransition,
   customerInputSchema,
+  deadlineText,
   formatOrderNumber,
   orderInputSchema,
   orderStatusInputSchema,
+  paymentReminder,
   whatsappNumber,
 } from '@o-stores/contracts';
 import { describe, expect, it } from 'vitest';
@@ -91,6 +93,17 @@ describe('entrada de pedido', () => {
       paymentMethod: null,
     });
     expect(order.items[0].notes).toBeNull();
+  });
+
+  it('el recordatorio de pago dice hasta cuándo, en hora de La Paz', () => {
+    const now = new Date('2026-12-24T14:00:00Z');
+    expect(deadlineText('2026-12-24T22:40:00Z', now)).toBe('hoy a las 18:40');
+    // Las 02:00 UTC del 25 siguen siendo el 24 en La Paz.
+    expect(deadlineText('2026-12-25T02:00:00Z', now)).toBe('hoy a las 22:00');
+    expect(deadlineText('2026-12-25T13:00:00Z', now)).toBe('mañana a las 09:00');
+    expect(deadlineText('2026-12-26T22:40:00Z', now)).toBe('el sábado 26 a las 18:40');
+    const text = paymentReminder({ customerName: 'Ana Pérez', number: 42, total: 240, expiresAt: '2026-12-24T22:40:00Z' }, 'O-store', now);
+    expect(text).toMatch(/^Hola Ana, te escribimos de O-store\. Tu pedido #0042 \(Bs.240,00\) está apartado hasta hoy a las 18:40\./);
   });
 
   it('el envío exige dirección', () => {

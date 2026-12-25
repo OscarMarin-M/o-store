@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { STORES, env } from '../support/env';
-import { RUN, api, apiOk, expect, signInAdmin, test } from '../support/fixtures';
+import { RUN, api, apiOk, expect, scrollTo, signInAdmin, test } from '../support/fixtures';
 import { rgbPng } from '../support/png';
 import { storeId } from '../support/state';
 
@@ -41,7 +41,7 @@ interface Purchase {
 }
 
 test.describe.serial('Gestión de la tienda (tienda prueba)', () => {
-  test.skip(!env.canWrite, 'Escribe en Supabase: ejecútalo con E2E_ESCRIBIR=1');
+  test.skip(!env.canWrite, 'Escribe en la base: npm run e2e:local o E2E_ESCRIBIR=1');
 
   let store: string;
   let product: { id: string; code: string };
@@ -174,7 +174,7 @@ test.describe.serial('Gestión de la tienda (tienda prueba)', () => {
     await expect(page.getByText(GUIDE)).toBeVisible();
     await expect(page.getByText('Sale hoy en la noche')).toBeVisible();
     const photo = page.getByRole('img', { name: 'Guía de la encomienda' });
-    await photo.scrollIntoViewIfNeeded();
+    await scrollTo(photo);
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth), 'la foto carga').toBe(240);
   });
 

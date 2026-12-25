@@ -6,6 +6,8 @@ import type {
   CursorPage,
   DeliveryMethodDto,
   ProductCardDto,
+  PromotionQuoteDto,
+  PromotionQuoteInput,
   PublicCategoryDto,
   OrderSummaryDto,
   PublicOrderDto,
@@ -56,9 +58,15 @@ export class CatalogApi {
     return firstValueFrom(this.http.get<DeliveryMethodDto[]>(this.url('delivery-methods')));
   }
 
+  /** Lo que descuentan las promociones a este carrito. */
+  quotePromotions(items: PromotionQuoteInput['items']): Promise<PromotionQuoteDto> {
+    return firstValueFrom(this.http.post<PromotionQuoteDto>(this.url('promotions/quote'), { items }));
+  }
+
   /** Compra. Repetirla con los mismos datos tras un fallo de red no crea otro pedido. */
   async checkout(input: CheckoutInput): Promise<CheckoutResultDto> {
-    const attemptKey = this.attempt.keyFor(this.context.id(), input);
+    // El descuento visto no distingue una compra de otra: sin él, un reintento sigue siendo el mismo.
+    const attemptKey = this.attempt.keyFor(this.context.id(), { ...input, expectedDiscount: undefined });
     const result = await firstValueFrom(this.http.post<CheckoutResultDto>(this.url('checkout'), { ...input, attemptKey }));
     this.attempt.done();
     return result;

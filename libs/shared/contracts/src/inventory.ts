@@ -9,7 +9,7 @@ import type { ActionOrigin } from './orders';
  * Inventario.
  */
 
-export const STOCK_REASONS = ['sale', 'cancel', 'order_edit', 'restock', 'count', 'loss', 'edit', 'purchase'] as const;
+export const STOCK_REASONS = ['sale', 'cancel', 'order_edit', 'restock', 'count', 'loss', 'edit', 'purchase', 'return', 'exchange'] as const;
 export type StockReason = (typeof STOCK_REASONS)[number];
 
 export const STOCK_REASON_LABELS: Record<StockReason, string> = {
@@ -20,6 +20,8 @@ export const STOCK_REASON_LABELS: Record<StockReason, string> = {
   count: 'Conteo',
   loss: 'Merma',
   purchase: 'Compra',
+  return: 'Devolución',
+  exchange: 'Cambio',
   edit: 'Editado en el producto',
 };
 

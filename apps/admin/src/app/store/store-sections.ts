@@ -27,9 +27,11 @@ const platformOnly: Role[] = [];
 export const STORE_SECTIONS: StoreSection[] = [
   { path: 'inicio', label: 'Inicio', icon: 'home', roles: everyone, group: 'Resumen' },
   { path: 'reportes', label: 'Reportes', icon: 'monitoring', roles: ownerOnly, group: 'Resumen' },
+  { path: 'gastos', label: 'Gastos', icon: 'payments', roles: ownerOnly, group: 'Resumen' },
   { path: 'productos', label: 'Productos', icon: 'inventory_2', roles: everyone, group: 'Catálogo' },
   { path: 'inventario', label: 'Inventario', icon: 'swap_vert', roles: everyone, group: 'Catálogo' },
   { path: 'categorias', label: 'Categorías', icon: 'category', roles: everyone, group: 'Catálogo' },
+  { path: 'promociones', label: 'Promociones', icon: 'sell', roles: ownerOnly, group: 'Catálogo' },
   { path: 'guias-de-tallas', label: 'Guías de tallas', icon: 'straighten', roles: everyone, module: 'apparel', group: 'Catálogo' },
   { path: 'emblemas', label: 'Emblemas', icon: 'draw', roles: everyone, module: 'apparel', group: 'Catálogo' },
   { path: 'vender', label: 'Vender', icon: 'point_of_sale', roles: everyone, group: 'Ventas' },

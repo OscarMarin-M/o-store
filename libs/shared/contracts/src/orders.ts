@@ -4,6 +4,8 @@ import { missingAddressText } from './delivery';
 import { DESIGN_MAX_FILES, DESIGN_TYPES, type DesignExtension } from './designs';
 import { listQuerySchema, type Page } from './lists';
 import { paymentReferenceSchema, type PaymentProofDto } from './payments';
+import type { AppliedPromotionDto } from './promotions';
+import type { OrderReturnDto } from './returns';
 
 // ---- Estados ----
 
@@ -122,6 +124,8 @@ export function isCarrierDispatch(order: { status: OrderStatus; deliveryCarrier:
 /** Vistas de la lista de pedidos: qué estados entran en cada una (más la regla de encomiendas, ver isCarrierDispatch). */
 export const ORDER_VIEWS = {
   open: ['pending_payment', 'paid', 'preparing', 'ready_for_pickup', 'shipped'],
+  /** De los sin pagar, los que se cancelan solos (ver `expiresAt`); el que vence antes, primero. */
+  expiring: ['pending_payment'],
   to_collect: ['pending_payment'],
   to_prepare: ['paid', 'preparing'],
   to_deliver: ['ready_for_pickup', 'shipped'],
@@ -327,6 +331,9 @@ export const orderNoteInputSchema = z.strictObject({
 });
 export type OrderNoteInput = z.infer<typeof orderNoteInputSchema>;
 
+/** Horas que se le suman a un pedido sin pagar con «Dar 24 h más». */
+export const HOLD_HOURS = 24;
+
 export const ORDER_SORTS = ['createdAt', 'number', 'total'] as const;
 export type OrderSort = (typeof ORDER_SORTS)[number];
 
@@ -361,6 +368,10 @@ export interface OrderListItemDto {
   itemCount: number;
   /** Espera el pago y el cliente ya subió el comprobante: hay que revisarlo. */
   proofToReview: boolean;
+  /** Cuándo se cancela solo si no se paga; null si no vence. */
+  expiresAt: string | null;
+  /** Última vez que se le recordó el pago por WhatsApp. */
+  remindedAt: string | null;
   createdAt: string;
 }
 
@@ -419,7 +430,7 @@ export interface OrderItemDto {
   coverUrl: string | null;
 }
 
-export const ORDER_EVENT_TYPES = ['created', 'status', 'updated', 'note'] as const;
+export const ORDER_EVENT_TYPES = ['created', 'status', 'updated', 'note', 'return'] as const;
 export type OrderEventType = (typeof ORDER_EVENT_TYPES)[number];
 
 export interface OrderEventDto {
@@ -463,11 +474,17 @@ export interface OrderDto {
   deliveryCost: number;
   subtotal: number;
   discount: number;
+  /** Promociones aplicadas; su ahorro ya está en `discount`. */
+  promotions: AppliedPromotionDto[];
   total: number;
   /** BOB por dólar usado si algún producto estaba en USD. */
   exchangeRate: number | null;
   paymentMethod: PaymentMethod | null;
   paidAt: string | null;
+  /** Cuándo se cancela solo si no se paga; null si no vence. */
+  expiresAt: string | null;
+  /** Última vez que se le recordó el pago por WhatsApp. */
+  remindedAt: string | null;
   /** Comprobante de pago que subió el cliente (pago con QR). */
   paymentProof: PaymentProofDto | null;
   /** N.º de transacción del banco (normalizado), del cliente o del equipo al confirmar. */
@@ -475,6 +492,8 @@ export interface OrderDto {
   customerNote: string | null;
   notes: string | null;
   items: OrderItemDto[];
+  /** Cambios y devoluciones, del más antiguo al más reciente; no cambian el total del pedido. */
+  returns: OrderReturnDto[];
   /** Historial, del más antiguo al más reciente. */
   events: OrderEventDto[];
   createdAt: string;
@@ -507,6 +526,11 @@ export const checkoutInputSchema = z.strictObject({
    * tras un corte de red devuelve el mismo pedido en vez de crear otro.
    */
   attemptKey: z.string().regex(/^[A-Za-z0-9_-]{32}$/).optional(),
+  /**
+   * Descuento por promociones que vio el cliente. Si una terminó mientras compraba y le
+   * saldría más caro, la API responde 409 en vez de cobrarle otro total.
+   */
+  expectedDiscount: money.optional(),
   items: z
     .array(orderItemInputSchema)
     .min(1, 'Tu carrito está vacío')
@@ -542,6 +566,8 @@ export interface PublicOrderDto {
   }[];
   subtotal: number;
   discount: number;
+  /** Promociones aplicadas; su ahorro ya está en `discount`. */
+  promotions: AppliedPromotionDto[];
   deliveryCost: number;
   total: number;
   paidAt: string | null;

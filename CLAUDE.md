@@ -60,9 +60,10 @@ Una decisión nueva se anota en su tema, con fecha y motivo, no aquí.
 - `npx nx run-many -t build` — compilar todo.
 - Ota (motor, en `../whatsapp-assistant`): `npm run build` y `npm start` (puerto 3100; aplica sus migraciones al arrancar). No usar `node dist/main.js` a secas: no lee `.env`, usa un secreto de desarrollo y todo pase da «Pase inválido o vencido». Variables `ASSISTANT_*` en `.env` de O-stores y `.env` propio del motor, ambos configurados en este equipo (2026-12-10; secreto compartido igual en los dos). Orden: motor, `serve admin` (lee el `.env` al arrancar: reiniciarlo si cambia) y `serve store-poleras`.
 - `npx nx test admin` / `npx nx test api` — pruebas (Vitest). Las de la API incluyen integración con Postgres en memoria (PGlite, `apps/api/src/testing/pglite.ts`): aplican las migraciones reales.
-- `npm run e2e` — pruebas de extremo a extremo de solo lectura (Playwright con Edge, servidores abiertos); `npm run e2e:escribir` añade la compra completa en la tienda `prueba` (escribe en Supabase: pedir confirmación). Con `-- --workers=3` tarda cerca de un minuto (solo `compra` escribe; si algo falla, repetir sin él para descartar choques). Ver `e2e/README.md`.
+- `npm run e2e:local` — todas las pruebas de extremo a extremo en un entorno propio que se crea y se borra solo (Postgres en memoria, puertos 3900 a 3904): sin Supabase, sin servidores abiertos y sin pedir permiso. Es la de siempre; con `-- <nombre>` corre solo esas y con `-- --abrir` deja el entorno abierto para mirarlo. Ver `e2e/README.md`.
+- `npm run e2e` — las de solo lectura contra desarrollo (Playwright con Edge, servidores abiertos); `npm run e2e:escribir` añade la compra completa en la tienda `prueba` (escribe en Supabase: pedir confirmación).
 - `npx eslint apps/api/src libs` — lint de la API y los contratos (no tienen objetivo `lint` en Nx; el admin sí: `npx nx lint admin`).
-- CI (`.github/workflows/ci.yml`, GitHub Actions): en cada push, en cualquier rama, tres trabajos a la vez en Linux: lint y tipos, pruebas, y compilar y arrancar. Sin claves ni Supabase; las e2e siguen a mano. El lint de Nx va antes que `npx eslint` (crea el mapa del proyecto; sin él se salta la regla de límites entre módulos). El CD irá como otro trabajo con `needs: comprobar`, solo en `main`, cuando se elija hosting; sus claves, en los secretos de GitHub. El repositorio es público.
+- CI (`.github/workflows/ci.yml`, GitHub Actions): en cada push, en cualquier rama, cuatro trabajos en Linux: lint y tipos, pruebas, compilar y arrancar, y extremo a extremo (el entorno local). Sin claves ni Supabase. El lint de Nx va antes que `npx eslint` (crea el mapa del proyecto; sin él se salta la regla de límites entre módulos). El CD irá como otro trabajo con `needs: comprobar`, solo en `main`, cuando se elija hosting; sus claves, en los secretos de GitHub. El repositorio es público.
 - `npx nx run api:migrate` — compila y aplica migraciones pendientes a `platform` y a cada tienda (toca Supabase: pedir confirmación).
 - `node tools/sql-pendiente.mjs <esquema>:<base|módulo>:<archivo> ...` — junta migraciones de tienda en `db/sql-editor/pendiente.sql` para el SQL Editor.
 - `npm run ota:sync` — copia al motor de Ota los contratos compartidos; `npm run ota:check` solo comprueba (también lo hace `nx test api`). Después: `npm run typecheck` y `npm test` en el motor, y commit en los dos.
@@ -96,21 +97,28 @@ Roles: `super_admin`, `store_owner`, `store_staff` (en `platform.memberships`) y
 - `curl` debe llevar `--limit-rate` (un hook lo exige: conexión compartida).
 - Lo demás (OneDrive, Node, servidores que se quedan colgados, Playwright, Vitest) está en `docs/entorno.md`.
 
-## Estado (2026-12-23)
+## Estado (2026-12-24)
 
-Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-poleras`), pago con QR manual, encomiendas, compras por lote con ganancia, emblemas, integración con Ota (solo lectura para el dueño), CI y pruebas e2e. En la base de desarrollo están las tiendas `poleras` (O-store), `tcg` y `prueba`, sin migraciones pendientes. Nada desplegado todavía.
+Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-poleras`), pago con QR manual, encomiendas, compras por lote con ganancia, emblemas, integración con Ota (solo lectura para el dueño), CI y pruebas e2e. En la base de desarrollo están las tiendas `poleras` (O-store), `tcg` y `prueba`. Nada desplegado todavía.
 
-Probado por Oscar: flujo de pedido, QR real, merma, Ota para ti, segunda cuenta de Google y Registrar compra con un lote ficticio (115 sudaderas).
+Nuevo el 2026-12-24 (elegido por Oscar): rescate de pedidos por vencer, cambios y devoluciones, promociones (por cantidad y combos), gastos, importar productos desde Excel, y planes y cobros de las tiendas. Sus migraciones (tienda 0016 a 0019 y platform 0007) ya están aplicadas en Supabase en las tres tiendas (Oscar, 2026-12-24) y las e2e de solo lectura pasan contra esa base.
+
+Probado por Oscar: flujo de pedido, QR real, merma, Ota para ti, segunda cuenta de Google y Registrar compra con un lote ficticio (115 sudaderas). Lo nuevo, todavía no.
 
 Por dónde seguimos: guiar a Oscar paso a paso por las pantallas de Meta (fase 0) y, con el token, conectar Ota al número de prueba.
 
 Pendiente de Oscar:
 
+- Probar lo nuevo a mano.
+- Poner `PLATFORM_WHATSAPP` en `.env` (el botón del aviso «Tu plan venció») y decidir los precios de los planes.
 - Meta, fase 0: portafolio comercial, app con número de prueba y token permanente; recarga del chip 74023540 (ver «Números de WhatsApp» en `docs/ECOSISTEMA.md`).
 - Decidir hosting (Railway o VPS), dominio (`.com` o `.com.bo`), si el repositorio pasa a privado y si se añade el «monto único» con centavos por pedido.
+- Elegir la siguiente función. Quedan, por orden de utilidad (ninguna aprobada): avisos de pedidos en el celular (app instalable, se termina de probar con `https`), «avísame cuando haya», cupones, medir visitas, catálogo para Meta, etiquetas y nota de venta, relacionados, preventas y compra de cartas (TCG), reseñas, favoritos.
 
 Pendiente de Claude:
 
+- Que Ota conozca las promociones (hoy cotiza sin ellas; el carrito sí las aplica).
+- Activar RLS en `stock_movements` de cada tienda (es la única tabla de datos sin él; el esquema no está expuesto) antes de publicar.
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
 - Al desplegar: `TRUST_PROXY` en la API y en la tienda (el código ya está listo para ir detrás de un proxy, ver «Seguridad» en `docs/decisiones/plataforma.md`), cabeceras del admin en quien sirva sus archivos y URL real del admin en Supabase y en Google.
 - Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).

@@ -1,0 +1,120 @@
+@if (store(); as store) {
+  <header class="os-page-header">
+    <div>
+      <h1>Gastos</h1>
+      <p class="os-muted lead">
+        Alquiler, publicidad, sueldos: lo que pagas además de la mercadería. Lo que te cuestan los productos va en
+        <a [routerLink]="['/tienda', store.id, 'inventario', 'compras']">Compras</a> y ya se descuenta de tu ganancia.
+      </p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <form #form class="entry" (submit)="$event.preventDefault(); save()" novalidate>
+      <os-form-section [heading]="editing() ? 'Corregir gasto' : 'Anotar un gasto'" icon="payments">
+        <os-field label="Cuánto" prefix="Bs" hint="Ej.: 350" [error]="errors()['amount']">
+          <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); clear('amount')" />
+        </os-field>
+        <os-field label="En qué" [error]="errors()['category']">
+          <select osControl (change)="category.set($any($event.target).value); clear('category')">
+            <option value="" [selected]="!category()">Elige…</option>
+            @for (c of categories; track c) {
+              <option [value]="c" [selected]="category() === c">{{ labels[c] }}</option>
+            }
+          </select>
+        </os-field>
+        <os-field label="Detalle" optional hint="Ej.: Anuncio en Instagram" [error]="errors()['detail']">
+          <input osControl maxlength="120" autocomplete="off" [value]="detail()" (input)="detail.set($any($event.target).value); clear('detail')" />
+        </os-field>
+        <os-field label="Fecha" [error]="errors()['spentOn']">
+          <input osControl type="date" [value]="spentOn()" (input)="spentOn.set($any($event.target).value); clear('spentOn')" />
+        </os-field>
+        <label class="os-check">
+          <input type="checkbox" [checked]="monthly()" (change)="monthly.set($any($event.target).checked)" />
+          <strong>Lo pago todos los meses</strong>
+          <small>El mes que viene lo copias con un clic.</small>
+        </label>
+        @if (message(); as m) {
+          <os-notice kind="error">{{ m }}</os-notice>
+        }
+        <div osFormActions class="os-form-actions">
+          @if (editing()) {
+            <button mat-button type="button" (click)="reset()">Cancelar</button>
+          }
+          <button mat-flat-button class="os-primary" type="submit" [disabled]="busy()">
+            <mat-icon>check</mat-icon>{{ busy() ? 'Guardando…' : editing() ? 'Guardar cambios' : 'Anotar gasto' }}
+          </button>
+        </div>
+      </os-form-section>
+    </form>
+
+    <section class="month" [attr.aria-busy]="state() === 'loading'" aria-labelledby="month-title">
+      <div class="month-nav">
+        <button type="button" class="os-icon-button" aria-label="Mes anterior" title="Mes anterior" (click)="goTo(-1)"><mat-icon>chevron_left</mat-icon></button>
+        <h2 id="month-title">{{ monthText() }}</h2>
+        <button type="button" class="os-icon-button" aria-label="Mes siguiente" title="Mes siguiente" [disabled]="month() >= thisMonth" (click)="goTo(1)"><mat-icon>chevron_right</mat-icon></button>
+      </div>
+
+      @if (state() === 'error') {
+        <os-notice kind="error">No se pudieron cargar los gastos. <button mat-button type="button" (click)="load(store.id, month())"><mat-icon>refresh</mat-icon>Reintentar</button></os-notice>
+      } @else if (data(); as d) {
+        @if (d.toCopy.count) {
+          <os-notice kind="info">
+            El mes anterior tuviste {{ d.toCopy.count === 1 ? '1 gasto fijo' : d.toCopy.count + ' gastos fijos' }} por {{ money(d.toCopy.amount) }}.
+            <button mat-button type="button" [disabled]="busy()" (click)="copyMonthly()"><mat-icon>content_copy</mat-icon>Copiar a este mes</button>
+          </os-notice>
+        }
+        @if (d.items.length) {
+          <div class="os-panel summary">
+            <p class="total"><span class="os-muted">Gastaste</span> <strong>{{ money(d.total) }}</strong></p>
+            <ul>
+              @for (c of d.byCategory; track c.category) {
+                <li>
+                  <span>{{ labels[c.category] }}</span>
+                  <span class="num">{{ money(c.amount) }}</span>
+                  <span class="os-share" aria-hidden="true"><span [style.width.%]="share(c.amount)"></span></span>
+                </li>
+              }
+            </ul>
+          </div>
+          <div class="os-panel os-table-wrap">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th scope="col">Gasto</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col" class="os-num">Monto</th>
+                  <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of d.items; track e.id) {
+                  <tr [class.editing]="editing()?.id === e.id">
+                    <td class="os-cell-main">
+                      <span class="name">{{ e.detail || labels[e.category] }}</span>
+                      <span class="os-muted">{{ e.detail ? labels[e.category] : '' }}{{ e.monthly ? (e.detail ? ', cada mes' : 'Cada mes') : '' }}</span>
+                    </td>
+                    <td data-label="Fecha">{{ day(e.spentOn) }}</td>
+                    <td class="os-num" data-label="Monto">{{ money(e.amount) }}</td>
+                    <td>
+                      <span class="row-actions">
+                      <button type="button" class="os-icon-button" [attr.aria-label]="'Corregir ' + (e.detail || labels[e.category])" title="Corregir" (click)="edit(e)"><mat-icon>edit</mat-icon></button>
+                      <button type="button" class="os-icon-button" [attr.aria-label]="'Borrar ' + (e.detail || labels[e.category])" title="Borrar" (click)="remove(e)"><mat-icon>delete</mat-icon></button>
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <os-empty icon="payments" heading="Sin gastos este mes">
+            Anótalos aquí y Reportes te dirá cuánto te queda de verdad después de pagarlos.
+          </os-empty>
+        }
+      } @else {
+        <p class="os-muted">Cargando gastos…</p>
+      }
+    </section>
+  </div>
+}

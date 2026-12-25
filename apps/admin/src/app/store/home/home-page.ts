@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { ORDER_STATUS_LABELS, formatOrderNumber, type OrderView, type StoreHomeDto } from '@o-stores/contracts';
+import { ORDER_STATUS_LABELS, formatOrderNumber, whatsappLink, type OrderView, type PlanNoticeDto, type StoreHomeDto } from '@o-stores/contracts';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth.service';
-import { formatDateTime } from '../../core/dates';
+import { formatDateTime, formatLongDate } from '../../core/dates';
 import { ROLE_ICONS, ROLE_LABELS } from '../../core/roles';
 import { formatMoney } from '../../core/money';
 import { onOrderNews } from '../../core/order-alerts.service';
 import { StoresService } from '../../core/stores.service';
+import { PlansApi } from '../../platform/plans-api';
 import { OS_UI } from '../../ui/ui';
 import { STATUS_TONES } from '../orders/orders-api';
 import { OsBarChart, type BarPoint } from '../reports/bar-chart';
@@ -41,6 +42,7 @@ export class HomePage {
   private readonly api = inject(ReportsApi);
   private readonly stores = inject(StoresService);
   private readonly auth = inject(AuthService);
+  private readonly plans = inject(PlansApi);
 
   protected readonly store = computed(() => this.stores.active());
   protected readonly roleLabels = ROLE_LABELS;
@@ -95,8 +97,8 @@ export class HomePage {
       tasks.push({
         icon: 'schedule',
         text: `${plural(a.expiringSoon, 'pedido sin pagar se cancela', 'pedidos sin pagar se cancelan')} solo en menos de 6 horas`,
-        action: 'Ver',
-        view: 'to_collect',
+        action: 'Escribirles',
+        view: 'expiring',
       });
     return tasks;
   });
@@ -126,16 +128,39 @@ export class HomePage {
     })),
   );
 
+  /** Plan vencido con la plataforma: solo lo ve el dueño (a Oscar se lo dice Plataforma › Tiendas). */
+  protected readonly planNotice = signal<PlanNoticeDto | null>(null);
+  protected readonly longDay = formatLongDate;
+  protected readonly planLink = computed(() => {
+    const p = this.planNotice();
+    return p ? whatsappLink(p.whatsapp, `Hola, quiero renovar el plan ${p.name} de ${this.store()?.name ?? 'mi tienda'}.`) : null;
+  });
+
   constructor() {
     const storeId = computed(() => this.store()?.id ?? null);
     effect(() => {
       const id = storeId();
-      if (id) untracked(() => void this.load(id));
+      if (id)
+        untracked(() => {
+          void this.load(id);
+          void this.loadPlan(id);
+        });
     });
     onOrderNews(() => {
       const id = storeId();
       if (id) void this.load(id, true);
     });
+  }
+
+  private async loadPlan(storeId: string): Promise<void> {
+    this.planNotice.set(null);
+    if (this.role() !== 'store_owner') return;
+    try {
+      const notice = await this.plans.notice(storeId);
+      if (this.store()?.id === storeId) this.planNotice.set(notice);
+    } catch {
+      // Es solo un aviso: si no se puede saber, el Inicio sigue igual.
+    }
   }
 
   /** `quiet`: se actualiza sin tapar lo que se está viendo; si falla, se queda como estaba. */

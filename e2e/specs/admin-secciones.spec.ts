@@ -9,9 +9,13 @@ import { storeId } from '../support/state';
 const SECTIONS = [
   'inicio',
   'reportes',
+  'gastos',
   'productos',
   'productos/nuevo',
+  'productos/importar',
   'categorias',
+  'promociones',
+  'promociones/nueva',
   'pedidos',
   'pedidos/nuevo',
   'vender',

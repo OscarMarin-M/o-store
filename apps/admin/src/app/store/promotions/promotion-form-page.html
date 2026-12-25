@@ -1,0 +1,127 @@
+@if (store(); as store) {
+  <a class="os-back" [routerLink]="['/tienda', store.id, 'promociones']"><mat-icon aria-hidden="true">arrow_back</mat-icon>Volver a promociones</a>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="os-muted">Cargando…</p>
+    }
+    @case ('error') {
+      <h1>No encontramos esta promoción</h1>
+      <p class="os-muted">Puede que la hayan borrado. Vuelve a la lista para ver las que hay.</p>
+    }
+    @default {
+      <header class="os-page-header">
+        <h1>{{ promotion() ? 'Cambiar promoción' : 'Nueva promoción' }}</h1>
+        <div class="actions">
+          @if (promotion()) {
+            <button mat-button type="button" class="os-danger" [disabled]="saving()" (click)="remove()"><mat-icon>delete</mat-icon>Borrar</button>
+          } @else {
+            <a mat-button [routerLink]="['/tienda', store.id, 'promociones']">Cancelar</a>
+          }
+          <button mat-flat-button class="os-primary" type="button" [disabled]="saving()" (click)="save()">
+            <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : promotion() ? 'Guardar cambios' : 'Crear promoción' }}
+          </button>
+        </div>
+      </header>
+      @if (message(); as m) {
+        <os-notice class="message" kind="error">{{ m }}</os-notice>
+      }
+
+      <form class="os-guided" (submit)="$event.preventDefault(); save()" novalidate>
+        <div class="os-guided-steps">
+          <os-form-section heading="¿Qué tipo de promoción?" icon="sell">
+            <div class="os-choices">
+              <label class="os-choice">
+                <input type="radio" name="kind" [checked]="kind() === 'quantity'" (change)="setKind('quantity')" />
+                <strong>Varias por un precio</strong>
+                <small>Mezclando diseños y tallas. Ej.: 2 poleras por Bs 180</small>
+              </label>
+              <label class="os-choice">
+                <input type="radio" name="kind" [checked]="kind() === 'combo'" (change)="setKind('combo')" />
+                <strong>Combo</strong>
+                <small>Cosas distintas juntas. Ej.: polera + sudadera por Bs 250</small>
+              </label>
+            </div>
+          </os-form-section>
+
+          <os-form-section
+            [heading]="kind() === 'combo' ? '¿Qué lleva el combo?' : '¿Cuántas y de qué?'"
+            icon="category"
+            description="Una categoría incluye lo que publiques después en ella."
+          >
+            @for (p of pieces(); track $index; let i = $index) {
+              <fieldset class="piece" [class.framed]="kind() === 'combo'">
+                <legend [class.visually-hidden]="kind() !== 'combo'">{{ kind() === 'combo' ? 'Pieza ' + (i + 1) : 'Productos' }}</legend>
+                <div class="row">
+                  <os-stepper [of]="kind() === 'combo' ? 'la pieza ' + (i + 1) : 'productos'" [value]="p.quantity" [min]="kind() === 'combo' ? 1 : 2" [max]="50" (changed)="patch(i, { quantity: $event })" />
+                  <div class="os-segmented" role="group" [attr.aria-label]="'De dónde, pieza ' + (i + 1)">
+                    <button type="button" [attr.aria-pressed]="p.scope === 'selected'" (click)="patch(i, { scope: 'selected' })">De lo que elija</button>
+                    <button type="button" [attr.aria-pressed]="p.scope === 'all'" (click)="patch(i, { scope: 'all' })">De toda la tienda</button>
+                  </div>
+                  @if (kind() === 'combo' && pieces().length > 2) {
+                    <button type="button" class="os-icon-button" [attr.aria-label]="'Quitar pieza ' + (i + 1)" title="Quitar pieza" (click)="removePiece(i)"><mat-icon>close</mat-icon></button>
+                  }
+                </div>
+                @if (errors()['groups.' + i + '.quantity']; as e) {
+                  <p class="os-field-message os-field-error" role="alert">{{ e }}</p>
+                }
+                @if (p.scope === 'selected') {
+                  <os-target-picker
+                    [label]="'Qué entra' + (kind() === 'combo' ? ' en la pieza ' + (i + 1) : '')"
+                    [categories]="categories()"
+                    [value]="p.targets"
+                    [error]="errors()['groups.' + i + '.productIds']"
+                    (changed)="patch(i, { targets: $event })"
+                  />
+                }
+              </fieldset>
+            }
+            @if (kind() === 'combo' && pieces().length < maxPieces) {
+              <div><button mat-button type="button" (click)="addPiece()"><mat-icon>add</mat-icon>Añadir otra pieza</button></div>
+            }
+          </os-form-section>
+
+          <os-form-section heading="¿Cuánto paga por todo?" icon="payments">
+            <os-field label="Precio" span="third" prefix="Bs" hint="Por el conjunto. Ej.: 180" [error]="errors()['price']">
+              <input osControl class="num" inputmode="decimal" autocomplete="off" [value]="price()" (input)="price.set($any($event.target).value); clear('price')" />
+            </os-field>
+            <os-field label="Nombre" span="two-thirds" optional hint="Lo lee tu cliente en el carrito. Vacío, usamos el que ves aquí." [error]="errors()['name']">
+              <input osControl maxlength="80" autocomplete="off" [placeholder]="suggestion()" [value]="name()" (input)="name.set($any($event.target).value); clear('name')" />
+            </os-field>
+          </os-form-section>
+
+          <os-form-section heading="¿Hasta cuándo?" icon="event" description="Vacío, dura hasta que la pongas en pausa.">
+            <os-field label="Empieza" span="half" optional hint="Vacío = desde ahora." [error]="errors()['startsOn']">
+              <input osControl type="date" [value]="startsOn()" (input)="startsOn.set($any($event.target).value); clear('startsOn', 'endsOn')" />
+            </os-field>
+            <os-field label="Último día" span="half" optional hint="Ese día todavía vale." [error]="errors()['endsOn']">
+              <input osControl type="date" [min]="startsOn()" [value]="endsOn()" (input)="endsOn.set($any($event.target).value); clear('endsOn')" />
+            </os-field>
+          </os-form-section>
+        </div>
+
+        <aside class="os-receipt os-panel" aria-label="Resumen">
+          <h2>Así queda</h2>
+          <p class="offer">{{ finalName() }}</p>
+          <dl>
+            <div><dt>Suelto cuesta</dt><dd class="wrap">{{ regularText() ?? '…' }}</dd></div>
+            <div><dt>Con la promoción</dt><dd>{{ amount() ? money(amount()!) : '…' }}</dd></div>
+            <div class="grand"><dt>Ahorra</dt><dd class="wrap">{{ savingText() ?? '…' }}</dd></div>
+          </dl>
+          @if (regular() && regularText() === null) {
+            <os-notice kind="warning">Nada publicado entra en esta promoción: no se va a descontar.</os-notice>
+          } @else if (clientSaving(); as s) {
+            @if (s.max <= 0) {
+              <os-notice kind="warning">Suelto ya cuesta eso o menos: nadie la va a usar. Baja el precio.</os-notice>
+            } @else if (s.min <= 0) {
+              <p class="os-muted">Con lo más barato no ahorra nada, así que ahí no se aplica.</p>
+            }
+          }
+          <button mat-flat-button class="os-primary" type="submit" [disabled]="saving()">
+            <mat-icon>check</mat-icon>{{ saving() ? 'Guardando…' : promotion() ? 'Guardar cambios' : 'Crear promoción' }}
+          </button>
+        </aside>
+      </form>
+    }
+  }
+}

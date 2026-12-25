@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MAX_UNITS_PER_PRODUCT } from '@o-stores/contracts/order-limits';
+import { promotionLabel } from '@o-stores/contracts/promotion-text';
 import { Cart, SfPhoto, formatBs } from '@o-stores/storefront-core';
 import { SpIcon } from './icon';
 
@@ -70,7 +71,16 @@ import { SpIcon } from './icon';
             }
           </ul>
           <footer>
-            <p class="subtotal"><span>Subtotal</span> <span class="sp-price">{{ money(cart.subtotal()) }}</span></p>
+            @if (cart.promotions().hint; as hint) {
+              <p class="hint" role="status"><sp-icon name="tag" />{{ hint }}</p>
+            }
+            @if (cart.promotions().applied.length) {
+              <p class="part"><span>Subtotal</span> <span class="sp-price">{{ money(cart.subtotal()) }}</span></p>
+              @for (a of cart.promotions().applied; track a.id) {
+                <p class="part promo"><span>{{ promotionLabel(a) }}</span> <span class="sp-price">−{{ money(a.saving) }}</span></p>
+              }
+            }
+            <p class="subtotal"><span>{{ cart.discount() ? 'Total sin envío' : 'Subtotal' }}</span> <span class="sp-price">{{ money(cart.total()) }}</span></p>
             <p class="sp-muted small">El envío se calcula al elegir cómo lo recibes.</p>
             <button type="button" class="sp-button sp-button-buy" (click)="checkout()">Ir a pagar</button>
             <button type="button" class="sp-link-button keep" (click)="cart.open.set(false)">Seguir mirando</button>
@@ -223,6 +233,28 @@ import { SpIcon } from './icon';
       justify-content: space-between;
       font-size: var(--sp-text-lg);
     }
+    .part {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--sp-space-3);
+      margin: 0;
+    }
+    .promo {
+      color: var(--sp-ok);
+    }
+    .promo .sp-price {
+      white-space: nowrap;
+    }
+    .hint {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-space-2);
+      margin: 0;
+      padding: var(--sp-space-2) var(--sp-space-3);
+      border: 1px solid var(--sf-store-color);
+      border-radius: var(--sp-radius);
+      font-size: var(--sp-text-sm);
+    }
     .small {
       font-size: var(--sp-text-sm);
     }
@@ -247,6 +279,7 @@ export class SpCartPanel {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly max = MAX_UNITS_PER_PRODUCT;
   protected readonly money = formatBs;
+  protected readonly promotionLabel = promotionLabel;
   protected readonly designNames = (list: { name: string }[]) => list.map((d) => d.name).join(', ');
 
   constructor() {

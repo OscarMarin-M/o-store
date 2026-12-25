@@ -345,6 +345,9 @@
 
         <!-- ---- Descuento y total ---- -->
         <os-form-section heading="Descuento y total" icon="receipt_long" description="Cuánto paga el cliente: productos, descuento y entrega.">
+          @if (itemsEditable()) {
+            <os-promotion-offer [items]="promoItems()" [discount]="discountAmount()" (applied)="discount.set($event); clearError('discount')" />
+          }
           <os-field label="Descuento" span="third" prefix="Bs" optional hint="Se resta del subtotal." [error]="errors()['discount']">
             <input osControl class="num" inputmode="decimal" autocomplete="off" placeholder="0,00" [value]="discount()" (input)="discount.set($any($event.target).value); clearError('discount')" />
           </os-field>

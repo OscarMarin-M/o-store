@@ -21,6 +21,9 @@ import { TenantDbService } from '../catalog/tenant-db.service';
 import { AppConfig } from '../config/app-config';
 import { searchTerm } from '../customers/customers.service';
 import type { TenantDB } from '../database/types';
+import { todayInLaPaz } from '../common/today';
+import { categoryPaths, loadRules } from '../promotions/promotion-data';
+import { fits } from '../promotions/promotion-engine';
 import { loadModuleData, moduleFilterConditions } from '../store-modules/module-data';
 
 type Db = QueryCreator<TenantDB>;
@@ -140,11 +143,12 @@ export class StorefrontService {
         .executeTakeFirst());
     if (!p) throw new NotFoundException('Este producto no existe o ya no está a la venta');
 
-    const [variants, category, moduleData, rate] = await Promise.all([
+    const [variants, category, moduleData, rate, promotions] = await Promise.all([
       db.selectFrom('productVariants').selectAll().where('productId', '=', p.id).orderBy('position').execute(),
       p.categoryId ? this.category(db, p.categoryId) : Promise.resolve(null),
       loadModuleData(db as unknown as AnyDb, modules, p.id),
       p.priceCurrency === 'USD' ? this.rates.usdBob().then((r) => r.rate) : Promise.resolve(1),
+      promotionsWith(db, p),
     ]);
     const bob = (price: number) => Math.round(price * rate * 100) / 100;
     const few = (stock: number) => (stock > 0 && stock <= FEW_LEFT ? stock : null);
@@ -176,6 +180,7 @@ export class StorefrontService {
       details: details(modules, moduleData),
       modules: moduleData,
       sizeGuide: await this.sizeGuide(db, moduleData),
+      promotions,
     };
   }
 
@@ -250,6 +255,14 @@ function sortSpec(sort: StorefrontSort, priceFrom: RawBuilder<string>): { column
     default:
       return { column: sql`${sql.ref('p.created_at')}`, dir: 'desc' };
   }
+}
+
+/** Promociones de hoy en las que entra el producto. */
+async function promotionsWith(db: Db, p: { id: string; categoryId: string | null }): Promise<PublicProductDto['promotions']> {
+  const rules = await loadRules(db, todayInLaPaz());
+  if (!rules.length) return [];
+  const line = { productId: p.id, categoryIds: (await categoryPaths(db))(p.categoryId) };
+  return rules.filter((r) => r.groups.some((g) => fits(g, line))).map(({ name, endsOn }) => ({ name, endsOn }));
 }
 
 /** Datos de módulos con valor, como texto: "Corte: Unisex", "Gramaje: 180 g/m²". */

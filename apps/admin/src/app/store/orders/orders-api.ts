@@ -6,11 +6,13 @@ import type {
   OrderInput,
   OrderListDto,
   OrderListQuery,
+  OrderReturnInput,
   OrderShipmentInput,
   OrderStatus,
   OrderStatusInput,
   OrderUpdateInput,
   OrderView,
+  ReturnOptionsDto,
   SellableDto,
 } from '@o-stores/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -54,8 +56,28 @@ export class OrdersApi {
     return firstValueFrom(this.http.patch<OrderDto>(`${this.base(storeId)}/${id}/shipment`, input));
   }
 
+  /** Anota que se le recordó el pago por WhatsApp. */
+  markReminded(storeId: string, id: string): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/payment-reminder`, {}));
+  }
+
+  /** Le da más tiempo a un pedido sin pagar. */
+  extendHold(storeId: string, id: string): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/hold`, {}));
+  }
+
   addNote(storeId: string, id: string, message: string): Promise<OrderDto> {
     return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/notes`, { message }));
+  }
+
+  /** Qué puede devolver el cliente de un pedido entregado. */
+  returnOptions(storeId: string, id: string): Promise<ReturnOptionsDto> {
+    return firstValueFrom(this.http.get<ReturnOptionsDto>(`${this.base(storeId)}/${id}/returns/options`));
+  }
+
+  /** Registra un cambio o una devolución. */
+  createReturn(storeId: string, id: string, input: OrderReturnInput): Promise<OrderDto> {
+    return firstValueFrom(this.http.post<OrderDto>(`${this.base(storeId)}/${id}/returns`, input));
   }
 
   /** Venta en mostrador (Vender). */
@@ -91,6 +113,7 @@ export const STATUS_TONES: Record<OrderStatus, BadgeTone> = {
 /** Vistas de la lista, en orden de trabajo. */
 export const VIEW_FILTERS: { value: OrderView; label: string }[] = [
   { value: 'open', label: 'En curso' },
+  { value: 'expiring', label: 'Por vencer' },
   { value: 'to_collect', label: 'Por cobrar' },
   { value: 'to_prepare', label: 'Por preparar' },
   { value: 'to_deliver', label: 'Por entregar' },

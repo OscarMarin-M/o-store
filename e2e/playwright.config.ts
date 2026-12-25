@@ -17,6 +17,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { outputFolder: '../tmp/e2e/report', open: 'never' }]],
   use: {
+    // Un selector que no aparece falla pronto, sin gastar todo el tiempo de la prueba.
+    actionTimeout: 15_000,
     // Edge del sistema: no hace falta descargar navegadores.
     channel: 'msedge',
     locale: 'es-BO',

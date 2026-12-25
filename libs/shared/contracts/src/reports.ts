@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExpenseSummaryDto } from './expenses';
 import type { ActionOrigin, OrderChannel, OrderStatus, PaymentMethod } from './orders';
 
 /*
@@ -31,11 +32,13 @@ export const salesReportQuerySchema = z
 export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
 
 export interface SalesTotalsDto {
-  /** Suma de los totales (con envío y descuento). */
+  /** Suma de los totales (con envío y descuento), más la diferencia de los cambios y devoluciones hechos esos días. */
   revenue: number;
+  /** Cambios y devoluciones del periodo: cuántos y cuánto sumaron o restaron (ya está en `revenue`). */
+  returns: { count: number; amount: number };
   orders: number;
   units: number;
-  /** revenue / orders; 0 sin pedidos. */
+  /** Lo cobrado por los pedidos (sin cambios ni devoluciones) / orders; 0 sin pedidos. */
   averageOrder: number;
 }
 
@@ -89,6 +92,9 @@ export interface SalesReportDto {
   previous: SalesTotalsDto;
   profit: SalesProfitDto;
   previousProfit: SalesProfitDto;
+  /** Gastos del negocio en el periodo (no incluyen la mercadería, que ya está en la ganancia). */
+  expenses: ExpenseSummaryDto;
+  previousExpenses: number;
   granularity: 'day' | 'month';
   /** Todos los tramos del periodo, también los que no tienen ventas. */
   series: SalesPointDto[];
