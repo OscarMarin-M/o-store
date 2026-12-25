@@ -45,6 +45,15 @@ test.describe('Tienda pública (O-store) @movil', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('el navegador no vuelve a pedir lo que ya trajo la página', async ({ page }) => {
+    const repeated: string[] = [];
+    page.on('request', (r) => {
+      if (/\/stores\/resolve|\/categories$|\/products\//.test(r.url()) && r.url().includes('/api/public/')) repeated.push(r.url());
+    });
+    await page.goto(`${base}/producto/${productSlug}`, { waitUntil: 'networkidle' });
+    expect(repeated).toEqual([]);
+  });
+
   test('una dirección vieja de producto redirige a la actual', async () => {
     // Dirección vieja = cualquier nombre seguido del código actual.
     const code = productSlug.split('-').slice(-2).join('-');

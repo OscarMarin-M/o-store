@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { STORES, env } from '../support/env';
 import { RUN, expect, expectNoHorizontalOverflow, scrollTo, test } from '../support/fixtures';
-import { archive, newProduct, openAdmin, owner, pickupMethod, shot, type TestProduct } from '../support/shop';
+import { addToCart, archive, newProduct, openAdmin, owner, pickupMethod, shot, type TestProduct } from '../support/shop';
 
 /**
  * Promociones de principio a fin: el dueño las crea, el carrito las descuenta y el pedido las
@@ -70,8 +70,7 @@ test.describe.serial('Promociones (tienda prueba)', () => {
     await page.goto(`${site}/producto/${polera.slug}`);
     await expect(page.getByText(two)).toBeVisible();
     await shot(page, 'promocion-ficha');
-    await page.getByRole('button', { name: /Añadir al carrito/ }).first().click();
-    const cart = page.getByRole('dialog', { name: 'Tu carrito' });
+    const cart = await addToCart(page, polera.name);
     await expect(cart.getByText(`Agrega 1 más: ${two}`)).toBeVisible();
     await shot(page, 'promocion-falta-una');
     await cart.getByRole('button', { name: 'Una más' }).click();
@@ -80,8 +79,7 @@ test.describe.serial('Promociones (tienda prueba)', () => {
     await cart.getByRole('button', { name: 'Ir a pagar' }).click();
     await page.getByLabel('Nombre y apellido').fill(`Paola Promo ${RUN}`);
     await page.getByLabel(/Celular|Teléfono/).first().fill('71234567');
-    const method = page.getByRole('radio', { name: /E2E Recojo/ });
-    if (await method.count()) await method.check();
+    await page.getByRole('radio', { name: /E2E Recojo/ }).check();
     const buy = page.getByRole('button', { name: /Hacer pedido · Bs\s?180/ });
     await scrollTo(buy);
     await shot(page, 'promocion-pago');

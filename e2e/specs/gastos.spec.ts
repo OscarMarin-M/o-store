@@ -58,7 +58,7 @@ test.describe.serial('Gastos (tienda prueba)', () => {
 
   test('Reportes los muestra junto a la ganancia', async ({ page }) => {
     await openAdmin(page, 'reportes');
-    const figure = page.getByRole('list', { name: 'Resumen del periodo' }).getByRole('listitem').filter({ hasText: 'Gastos' });
+    const figure = page.getByRole('list', { name: 'Resumen del periodo' }).getByRole('listitem').filter({ has: page.getByText('Gastos', { exact: true }) });
     await expect(figure).toContainText(/Bs\s?[\d.]+,\d\d/);
     await shot(page, 'gastos-reportes');
   });

@@ -13,14 +13,18 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   retries: 0,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
-  reporter: [['list'], ['html', { outputFolder: '../tmp/e2e/report', open: 'never' }]],
+  // Un equipo cargado puede quedarse parado unos 10 s sin que nada esté roto (visto el 2026-12-24).
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+  // En GitHub, además, cada fallo queda como aviso en la página de la ejecución (se lee sin iniciar sesión).
+  reporter: [['list'], ['html', { outputFolder: '../tmp/e2e/report', open: 'never' }], ...(process.env['GITHUB_ACTIONS'] ? [['github'] as const] : [])],
   use: {
     // Un selector que no aparece falla pronto, sin gastar todo el tiempo de la prueba.
-    actionTimeout: 15_000,
+    actionTimeout: 25_000,
     // Edge del sistema: no hace falta descargar navegadores.
     channel: 'msedge',
+    // Sin buscar un proxy: Windows lo intenta solo y puede retener la primera petición.
+    launchOptions: { args: ['--no-proxy-server'] },
     locale: 'es-BO',
     timezoneId: 'America/La_Paz',
     screenshot: 'only-on-failure',

@@ -18,8 +18,12 @@ const SUPABASE_BASE = `
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 `;
-/** Si quien tiene la transacción espera a otra conexión, esa otra pasa: con una sola sesión se bloquearían. */
-const YIELD_MS = 400;
+/**
+ * Último recurso si quien tiene la transacción espera a otra conexión: con una sola sesión se
+ * bloquearían, así que esa otra pasa y se avisa. Lo que pasa corre dentro de la transacción ajena
+ * (un error suyo la anula), por eso el plazo es largo: un equipo lento se para medio segundo sin más.
+ */
+const YIELD_MS = 5000;
 
 export async function startPostgres(port) {
   const pg = new PGlite({ extensions: { pg_trgm, unaccent } });
@@ -35,6 +39,7 @@ export async function startPostgres(port) {
     const i = owner ? waiting.findIndex((w) => w.client === owner || (stuck && !w.begins)) : 0;
     if (i < 0) return;
     const [job] = waiting.splice(i, 1);
+    if (owner && job.client !== owner) console.warn(`Base local: una transacción lleva ${Date.now() - lastUse} ms sin avanzar; pasa otra consulta.`);
     busy = true;
     pg.execProtocolRaw(job.data)
       .then((out) => {
