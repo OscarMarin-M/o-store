@@ -101,7 +101,7 @@ Roles: `super_admin`, `store_owner`, `store_staff` (en `platform.memberships`) y
 
 Hecho y en uso en desarrollo: API, admin completo, tienda O-store (`store-poleras`), pago con QR manual, encomiendas, compras por lote con ganancia, emblemas, integración con Ota (solo lectura para el dueño), CI y pruebas e2e. En la base de desarrollo están las tiendas `poleras` (O-store), `tcg` y `prueba`. Nada desplegado todavía.
 
-Nuevo el 2026-12-24 (elegido por Oscar): rescate de pedidos por vencer, cambios y devoluciones, promociones (por cantidad y combos), gastos, importar productos desde Excel, y planes y cobros de las tiendas. Usan migraciones nuevas (tienda 0016 a 0019 y platform 0007): hasta que Oscar ejecute `db/sql-editor/pendiente.sql`, contra Supabase fallan esas secciones, los pedidos y los reportes (la API lo avisa al arrancar).
+Nuevo el 2026-12-24 (elegido por Oscar): rescate de pedidos por vencer, cambios y devoluciones, promociones (por cantidad y combos), gastos, importar productos desde Excel, y planes y cobros de las tiendas. Sus migraciones (tienda 0016 a 0019 y platform 0007) ya están aplicadas en Supabase en las tres tiendas (Oscar, 2026-12-24) y las e2e de solo lectura pasan contra esa base.
 
 Probado por Oscar: flujo de pedido, QR real, merma, Ota para ti, segunda cuenta de Google y Registrar compra con un lote ficticio (115 sudaderas). Lo nuevo, todavía no.
 
@@ -109,7 +109,7 @@ Por dónde seguimos: guiar a Oscar paso a paso por las pantallas de Meta (fase 0
 
 Pendiente de Oscar:
 
-- Ejecutar `db/sql-editor/pendiente.sql` en Supabase y probar lo nuevo.
+- Probar lo nuevo a mano.
 - Poner `PLATFORM_WHATSAPP` en `.env` (el botón del aviso «Tu plan venció») y decidir los precios de los planes.
 - Meta, fase 0: portafolio comercial, app con número de prueba y token permanente; recarga del chip 74023540 (ver «Números de WhatsApp» en `docs/ECOSISTEMA.md`).
 - Decidir hosting (Railway o VPS), dominio (`.com` o `.com.bo`), si el repositorio pasa a privado y si se añade el «monto único» con centavos por pedido.
@@ -118,6 +118,7 @@ Pendiente de Oscar:
 Pendiente de Claude:
 
 - Que Ota conozca las promociones (hoy cotiza sin ellas; el carrito sí las aplica).
+- Activar RLS en `stock_movements` de cada tienda (es la única tabla de datos sin él; el esquema no está expuesto) antes de publicar.
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
 - Al desplegar: `TRUST_PROXY` en la API y en la tienda (el código ya está listo para ir detrás de un proxy, ver «Seguridad» en `docs/decisiones/plataforma.md`), cabeceras del admin en quien sirva sus archivos y URL real del admin en Supabase y en Google.
 - Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).
