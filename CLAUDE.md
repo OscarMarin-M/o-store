@@ -119,6 +119,7 @@ Pendiente de Claude:
 
 - Que Ota conozca las promociones (hoy cotiza sin ellas; el carrito sí las aplica).
 - Activar RLS en `stock_movements` de cada tienda (es la única tabla de datos sin él; el esquema no está expuesto) antes de publicar.
+- Tienda: que un toque dado mientras la página termina de cargar no se pierda (hoy la ficha del servidor se borra y se redibuja; ver `docs/decisiones/tienda.md`).
 - Cuando Meta esté listo: túnel al puerto 3100 (cloudflared, sin instalar) y webhook verificado; después, el despliegue y el CD.
 - Al desplegar: `TRUST_PROXY` en la API y en la tienda (el código ya está listo para ir detrás de un proxy, ver «Seguridad» en `docs/decisiones/plataforma.md`), cabeceras del admin en quien sirva sus archivos y URL real del admin en Supabase y en Google.
 - Menor: borrar el negocio de prueba «x» del PGlite del motor (con el motor parado).
