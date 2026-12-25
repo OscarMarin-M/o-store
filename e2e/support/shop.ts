@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { STORES, env } from './env';
-import { RUN, api, apiOk, signInAdmin } from './fixtures';
+import { RUN, api, apiOk, expect, signInAdmin } from './fixtures';
 import { storeId } from './state';
 
 /**
@@ -79,6 +79,19 @@ export async function moveOrder(id: string, ...steps: string[]): Promise<TestOrd
 export async function openAdmin(page: Page, path: string): Promise<void> {
   await signInAdmin(page, 'ownerPrueba');
   await page.goto(`${env.adminUrl}/tienda/${storeId(STORES.prueba)}/${path}`);
+}
+
+/**
+ * Añade al carrito desde la ficha. La página llega pintada del servidor y hasta que Angular la
+ * redibuja un toque se pierde (pendiente en la tienda, ver CLAUDE.md): se repite hasta que entra.
+ */
+export async function addToCart(page: Page, text: string): Promise<Locator> {
+  const cart = page.getByRole('dialog', { name: 'Tu carrito' });
+  await expect(async () => {
+    if (!(await cart.isVisible())) await page.getByRole('button', { name: /Añadir al carrito/ }).first().click();
+    await expect(cart.getByText(text).first()).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  return cart;
 }
 
 /** Captura para revisar el aspecto a mano: tmp/e2e/pantallas/<nombre>.png. No compara nada. */

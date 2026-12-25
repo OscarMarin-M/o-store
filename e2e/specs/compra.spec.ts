@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { STORES, env, storeFetch } from '../support/env';
 import { RUN, api, apiOk, expect, scrollTo, signInAdmin, test } from '../support/fixtures';
 import { fakeQrPng } from '../support/fake-qr';
+import { addToCart } from '../support/shop';
 import { storeId } from '../support/state';
 
 /**
@@ -91,13 +92,7 @@ test.describe.serial('Compra de punta a punta (tienda prueba)', () => {
 
   test('un invitado compra desde la tienda', async ({ page }) => {
     await page.goto(`${shop}/producto/${product.slug}`);
-    // La página llega pintada del servidor: hasta que Angular la hidrata, el botón no responde.
-    // Se reintenta el clic hasta que el carrito se abre con el producto.
-    const cart = page.getByRole('dialog', { name: 'Tu carrito' });
-    await expect(async () => {
-      await page.getByRole('button', { name: /Añadir al carrito/ }).first().click();
-      await expect(cart.getByText(`Polera ${RUN}`).first()).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
+    await addToCart(page, `Polera ${RUN}`);
 
     await page.goto(`${shop}/pagar`);
     await page.locator('#name').fill(CUSTOMER);
