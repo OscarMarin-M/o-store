@@ -80,8 +80,7 @@ test.describe.serial('Promociones (tienda prueba)', () => {
     await cart.getByRole('button', { name: 'Ir a pagar' }).click();
     await page.getByLabel('Nombre y apellido').fill(`Paola Promo ${RUN}`);
     await page.getByLabel(/Celular|Teléfono/).first().fill('71234567');
-    const method = page.getByRole('radio', { name: /E2E Recojo/ });
-    if (await method.count()) await method.check();
+    await page.getByRole('radio', { name: /E2E Recojo/ }).check();
     const buy = page.getByRole('button', { name: /Hacer pedido · Bs\s?180/ });
     await scrollTo(buy);
     await shot(page, 'promocion-pago');
